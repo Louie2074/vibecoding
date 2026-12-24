@@ -11,6 +11,7 @@ export const PlayerState = schema(
     alive: t.boolean().default(true),
     weaponType: t.string().default("pistol"),
     inputAck: t.number().default(0),
+    points: t.number().default(0),
   },
   "PlayerState",
 );

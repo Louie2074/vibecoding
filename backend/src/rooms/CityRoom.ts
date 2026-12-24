@@ -7,6 +7,7 @@ import {
 } from "../../../shared/gameState.js";
 import { CITY_LAYOUT_VERSION, hasLineOfSight, moveInCity, ZOMBIE_GATES } from "../../../shared/cityMap.js";
 import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons.js";
+import { PAUL, ZOMBIE_POINTS } from "../../../shared/enemies.js";
 import { applyMovement, MAX_PENDING_INPUTS, MOVEMENT_STEP, type MovementCommand, type PlayerInput } from "../../../shared/movement.js";
 import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
 
@@ -34,6 +35,7 @@ export class CityRoom extends Room {
 
   private elapsed = 0;
   private nextSpawnAt = 0.75;
+  private nextBossAt: number = PAUL.firstAppearance;
   private spawnedZombies = 0;
   private playerInputs = new Map<string, PlayerInput & { expiresAt: number }>();
   private movementQueues = new Map<string, MovementCommand[]>();
@@ -253,17 +255,39 @@ export class CityRoom extends Room {
       return;
     }
     this.spawnZombie();
+    this.spawnPaul();
   }
 
   private spawnZombie() {
-    if (this.elapsed < this.nextSpawnAt || this.state.zombies.size >= 28) return;
     const gate = ZOMBIE_GATES[this.spawnedZombies % ZOMBIE_GATES.length];
+    const regularCount = this.state.zombies.size - Number(this.state.zombies.has(PAUL.id));
+    if (this.elapsed < this.nextSpawnAt || regularCount >= 28) return;
+    this.spawnAtGate(`zombie-${++this.spawnedZombies}`, gate);
+    this.nextSpawnAt = this.elapsed + Math.max(1.6, 3.6 - this.elapsed / 90);
+  }
+
+  private spawnPaul() {
+    if (this.elapsed < this.nextBossAt || this.state.zombies.has(PAUL.id)) return;
+    // Use the nearest gate to the crew so the boss actually reaches the fight.
+    const survivors = [...this.state.players.values()].filter(
+      (player) => player.alive && player.characterIndex >= 0,
+    );
+    if (!survivors.length) return;
+    const distanceToCrew = (gate: (typeof ZOMBIE_GATES)[number]) =>
+      Math.min(...survivors.map(({ x, y }) => Math.hypot(x - gate.x - 0.5, y - gate.y - 0.5)));
+    // Prefer a gate out of immediate melee range, even if the crew is camping a doorway.
+    const ordered = [...ZOMBIE_GATES].sort((a, b) => distanceToCrew(a) - distanceToCrew(b));
+    const gate = ordered.find((candidate) => distanceToCrew(candidate) >= 3) ?? ordered[0];
+    this.spawnAtGate(PAUL.id, gate, PAUL.health);
+  }
+
+  private spawnAtGate(id: string, gate: (typeof ZOMBIE_GATES)[number], health?: number) {
     const zombie = new ZombieState();
+    if (health !== undefined) zombie.health = health;
     // Start just beyond the wall face so the actor clears its collision radius.
     zombie.x = gate.x + 0.5 + gate.dx * 0.69;
     zombie.y = gate.y + 0.5 + gate.dy * 0.69;
-    this.state.zombies.set(`zombie-${++this.spawnedZombies}`, zombie);
-    this.nextSpawnAt = this.elapsed + Math.max(1.6, 3.6 - this.elapsed / 90);
+    this.state.zombies.set(id, zombie);
   }
 
   private updateZombies(delta: number) {
@@ -289,11 +313,12 @@ export class CityRoom extends Room {
       }
 
       const target = nearest.player;
+      const boss = zombieId === PAUL.id;
       const visible = hasLineOfSight(zombie, target);
-      if (nearest.distance <= 0.8 && visible) {
+      if (nearest.distance <= (boss ? 1 : 0.8) && visible) {
         const nextAttack = this.nextZombieAttackAt.get(zombieId) ?? 0;
         if (this.elapsed >= nextAttack) {
-          target.health = Math.max(0, target.health - 5);
+          target.health = Math.max(0, target.health - (boss ? 10 : 5));
           target.alive = target.health > 0;
           this.nextZombieAttackAt.set(zombieId, this.elapsed + 1);
         }
@@ -309,7 +334,7 @@ export class CityRoom extends Room {
       }
       const dx = waypoint.x - zombie.x;
       const dy = waypoint.y - zombie.y;
-      const step = Math.min(1, (0.8 * delta) / (Math.hypot(dx, dy) || 1));
+      const step = Math.min(1, ((boss ? 0.92 : 0.8) * delta) / (Math.hypot(dx, dy) || 1));
       moveInCity(zombie, dx * step, dy * step);
     }
     this.routes = activeRoutes;
@@ -361,6 +386,9 @@ export class CityRoom extends Room {
     if (zombie.health <= 0) {
       this.state.zombies.delete(targetId);
       player.kills += 1;
+      const boss = targetId === PAUL.id;
+      player.points += boss ? PAUL.points : ZOMBIE_POINTS;
+      if (boss) this.nextBossAt = this.elapsed + PAUL.returnDelay;
       this.nextZombieAttackAt.delete(targetId);
     }
   }
@@ -368,6 +396,7 @@ export class CityRoom extends Room {
   private restartRun() {
     this.elapsed = 0;
     this.nextSpawnAt = 0.75;
+    this.nextBossAt = PAUL.firstAppearance;
     this.spawnedZombies = 0;
     this.nextZombieAttackAt.clear();
     this.nextShotAt.clear();
@@ -382,6 +411,7 @@ export class CityRoom extends Room {
       player.angle = 0;
       player.health = 100;
       player.kills = 0;
+      player.points = 0;
       player.alive = true;
       player.weaponType = "pistol";
       this.playerInputs.delete(sessionId);

@@ -14,6 +14,9 @@ W/S move, A/D strafe, arrow keys turn, and click or Space fires. The 32 × 28
 city has several streets and alleys. The minimap shows weapon pickups,
 teammates, and orange zombie entrances. Zombies emerge from wall entrances
 indefinitely; the run ends only when every active survivor is down.
+Paul, a boss with 12 HP, enters through a wall entrance after 30 seconds and
+returns 45 seconds after being defeated. A finishing hit earns the player
+10 points for a regular zombie or 100 for Paul. Scores reset on retry.
 
 On phones, open the same URL in the browser. Use the **Move** and **Turn**
 touch pads and the **Fire** and **Pick up** buttons. Portrait puts the controls

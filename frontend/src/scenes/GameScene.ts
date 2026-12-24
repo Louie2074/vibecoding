@@ -3,6 +3,7 @@ import { Client, type Room } from "@colyseus/sdk";
 import type { CityState } from "../../../shared/gameState";
 import { CITY_LAYOUT_VERSION, CITY_MAP, hasLineOfSight, mapForVersion, raycast, ZOMBIE_GATES } from "../../../shared/cityMap";
 import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons";
+import { PAUL } from "../../../shared/enemies";
 import { shortestAngle, smoothPose, type Pose } from "./smoothPose";
 import { WeaponViewmodel } from "./WeaponViewmodel";
 import { drawCityMinimap, drawStreet, MINIMAP_SCALE } from "./cityStreets";
@@ -28,9 +29,10 @@ type Character = {
   label: string;
   skin: number;
   hair: number;
-  haircut: "crop" | "part" | "waves" | "fringe";
+  haircut: "crop" | "part" | "waves" | "fringe" | "curls";
   faceWidth: number;
   smile: boolean;
+  wink?: boolean;
   beard: boolean;
   shirt: number;
   suit: number;
@@ -88,6 +90,20 @@ const CHARACTERS: Character[] = [
   },
 ];
 
+const PAUL_PORTRAIT: Character = {
+  label: PAUL.name,
+  skin: 0xd69a83,
+  hair: 0x38291f,
+  haircut: "curls",
+  faceWidth: 1.08,
+  smile: true,
+  wink: true,
+  beard: false,
+  shirt: 0xc9b4a7,
+  suit: 0x86465d,
+  backdrop: 0x432c43,
+};
+
 export class GameScene extends Phaser.Scene {
   private worldGraphics!: Phaser.GameObjects.Graphics;
   private scenery!: Phaser.GameObjects.Graphics;
@@ -99,6 +115,9 @@ export class GameScene extends Phaser.Scene {
   private menuContainer!: Phaser.GameObjects.Container;
   private connectionLabel!: Phaser.GameObjects.Text;
   private hudLabel!: Phaser.GameObjects.Text;
+  private bossLabel!: Phaser.GameObjects.Text;
+  private bossMeter!: Phaser.GameObjects.Graphics;
+  private lastBossHealth?: number;
   private resultLabel!: Phaser.GameObjects.Text;
   private startButton!: Phaser.GameObjects.Rectangle;
   private startButtonLabel!: Phaser.GameObjects.Text;
@@ -172,6 +191,12 @@ export class GameScene extends Phaser.Scene {
       })
       .setDepth(10)
       .setVisible(false);
+
+    this.bossMeter = this.add.graphics().setDepth(10).setVisible(false);
+    this.bossLabel = this.add.text(VIEW_WIDTH / 2, 57, "", {
+      color: "#ffe8ee", fontFamily: "system-ui, sans-serif", fontSize: "18px",
+      fontStyle: "bold", stroke: "#321b2b", strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(10).setVisible(false);
 
     this.resultLabel = this.add
       .text(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, "", {
@@ -463,10 +488,18 @@ export class GameScene extends Phaser.Scene {
       ellipse(0, 12, 23, 15, c.skin);
       ellipse(0, 10, 19, 4, c.hair, 0.78);
     }
-    const fringeY = { crop: -18, part: -19, waves: -17, fringe: -14 }[c.haircut];
+    const fringeY = { crop: -18, part: -19, waves: -17, fringe: -14, curls: -20 }[c.haircut];
     ellipse(0, fringeY - 5, 47, 19, c.hair);
     ellipse(-10, fringeY - 5, 22, 6, 0xf5cc89, 0.26);
-    if (c.haircut === "fringe") {
+    if (c.haircut === "curls") {
+      for (const [cx, cy, width] of [
+        [-21, -16, 13], [-18, -26, 17], [-9, -30, 19], [1, -28, 20],
+        [12, -29, 17], [21, -23, 16], [22, -13, 11],
+      ]) {
+        ellipse(cx, cy, width, width * 0.85, c.hair);
+        ellipse(cx - 1, cy - 2, width * 0.55, width * 0.34, 0xa7794b, 0.58);
+      }
+    } else if (c.haircut === "fringe") {
       for (let strand = -16; strand <= 16; strand += 8) {
         triangle(strand - 5, -20, strand + 5, -19, strand + 1, -8 + Math.abs(strand) / 6, c.hair);
       }
@@ -477,12 +510,16 @@ export class GameScene extends Phaser.Scene {
     }
     for (const side of [-1, 1]) {
       ellipse(side * 9, -4, 10, 2.6, c.hair, 0.83);
+      if (c.wink && side === -1) {
+        ellipse(side * 9, 1, 8, 1.8, 0x633330);
+        continue;
+      }
       ellipse(side * 9, 0, 8, c.smile ? 3.4 : 4.8, 0xf4d7c1);
-      ellipse(side * 9, 0, 3.6, 4, 0x29211f);
+      ellipse(side * 9, 0, 3.6, 4, c.wink ? 0x52748b : 0x29211f);
     }
     triangle(0, -1, -3.6, 10, 3.6, 8, 0x77463d, 0.45);
-    ellipse(0, c.beard ? 16 : 15, c.smile ? 17 : 12, c.smile ? 7 : 3, 0x633330);
-    if (c.smile) ellipse(0, c.beard ? 15 : 13.7, 14, 2.8, 0xffead8);
+    ellipse(0, c.beard ? 16 : 15, c.wink ? 23 : c.smile ? 17 : 12, c.wink ? 9 : c.smile ? 7 : 3, 0x633330);
+    if (c.smile) ellipse(0, c.beard ? 15 : 13.7, c.wink ? 19 : 14, 2.8, 0xffead8);
   }
 
   private selectCharacter(index: number) {
@@ -734,6 +771,10 @@ export class GameScene extends Phaser.Scene {
       graphics.fillStyle(weaponStats(pickup.weaponType).color)
         .fillRect(pickup.x * scale - 2, pickup.y * scale - 2, 4, 4);
     }
+    const boss = this.room.state.zombies.get(PAUL.id);
+    if (boss) {
+      graphics.fillStyle(0xfb688a).fillCircle(boss.x * scale, boss.y * scale, 3);
+    }
     graphics.fillStyle(0xffffff).fillCircle(camera.x * scale, camera.y * scale, 3);
     graphics.lineStyle(2, 0xffffff).lineBetween(
       camera.x * scale, camera.y * scale,
@@ -748,15 +789,15 @@ export class GameScene extends Phaser.Scene {
     }
     const horizon = HORIZON;
     const graphics = this.worldGraphics;
-    const visible = [...this.room.state.zombies.values()]
-      .map((zombie) => {
+    const visible = [...this.room.state.zombies.entries()]
+      .map(([id, zombie]) => {
         const pose = smoothPose(this.actorPoses.get(zombie), { x: zombie.x, y: zombie.y, angle: 0 }, delta);
         this.actorPoses.set(zombie, pose);
         const dx = pose.x - camera.x;
         const dy = pose.y - camera.y;
         const distance = Math.hypot(dx, dy);
         const angle = shortestAngle(Math.atan2(dy, dx) - camera.angle);
-        return { zombie, distance, angle };
+        return { zombie, boss: id === PAUL.id, distance, angle };
       })
       .filter(
         ({ distance, angle }) =>
@@ -764,7 +805,7 @@ export class GameScene extends Phaser.Scene {
       )
       .sort((first, second) => second.distance - first.distance);
 
-    for (const { zombie, distance, angle } of visible) {
+    for (const { zombie, boss, distance, angle } of visible) {
       const screenX = VIEW_WIDTH / 2 + (angle / FOV) * VIEW_WIDTH;
       const column = Phaser.Math.Clamp(
         Math.floor(screenX / COLUMN_WIDTH),
@@ -775,29 +816,30 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
 
-      const size = Math.min(300, 350 / distance);
+      const groundSize = Math.min(300, 350 / distance);
+      const size = groundSize * (boss ? 1.32 : 1);
       const top =
-        horizon - size * 0.52 + Math.sin(performance.now() / 250 + zombie.x) * size * 0.015;
+        horizon + groundSize * 0.48 - size + Math.sin(performance.now() / 250 + zombie.x) * size * 0.015;
       const bodyWidth = size * 0.34;
       const bodyHeight = size * 0.48;
       const bodyTop = top + size * 0.28;
-      const green = zombie.health === 1 ? 0x72845d : 0x4e6c54;
+      const torso = boss ? PAUL_PORTRAIT.suit : zombie.health === 1 ? 0x72845d : 0x4e6c54;
 
       graphics.fillStyle(0x070b0d, 0.38);
       graphics.fillEllipse(
         screenX,
-        horizon + size * 0.48,
+        horizon + groundSize * 0.48,
         bodyWidth * 1.3,
         size * 0.1,
       );
-      graphics.fillStyle(green, 1);
+      graphics.fillStyle(torso, 1);
       graphics.fillRect(
         screenX - bodyWidth / 2,
         bodyTop,
         bodyWidth,
         bodyHeight,
       );
-      graphics.fillStyle(0x35453b, 1);
+      graphics.fillStyle(boss ? 0x5a233a : 0x35453b, 1);
       graphics.fillRect(
         screenX - bodyWidth * 0.9,
         bodyTop + size * 0.06,
@@ -810,7 +852,7 @@ export class GameScene extends Phaser.Scene {
         bodyWidth * 0.35,
         bodyHeight * 0.62,
       );
-      graphics.fillStyle(0x566441, 1);
+      graphics.fillStyle(boss ? 0x342c45 : 0x566441, 1);
       graphics.fillRect(
         screenX - bodyWidth * 0.42,
         bodyTop + bodyHeight - size * 0.02,
@@ -823,6 +865,10 @@ export class GameScene extends Phaser.Scene {
         bodyWidth * 0.32,
         size * 0.27,
       );
+      if (boss) {
+        this.drawFace(graphics, screenX, top + size * 0.18, PAUL_PORTRAIT, size / 148);
+        continue;
+      }
       graphics.fillStyle(0x83906a, 1);
       graphics.fillCircle(screenX, top + size * 0.18, size * 0.17);
       graphics.fillStyle(0x401f1d, 1);
@@ -999,27 +1045,45 @@ export class GameScene extends Phaser.Scene {
           "WASD MOVE  ·  ← → TURN  ·  CLICK / SPACE FIRE  ·  E PICK UP",
     );
     const character = CHARACTERS[this.selectedCharacter];
+    const boss = this.room.state.zombies.get(PAUL.id);
+    const points = player.points ?? 0;
+    this.updateBossMeter(boss?.health);
     if (this.touchLayout.matches) {
+      const bossStatus = boss ? ` · ${PAUL.name.toUpperCase()} ${boss.health}/${PAUL.health} HP` : "";
       this.touch.updateCombat(
-        `${(player.weaponType ?? "pistol").toUpperCase()} · ${player.health} HP · ${player.kills} CLEARED`,
+        `${(player.weaponType ?? "pistol").toUpperCase()} · ${player.health} HP · ${points} PTS${bossStatus}`,
         player.alive, pickup?.weaponType,
       );
     }
     this.hudLabel.setText(
-      `${character.label}     ${(player.weaponType ?? "pistol").toUpperCase()}     HEALTH ${player.health}     PLAYERS ${this.room.state.players.size}/4     ZOMBIES ${this.room.state.zombies.size}     CLEARED ${player.kills}`,
+      `${character.label}    ${(player.weaponType ?? "pistol").toUpperCase()}    ${player.health} HP    ${points} PTS    ${player.kills} CLEARED    CREW ${this.room.state.players.size}/4    ZOMBIES ${this.room.state.zombies.size}`,
     );
+  }
+
+  private updateBossMeter(health?: number) {
+    if (health === this.lastBossHealth) return;
+    this.lastBossHealth = health;
+    this.bossLabel.setVisible(health !== undefined);
+    this.bossMeter.clear().setVisible(health !== undefined);
+    if (health === undefined) return;
+    this.bossLabel.setText(`${PAUL.name.toUpperCase()} · BOSS   ${health}/${PAUL.health} HP`);
+    const x = VIEW_WIDTH / 2 - 112;
+    this.bossMeter.fillStyle(0x352335).fillRoundedRect(x, 73, 224, 10, 5);
+    this.bossMeter.fillStyle(0xfb688a).fillRoundedRect(x + 2, 75, 220 * health / PAUL.health, 6, 3);
   }
 
   private finishGame(won: boolean) {
     this.mode = "finished";
     this.touch.setPhase("finished");
     const kills = this.getLocalPlayer()?.kills ?? 0;
+    const points = this.getLocalPlayer()?.points ?? 0;
+    this.updateBossMeter();
     const prompt = this.touchLayout.matches ? "TAP RETRY BELOW" : won ? "PRESS R TO REPLAY" : "PRESS R TO RETRY";
     this.resultLabel
       .setText(
         won
-          ? `BLOCK SECURED\n${kills} ZOMBIES CLEARED\n${prompt}`
-          : `YOU WERE OVERRUN\n${kills} ZOMBIES CLEARED\n${prompt}`,
+          ? `BLOCK SECURED\n${points} POINTS · ${kills} CLEARED\n${prompt}`
+          : `YOU WERE OVERRUN\n${points} POINTS · ${kills} CLEARED\n${prompt}`,
       )
       .setVisible(true);
   }
@@ -1067,6 +1131,7 @@ export class GameScene extends Phaser.Scene {
         this.connectionLabel.setOrigin(0.5).setX(VIEW_WIDTH / 2).setVisible(true);
         this.menuContainer.setVisible(true);
         this.hudLabel.setVisible(false);
+        this.updateBossMeter();
         this.resultLabel.setVisible(false);
         this.roomStatus = "DISCONNECTED · RELOAD TO REJOIN";
         this.connectionLabel?.setText(this.roomStatus);

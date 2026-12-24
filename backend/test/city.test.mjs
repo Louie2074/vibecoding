@@ -9,6 +9,7 @@ import { CityRoom } from "../dist/backend/src/rooms/CityRoom.js";
 import { CITY_LAYOUT_VERSION, CITY_MAP, hasLineOfSight, moveInCity, tileAt, ZOMBIE_GATES } from "../dist/shared/cityMap.js";
 import { chaseWaypoint, distancesFrom } from "../dist/backend/src/rooms/zombieRoutes.js";
 import { ZombieState } from "../dist/shared/gameState.js";
+import { PAUL, ZOMBIE_POINTS } from "../dist/shared/enemies.js";
 
 async function waitFor(predicate, description) {
   const deadline = Date.now() + 5500;
@@ -40,7 +41,7 @@ test("city gates open onto navigable streets and routes go around walls", () => 
   assert.ok(Math.hypot(zombie.x - target.x, zombie.y - target.y) < 0.1);
 });
 
-test("city shares claims, movement, pickups, shot damage, and kills", async (t) => {
+test("city shares claims, movement, weapons, Paul's boss fight, and scores", async (t) => {
   let city;
   class FixtureRoom extends CityRoom {
     onCreate() {
@@ -142,12 +143,46 @@ test("city shares claims, movement, pickups, shot damage, and kills", async (t) 
     expectedKills++;
     assert.ok(!b.state.zombies.has(type));
     assert.equal(shots.at(-1), true);
+    assert.equal(b.state.players.get(a.sessionId).points, expectedKills * ZOMBIE_POINTS);
     assert.equal(b.state.players.get(b.sessionId).weaponType, "pistol");
   }
+  assert.ok(!b.state.zombies.has(PAUL.id), "Paul does not spawn early");
+  city.elapsed = PAUL.firstAppearance - 0.05;
+  await waitFor(() => a.state.zombies.has(PAUL.id) && b.state.zombies.has(PAUL.id), "shared Paul spawn");
+  const boss = city.state.zombies.get(PAUL.id);
+  assert.equal(b.state.zombies.get(PAUL.id).health, PAUL.health);
+  assert.ok(ZOMBIE_GATES.some(({ x, y, dx, dy }) =>
+    Math.hypot(boss.x - (x + 0.5 + dx * 0.69), boss.y - (y + 0.5 + dy * 0.69)) < 0.2,
+  ));
+
+  // Use a clear lane so the two clients can verify all four hits are required.
+  Object.assign(boss, { x: 5.5, y: 1.5 });
+  player.weaponType = "shotgun";
+  for (const hp of [9, 6, 3]) {
+    a.send("fire");
+    await waitFor(() => b.state.zombies.get(PAUL.id)?.health === hp, `Paul at ${hp} HP`);
+    assert.equal(b.state.players.get(a.sessionId).points, expectedKills * ZOMBIE_POINTS);
+    await delay(800);
+  }
+  a.send("fire");
+  await waitFor(() => !b.state.zombies.has(PAUL.id), "Paul defeated");
+  const total = expectedKills * ZOMBIE_POINTS + PAUL.points;
+  assert.equal(b.state.players.get(a.sessionId).points, total);
+  assert.equal(a.state.players.get(b.sessionId).points, 0);
+  assert.equal(b.state.players.get(a.sessionId).kills, expectedKills + 1);
+  city.elapsed += PAUL.returnDelay - 1;
+  await delay(100);
+  assert.ok(!b.state.zombies.has(PAUL.id), "Paul waits out the return delay");
+  city.elapsed += 1;
+  await waitFor(() => a.state.zombies.get(PAUL.id)?.health === PAUL.health, "Paul returns at full health");
+
   player.alive = false;
   teammate.alive = false;
   await waitFor(() => b.state.gameOver && b.state.result === "overrun", "crew wipe");
   a.send("restart");
-  await waitFor(() => !b.state.gameOver && b.state.players.get(a.sessionId).weaponType === "pistol", "fresh survival attempt");
+  await waitFor(() => !b.state.gameOver &&
+    b.state.players.get(a.sessionId).weaponType === "pistol" &&
+    b.state.players.get(a.sessionId).points === 0, "fresh survival attempt");
+  assert.ok(!b.state.zombies.has(PAUL.id));
   await expectGateSpawn(0);
 });
