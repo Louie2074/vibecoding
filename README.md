@@ -1,4 +1,4 @@
-# Multiplayer game scaffold
+# Multiplayer zombie FPS scaffold
 
 This repository keeps the browser client and authoritative multiplayer server
 in separate workspaces:
@@ -6,9 +6,16 @@ in separate workspaces:
 - `frontend/`: Phaser 4 + TypeScript + Vite; deployed to Vercel.
 - `backend/`: Colyseus + TypeScript; deployed to Fly.io.
 
-The game concept is intentionally left open. The frontend currently starts a
-small Phaser scene and attempts to join a `lobby` room so the client/server
-connection can be verified.
+The chosen game concept is a multiplayer FPS about four protagonists fighting
+zombies in a city. The protagonists are represented by simple, stylized
+portraits inspired by a local reference photo; the photo itself is not stored
+in this repository. The Phaser prototype uses a raycast/2.5D first-person view:
+W/S move, A/D strafe, arrow keys turn, and click or Space fires. Simple zombies
+follow the player and can be cleared.
+
+This is an early local-combat prototype, not synchronized multiplayer gameplay
+yet. Colyseus currently only reports lobby connection status; player movement,
+shots, zombie state, and health are not shared between clients.
 
 ## Local development
 
