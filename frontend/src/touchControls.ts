@@ -139,12 +139,12 @@ export class TouchControls {
     });
   }
 
-  updateCombat(text: string, alive: boolean, weapon?: string) {
+  updateCombat(text: string, alive: boolean, action?: string) {
     const status = alive ? text : "You’re down. Your crew can still keep going.";
     if (this.status.textContent !== status) this.status.textContent = status;
-    const label = weapon ? `Pick up ${weapon}` : "Pick up";
+    const label = action ?? "Pick up";
     if (this.pickup.textContent !== label) this.pickup.textContent = label;
-    this.pickup.disabled = !alive || !weapon;
+    this.pickup.disabled = !alive || !action;
     if (!alive) this.reset();
     this.fireButton.disabled = !alive;
   }

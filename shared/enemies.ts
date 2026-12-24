@@ -6,5 +6,4 @@ export const PAUL = {
   health: 12,
   points: 100,
   firstAppearance: 30,
-  returnDelay: 45,
 } as const;

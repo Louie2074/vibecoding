@@ -10,6 +10,7 @@ import { CITY_LAYOUT_VERSION, CITY_MAP, hasLineOfSight, moveInCity, tileAt, ZOMB
 import { chaseWaypoint, distancesFrom } from "../dist/backend/src/rooms/zombieRoutes.js";
 import { ZombieState } from "../dist/shared/gameState.js";
 import { PAUL, ZOMBIE_POINTS } from "../dist/shared/enemies.js";
+import { HORDE_SIZE, MEGHAN } from "../dist/shared/campaign.js";
 
 async function waitFor(predicate, description) {
   const deadline = Date.now() + 5500;
@@ -41,7 +42,7 @@ test("city gates open onto navigable streets and routes go around walls", () => 
   assert.ok(Math.hypot(zombie.x - target.x, zombie.y - target.y) < 0.1);
 });
 
-test("city shares claims, movement, weapons, Paul's boss fight, and scores", async (t) => {
+test("multiplayer campaign shares claims, movement, scores, and Meghan's rescue", async (t) => {
   let city;
   class FixtureRoom extends CityRoom {
     onCreate() {
@@ -75,6 +76,7 @@ test("city shares claims, movement, weapons, Paul's boss fight, and scores", asy
   a.send("start");
   await waitFor(() => a.state.started && b.state.started, "shared start");
   assert.equal(a.state.mapVersion, CITY_LAYOUT_VERSION);
+  assert.equal(a.state.undeadRemaining, HORDE_SIZE);
 
   a.send("input", { forward: 1 });
   await waitFor(() => b.state.players.get(a.sessionId).x > 2.6, "remote movement");
@@ -170,19 +172,39 @@ test("city shares claims, movement, weapons, Paul's boss fight, and scores", asy
   assert.equal(b.state.players.get(a.sessionId).points, total);
   assert.equal(a.state.players.get(b.sessionId).points, 0);
   assert.equal(b.state.players.get(a.sessionId).kills, expectedKills + 1);
-  city.elapsed += PAUL.returnDelay - 1;
-  await delay(100);
-  assert.ok(!b.state.zombies.has(PAUL.id), "Paul waits out the return delay");
-  city.elapsed += 1;
-  await waitFor(() => a.state.zombies.get(PAUL.id)?.health === PAUL.health, "Paul returns at full health");
+  assert.equal(b.state.paulDefeated, true);
+  assert.equal(b.state.undeadRemaining, HORDE_SIZE - expectedKills);
 
-  player.alive = false;
-  teammate.alive = false;
-  await waitFor(() => b.state.gameOver && b.state.result === "overrun", "crew wipe");
+  Object.assign(teammate, { x: MEGHAN.x, y: MEGHAN.y });
+  b.send("rescue");
+  await delay(100);
+  assert.equal(b.state.gameOver, false, "the horde must still be cleared");
+
+  // Skip to the last enemy without waiting out every gate spawn.
+  city.spawnedZombies = HORDE_SIZE;
+  city.state.undeadRemaining = 1;
+  city.state.zombies.clear();
+  const last = new ZombieState();
+  Object.assign(last, { x: 4.5, y: 1.5 });
+  city.state.zombies.set("last-zombie", last);
+  await delay(800);
+  a.send("fire");
+  await waitFor(() => b.state.undeadRemaining === 0, "last horde kill unlocks rescue");
+  assert.ok(!b.state.zombies.size, "Paul and the horde do not respawn");
+  a.send("rescue");
+  await delay(100);
+  assert.equal(a.state.gameOver, false, "a distant survivor cannot rescue remotely");
+  b.send("rescue");
+  await waitFor(() => [a, b].every((room) => room.state.gameOver && room.state.result === "cleared"), "rescue is a shared win");
   a.send("restart");
   await waitFor(() => !b.state.gameOver &&
     b.state.players.get(a.sessionId).weaponType === "pistol" &&
     b.state.players.get(a.sessionId).points === 0, "fresh survival attempt");
   assert.ok(!b.state.zombies.has(PAUL.id));
+  assert.equal(b.state.undeadRemaining, HORDE_SIZE);
+  assert.equal(b.state.paulDefeated, false);
   await expectGateSpawn(0);
+  player.alive = false;
+  teammate.alive = false;
+  await waitFor(() => b.state.gameOver && b.state.result === "overrun", "crew wipe");
 });

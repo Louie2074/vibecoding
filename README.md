@@ -11,12 +11,14 @@ zombies in a city: Graham, Ben, Doug, and Louis. The avatars are drawn from a
 local reference photo; the photo itself is not stored in this repository.
 The Phaser prototype uses a raycast/2.5D first-person view:
 W/S move, A/D strafe, arrow keys turn, and click or Space fires. The 32 × 28
-city has several streets and alleys. The minimap shows weapon pickups,
-teammates, and orange zombie entrances. Zombies emerge from wall entrances
-indefinitely; the run ends only when every active survivor is down.
-Paul, a boss with 12 HP, enters through a wall entrance after 30 seconds and
-returns 45 seconds after being defeated. A finishing hit earns the player
-10 points for a regular zombie or 100 for Paul. Scores reset on retry.
+city has several streets and alleys. The minimap marks teammates, weapon
+pickups, orange zombie entrances, and Meghan’s location in green.
+
+The opening briefing explains why Ben and Graham turned against Paul. In the
+mission Louis, Graham, Doug, and Ben must clear 14 zombies, defeat Paul (12 HP,
+arriving after 30 seconds), then reach Meghan and press **E** or **Rescue Meghan**
+to win together. The run fails if all active survivors are down. A finishing
+hit earns 10 points for a regular zombie or 100 for Paul; scores reset on retry.
 
 On phones, open the same URL in the browser. Use the **Move** and **Turn**
 touch pads and the **Fire** and **Pick up** buttons. Portrait puts the controls

@@ -8,6 +8,7 @@ import {
 import { CITY_LAYOUT_VERSION, hasLineOfSight, moveInCity, ZOMBIE_GATES } from "../../../shared/cityMap.js";
 import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons.js";
 import { PAUL, ZOMBIE_POINTS } from "../../../shared/enemies.js";
+import { HORDE_SIZE, MEGHAN } from "../../../shared/campaign.js";
 import { applyMovement, MAX_PENDING_INPUTS, MOVEMENT_STEP, type MovementCommand, type PlayerInput } from "../../../shared/movement.js";
 import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
 
@@ -35,7 +36,6 @@ export class CityRoom extends Room {
 
   private elapsed = 0;
   private nextSpawnAt = 0.75;
-  private nextBossAt: number = PAUL.firstAppearance;
   private spawnedZombies = 0;
   private playerInputs = new Map<string, PlayerInput & { expiresAt: number }>();
   private movementQueues = new Map<string, MovementCommand[]>();
@@ -206,6 +206,15 @@ export class CityRoom extends Room {
       this.state.weaponPickups.delete(pickupId);
     },
 
+    rescue: (client: Client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player?.alive || player.characterIndex < 0 || !this.state.started || this.state.gameOver ||
+          this.state.undeadRemaining !== 0 || !this.state.paulDefeated ||
+          Math.hypot(player.x - MEGHAN.x, player.y - MEGHAN.y) > MEGHAN.rescueRadius ||
+          !hasLineOfSight(player, MEGHAN)) return;
+      this.finishRun("cleared");
+    },
+
     restart: (client: Client) => {
       const player = this.state.players.get(client.sessionId);
       if (!player || player.characterIndex < 0 || !this.state.gameOver) {
@@ -259,15 +268,14 @@ export class CityRoom extends Room {
   }
 
   private spawnZombie() {
+    if (this.elapsed < this.nextSpawnAt || this.spawnedZombies >= HORDE_SIZE) return;
     const gate = ZOMBIE_GATES[this.spawnedZombies % ZOMBIE_GATES.length];
-    const regularCount = this.state.zombies.size - Number(this.state.zombies.has(PAUL.id));
-    if (this.elapsed < this.nextSpawnAt || regularCount >= 28) return;
     this.spawnAtGate(`zombie-${++this.spawnedZombies}`, gate);
     this.nextSpawnAt = this.elapsed + Math.max(1.6, 3.6 - this.elapsed / 90);
   }
 
   private spawnPaul() {
-    if (this.elapsed < this.nextBossAt || this.state.zombies.has(PAUL.id)) return;
+    if (this.elapsed < PAUL.firstAppearance || this.state.paulDefeated || this.state.zombies.has(PAUL.id)) return;
     // Use the nearest gate to the crew so the boss actually reaches the fight.
     const survivors = [...this.state.players.values()].filter(
       (player) => player.alive && player.characterIndex >= 0,
@@ -388,7 +396,8 @@ export class CityRoom extends Room {
       player.kills += 1;
       const boss = targetId === PAUL.id;
       player.points += boss ? PAUL.points : ZOMBIE_POINTS;
-      if (boss) this.nextBossAt = this.elapsed + PAUL.returnDelay;
+      if (boss) this.state.paulDefeated = true;
+      else this.state.undeadRemaining -= 1;
       this.nextZombieAttackAt.delete(targetId);
     }
   }
@@ -396,7 +405,8 @@ export class CityRoom extends Room {
   private restartRun() {
     this.elapsed = 0;
     this.nextSpawnAt = 0.75;
-    this.nextBossAt = PAUL.firstAppearance;
+    this.state.undeadRemaining = HORDE_SIZE;
+    this.state.paulDefeated = false;
     this.spawnedZombies = 0;
     this.nextZombieAttackAt.clear();
     this.nextShotAt.clear();

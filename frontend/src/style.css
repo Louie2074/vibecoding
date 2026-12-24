@@ -33,6 +33,62 @@ html, body, #game-shell, #game {
   display: none;
 }
 
+#briefing {
+  width: min(620px, calc(100% - 32px));
+  max-height: 86dvh;
+  padding: clamp(18px, 5vw, 36px);
+  overflow: auto;
+  border: 1px solid #536d72;
+  border-radius: 18px;
+  background: #192735;
+  color: #f4f1e8;
+}
+
+#briefing::backdrop {
+  background: #0e1621e8;
+}
+
+.briefing-copy {
+  display: grid;
+  gap: 12px;
+}
+
+.briefing-copy h1, .briefing-copy p, .briefing-copy ol {
+  margin: 0;
+}
+
+.briefing-copy h1 {
+  font-size: clamp(30px, 7vw, 52px);
+  line-height: 1;
+}
+
+.briefing-copy p, .briefing-copy li {
+  line-height: 1.5;
+}
+
+.briefing-kicker {
+  color: #9dc0ac;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+.briefing-copy ol {
+  padding: 0 0 0 22px;
+  color: #e0ceb2;
+}
+
+#briefing button {
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #efb46c;
+  color: #21180f;
+  font: 700 16px system-ui, sans-serif;
+  cursor: pointer;
+}
+
 @media (any-pointer: coarse) {
   #game-shell {
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
@@ -103,6 +159,7 @@ html, body, #game-shell, #game {
     font-size: 14px;
     font-weight: 700;
     color: #e0e9ef;
+    white-space: pre-line;
   }
 
   .touch-stick {

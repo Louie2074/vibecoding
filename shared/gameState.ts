@@ -1,4 +1,5 @@
 import { schema, t, type SchemaType } from "@colyseus/schema";
+import { HORDE_SIZE } from "./campaign.js";
 
 export const PlayerState = schema(
   {
@@ -46,6 +47,8 @@ export const CityState = schema(
     result: t.string().default(""),
     weaponPickups: t.map(WeaponPickupState),
     mapVersion: t.number().default(1),
+    undeadRemaining: t.number().default(HORDE_SIZE),
+    paulDefeated: t.boolean().default(false),
   },
   "CityState",
 );
