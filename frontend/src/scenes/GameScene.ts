@@ -91,6 +91,9 @@ export class GameScene extends Phaser.Scene {
   private networkTime = 0;
   private shotReadyAt = 0;
   private shotFlash = 0;
+  private currentWeapon: "pistol" | "smg" | "shotgun" | "rifle" = "pistol";
+  private pickupPrompt = "";
+  private pickupElapsed = 0;
   private depthBuffer: number[] = [];
   private roomStatus = "Connecting to shared city…";
 
@@ -180,6 +183,11 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.keys.has(" ") && this.networkTime >= this.shotReadyAt) {
       this.fire();
+    }
+    this.pickupElapsed += deltaMs;
+    if (this.pickupElapsed >= 150) {
+      this.pickupElapsed = 0;
+      this.tryPickupNearbyWeapon();
     }
     this.renderWorld();
     this.updateHud();
@@ -475,6 +483,27 @@ export class GameScene extends Phaser.Scene {
     this.room.send("fire");
   }
 
+  private tryPickupNearbyWeapon() {
+    const player = this.getLocalPlayer();
+    if (!this.room || !player) return;
+    let nearestId: string | undefined;
+    let nearestDistance = 1.1;
+    for (const [pickupId, pickup] of this.room.state.weaponPickups.entries()) {
+      const distance = Math.hypot(player.x - pickup.x, player.y - pickup.y);
+      if (distance < nearestDistance) {
+        nearestId = pickupId;
+        nearestDistance = distance;
+      }
+    }
+    const nextPrompt = nearestId ? `PRESS E TO PICK UP ${nearestId.toUpperCase()}` : "";
+    if (!this.keys.has("e")) this.pickupPrompt = nextPrompt;
+    if (nearestId && this.keys.has("e")) {
+      this.room.send("pickup-weapon", { pickupId: nearestId });
+      this.pickupPrompt = "";
+      this.keys.delete("e");
+    }
+  }
+
   private renderWorld() {
     const player = this.getLocalPlayer();
     if (!player || !this.room) {
@@ -544,6 +573,7 @@ export class GameScene extends Phaser.Scene {
 
     this.drawZombies(horizon, columnWidth);
     this.drawSurvivors(horizon, columnWidth);
+    this.drawWeaponPickups(horizon, columnWidth);
     this.drawWeapon();
     this.drawCrosshair();
   }
@@ -727,9 +757,91 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private drawWeaponPickups(horizon: number, columnWidth: number) {
+    const player = this.getLocalPlayer();
+    if (!player || !this.room) return;
+    const graphics = this.worldGraphics;
+    const visible = [...this.room.state.weaponPickups.entries()]
+      .map(([id, pickup]) => {
+        const dx = pickup.x - player.x;
+        const dy = pickup.y - player.y;
+        return {
+          id,
+          pickup,
+          distance: Math.hypot(dx, dy),
+          angle: this.angleDifference(Math.atan2(dy, dx), player.angle),
+        };
+      })
+      .filter(
+        ({ angle, distance }) => distance > 0.25 && Math.abs(angle) < FOV / 2,
+      )
+      .sort((a, b) => b.distance - a.distance);
+
+    for (const { pickup, distance, angle } of visible) {
+      const screenX = VIEW_WIDTH / 2 + (angle / FOV) * VIEW_WIDTH;
+      const column = Phaser.Math.Clamp(
+        Math.floor(screenX / columnWidth),
+        0,
+        this.depthBuffer.length - 1,
+      );
+      if (this.depthBuffer[column] < distance * Math.cos(angle) - 0.12) continue;
+      const scale = Math.min(1.15, 0.72 / distance);
+      const y = horizon + Math.min(150, 190 / distance);
+      const colors: Record<string, number> = {
+        shotgun: 0xd08b4f,
+        rifle: 0x76a2a0,
+        smg: 0xd5bd70,
+      };
+      graphics.fillStyle(0x111619, 0.9);
+      graphics.fillRoundedRect(
+        screenX - 25 * scale,
+        y - 9 * scale,
+        50 * scale,
+        18 * scale,
+        4 * scale,
+      );
+      graphics.fillStyle(colors[pickup.weaponType] ?? 0xe5eee3, 1);
+      graphics.fillRect(screenX - 18 * scale, y - 3 * scale, 36 * scale, 6 * scale);
+      graphics.fillStyle(0x1a2023, 1);
+      graphics.fillRect(screenX - 7 * scale, y + 2 * scale, 6 * scale, 8 * scale);
+    }
+  }
+
   private drawWeapon() {
     const graphics = this.worldGraphics;
     const kick = this.shotFlash > 0 ? 8 : 0;
+    if (this.currentWeapon === "shotgun") {
+      graphics.fillStyle(0x070b0e, 0.55);
+      graphics.fillRect(VIEW_WIDTH / 2 + 26, VIEW_HEIGHT - 112 + kick, 222, 86);
+      graphics.fillStyle(0x553d2a, 1);
+      graphics.fillRect(VIEW_WIDTH / 2 + 52, VIEW_HEIGHT - 90 + kick, 96, 27);
+      graphics.fillStyle(0x333b3e, 1);
+      graphics.fillRect(VIEW_WIDTH / 2 + 120, VIEW_HEIGHT - 113 + kick, 130, 25);
+      graphics.fillStyle(0x9c927b, 1);
+      graphics.fillRect(VIEW_WIDTH / 2 + 217, VIEW_HEIGHT - 108 + kick, 37, 8);
+      return;
+    }
+    if (this.currentWeapon === "rifle") {
+      graphics.fillStyle(0x070b0e, 0.55);
+      graphics.fillRect(VIEW_WIDTH / 2 + 36, VIEW_HEIGHT - 104 + kick, 222, 76);
+      graphics.fillStyle(0x3b4740, 1);
+      graphics.fillRect(VIEW_WIDTH / 2 + 53, VIEW_HEIGHT - 91 + kick, 176, 34);
+      graphics.fillStyle(0x222c29, 1);
+      graphics.fillRect(VIEW_WIDTH / 2 + 99, VIEW_HEIGHT - 113 + kick, 129, 22);
+      graphics.fillStyle(0x77847d, 0.9);
+      graphics.fillRect(VIEW_WIDTH / 2 + 202, VIEW_HEIGHT - 109 + kick, 39, 8);
+      return;
+    }
+    if (this.currentWeapon === "smg") {
+      graphics.fillStyle(0x070b0e, 0.55);
+      graphics.fillRect(VIEW_WIDTH / 2 + 49, VIEW_HEIGHT - 98 + kick, 190, 72);
+      graphics.fillStyle(0x354147, 1);
+      graphics.fillRect(VIEW_WIDTH / 2 + 72, VIEW_HEIGHT - 92 + kick, 156, 42);
+      graphics.fillStyle(0x1d262b, 1);
+      graphics.fillRect(VIEW_WIDTH / 2 + 125, VIEW_HEIGHT - 111 + kick, 105, 20);
+      graphics.fillRect(VIEW_WIDTH / 2 + 144, VIEW_HEIGHT - 53 + kick, 16, 31);
+      return;
+    }
     graphics.fillStyle(0x070b0e, 0.55);
     graphics.fillRect(VIEW_WIDTH / 2 + 36, VIEW_HEIGHT - 104 + kick, 202, 76);
     graphics.fillStyle(0x3a4549, 1);
@@ -761,9 +873,15 @@ export class GameScene extends Phaser.Scene {
     if (!player || !this.room) {
       return;
     }
+    this.currentWeapon =
+      player.weaponType === "smg" ||
+      player.weaponType === "shotgun" ||
+      player.weaponType === "rifle"
+        ? player.weaponType
+        : "pistol";
     const character = CHARACTERS[this.selectedCharacter];
     this.hudLabel.setText(
-      `${character.label}     HEALTH ${player.health}     PLAYERS ${this.room.state.players.size}/4     ZOMBIES ${this.room.state.zombies.size}     CLEARED ${player.kills}`,
+      `${character.label}     ${this.currentWeapon.toUpperCase()}     HEALTH ${player.health}     PLAYERS ${this.room.state.players.size}/4     ZOMBIES ${this.room.state.zombies.size}     CLEARED ${player.kills}`,
     );
   }
 
@@ -883,6 +1001,11 @@ export class GameScene extends Phaser.Scene {
       this.resultLabel.setVisible(false);
     }
 
+    if (this.mode === "playing") {
+      this.connectionLabel?.setText(
+        `CITY ROOM · ${this.room.state.players.size}/4 PLAYERS${this.pickupPrompt ? ` · ${this.pickupPrompt}` : ""}`,
+      );
+    }
     if (this.room.state.gameOver && this.mode === "playing") {
       this.finishGame(this.room.state.result === "cleared");
     }

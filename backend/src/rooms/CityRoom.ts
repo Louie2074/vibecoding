@@ -3,6 +3,7 @@ import {
   CityState,
   PlayerState,
   ZombieState,
+  WeaponPickupState,
 } from "../../../shared/gameState.js";
 
 const CITY_MAP = [
@@ -40,6 +41,20 @@ const ZOMBIE_SPAWNS = [
   { x: 10.5, y: 13.5 },
 ];
 
+const WEAPON_PICKUP_SPAWNS = [
+  { weaponType: "shotgun", x: 7.5, y: 4.5 },
+  { weaponType: "rifle", x: 8.5, y: 11.5 },
+  { weaponType: "smg", x: 2.5, y: 12.5 },
+] as const;
+
+const WEAPONS = {
+  pistol: { damage: 1, cooldown: 0.24, range: 9, spread: 0.11 },
+  smg: { damage: 1, cooldown: 0.1, range: 8, spread: 0.15 },
+  shotgun: { damage: 3, cooldown: 0.75, range: 5, spread: 0.34 },
+  rifle: { damage: 2, cooldown: 0.42, range: 12, spread: 0.07 },
+} as const;
+type WeaponType = keyof typeof WEAPONS;
+
 type PlayerInput = {
   forward: number;
   strafe: number;
@@ -57,12 +72,14 @@ export class CityRoom extends Room {
 
   private elapsed = 0;
   private playerInputs = new Map<string, PlayerInput>();
+  private playerWeapons = new Map<string, WeaponType>();
   private spawnIndexes = new Map<string, number>();
   private nextShotAt = new Map<string, number>();
   private nextZombieAttackAt = new Map<string, number>();
 
   onCreate() {
     this.resetZombies();
+    this.resetWeaponPickups();
     this.setSimulationInterval(() => this.simulate(0.05), 50);
   }
 
@@ -77,12 +94,15 @@ export class CityRoom extends Room {
     player.y = spawn.y;
     this.spawnIndexes.set(client.sessionId, spawnIndex);
     this.state.players.set(client.sessionId, player);
+    this.playerWeapons.set(client.sessionId, "pistol");
+    player.weaponType = "pistol";
     console.info(`[city] ${client.sessionId} joined room ${this.roomId}`);
   }
 
   onLeave(client: Client) {
     this.state.players.delete(client.sessionId);
     this.playerInputs.delete(client.sessionId);
+    this.playerWeapons.delete(client.sessionId);
     this.spawnIndexes.delete(client.sessionId);
     this.nextShotAt.delete(client.sessionId);
     console.info(`[city] ${client.sessionId} left room ${this.roomId}`);
@@ -155,6 +175,32 @@ export class CityRoom extends Room {
 
     fire: (client: Client) => {
       this.fireFor(client);
+    },
+
+    "pickup-weapon": (client: Client, message: { pickupId?: unknown }) => {
+      const player = this.state.players.get(client.sessionId);
+      if (
+        !player ||
+        !player.alive ||
+        !this.state.started ||
+        this.state.gameOver
+      ) {
+        return;
+      }
+      const pickupId = message.pickupId;
+      if (typeof pickupId !== "string") {
+        return;
+      }
+      const pickup = this.state.weaponPickups.get(pickupId);
+      if (!pickup || Math.hypot(player.x - pickup.x, player.y - pickup.y) > 1.1) {
+        return;
+      }
+      if (!Object.hasOwn(WEAPONS, pickup.weaponType)) {
+        return;
+      }
+      this.playerWeapons.set(client.sessionId, pickup.weaponType as WeaponType);
+      player.weaponType = pickup.weaponType;
+      this.state.weaponPickups.delete(pickupId);
     },
 
     restart: (client: Client) => {
@@ -267,7 +313,8 @@ export class CityRoom extends Room {
     if (this.elapsed < (this.nextShotAt.get(client.sessionId) ?? 0)) {
       return;
     }
-    this.nextShotAt.set(client.sessionId, this.elapsed + 0.24);
+    const weapon = WEAPONS[this.playerWeapons.get(client.sessionId) ?? "pistol"];
+    this.nextShotAt.set(client.sessionId, this.elapsed + weapon.cooldown);
 
     let targetId: string | undefined;
     let targetDistance = Number.POSITIVE_INFINITY;
@@ -278,8 +325,8 @@ export class CityRoom extends Room {
       const angle = this.angleDifference(Math.atan2(dy, dx), player.angle);
       if (
         distance < targetDistance &&
-        distance < 9 &&
-        Math.abs(angle) < 0.11 &&
+        distance < weapon.range &&
+        Math.abs(angle) < weapon.spread &&
         this.raycastDistance(player.x, player.y, player.angle) > distance - 0.25
       ) {
         targetId = zombieId;
@@ -294,7 +341,7 @@ export class CityRoom extends Room {
     if (!zombie) {
       return;
     }
-    zombie.health -= 1;
+    zombie.health -= weapon.damage;
     if (zombie.health <= 0) {
       this.state.zombies.delete(targetId);
       player.kills += 1;
@@ -318,6 +365,12 @@ export class CityRoom extends Room {
       this.playerInputs.delete(sessionId);
     }
     this.resetZombies();
+    this.resetWeaponPickups();
+    for (const sessionId of this.state.players.keys()) {
+      this.playerWeapons.set(sessionId, "pistol");
+      const player = this.state.players.get(sessionId);
+      if (player) player.weaponType = "pistol";
+    }
   }
 
   private finishRun(result: "cleared" | "overrun") {
@@ -334,6 +387,17 @@ export class CityRoom extends Room {
       zombie.y = spawn.y;
       zombie.health = 2;
       this.state.zombies.set(`zombie-${index + 1}`, zombie);
+    });
+  }
+
+  private resetWeaponPickups() {
+    this.state.weaponPickups.clear();
+    WEAPON_PICKUP_SPAWNS.forEach((spawn) => {
+      const pickup = new WeaponPickupState();
+      pickup.weaponType = spawn.weaponType;
+      pickup.x = spawn.x;
+      pickup.y = spawn.y;
+      this.state.weaponPickups.set(spawn.weaponType, pickup);
     });
   }
 

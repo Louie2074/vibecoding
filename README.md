@@ -12,6 +12,9 @@ portraits inspired by a local reference photo; the photo itself is not stored
 in this repository. The Phaser prototype uses a raycast/2.5D first-person view:
 W/S move, A/D strafe, arrow keys turn, and click or Space fires. Simple zombies
 follow the players and can be cleared together.
+Weapon pickups are shared map objects: a shotgun, rifle, or SMG can be taken
+once by the first nearby player who presses **E**. The equipped weapon is shown
+in the HUD; each type trades firing speed, range, spread, and damage differently.
 
 All clients join the same Colyseus `city` room. The server owns player movement,
 character claims, health, kills, and zombie state. There are four player slots;
