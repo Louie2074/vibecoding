@@ -14,6 +14,10 @@ W/S move, A/D strafe, arrow keys turn, and click or Space fires. The 32 × 28
 city has several streets and alleys. The minimap shows weapon pickups,
 teammates, and orange zombie entrances. Zombies emerge from wall entrances
 indefinitely; the run ends only when every active survivor is down.
+
+On phones, open the same URL in the browser. Use the **Move** and **Turn**
+touch pads and the **Fire** and **Pick up** buttons. Portrait puts the controls
+below the view; landscape overlays them along the sides.
 Weapon pickups are shared map objects: a shotgun, rifle, or SMG can be taken
 once by the first nearby player who presses **E**. The equipped weapon is shown
 in the HUD; each type trades firing speed, range, spread, and damage differently.

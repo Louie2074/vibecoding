@@ -12,18 +12,199 @@
   box-sizing: border-box;
 }
 
-html,
-body,
-#game {
+html, body, #game-shell, #game {
+  margin: 0;
   width: 100%;
   height: 100%;
-  min-height: 100%;
-  margin: 0;
-  overflow: hidden;
 }
 
-body {
-  min-width: 320px;
-  min-height: 100dvh;
-  background: #10121a;
+#game-shell {
+  position: relative;
+  height: 100dvh;
+}
+
+#game {
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#touch-ui, #touch-ui [hidden] {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  #game-shell {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow: hidden;
+  }
+
+  #touch-ui {
+    display: block;
+    color: #f4f1e8;
+  }
+
+  #touch-ui button {
+    appearance: none;
+    min-height: 46px;
+    padding: 8px 14px;
+    border: 1px solid #52647b;
+    border-radius: 12px;
+    background: #203042;
+    color: inherit;
+    font: 700 15px system-ui, sans-serif;
+    touch-action: manipulation;
+  }
+
+  #touch-ui button:disabled {
+    opacity: 0.54;
+  }
+
+  #touch-ui button:focus-visible,
+  #touch-ui button[aria-pressed="true"] {
+    outline: 2px solid #ffd08a;
+    outline-offset: 2px;
+  }
+
+  #touch-ui .touch-primary {
+    background: #efb46c;
+    border-color: #efb46c;
+    color: #21180f;
+  }
+
+  .touch-lobby, .touch-result, .touch-combat {
+    display: grid;
+    gap: 12px;
+  }
+
+  .touch-lobby h2, .touch-lobby p, .touch-status {
+    margin: 0;
+  }
+
+  .touch-crew, .touch-combat, .touch-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .touch-crew button span {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #c2d3e0;
+  }
+
+  .touch-status, .touch-actions {
+    grid-column: 1 / -1;
+  }
+
+  .touch-status {
+    font-size: 14px;
+    font-weight: 700;
+    color: #e0e9ef;
+  }
+
+  .touch-stick {
+    position: relative;
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    width: min(34vw, 132px);
+    aspect-ratio: 1;
+    border: 2px solid #6b8198;
+    border-radius: 50%;
+    background: #172639;
+    color: #eaf1f8;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .stick-knob {
+    width: 44%;
+    aspect-ratio: 1;
+    border: 2px solid #92a9bb;
+    border-radius: 50%;
+    background: #465c72;
+    transform: translate(var(--stick-x, 0px), var(--stick-y, 0px));
+    pointer-events: none;
+  }
+
+  .stick-label {
+    position: absolute;
+    bottom: 8%;
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  #touch-ui [data-fire] {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  @media (orientation: portrait) {
+    #game-shell {
+      display: flex;
+      flex-direction: column;
+      background: #111b27;
+      overflow-y: auto;
+    }
+
+    #game {
+      flex: none;
+      height: auto;
+      aspect-ratio: 16 / 9;
+    }
+
+    #touch-ui {
+      width: min(100%, 520px);
+      margin-inline: auto;
+      padding: 16px;
+    }
+  }
+
+  @media (orientation: landscape) {
+    #touch-ui {
+      position: absolute;
+      inset: env(safe-area-inset-top) env(safe-area-inset-right)
+        env(safe-area-inset-bottom) env(safe-area-inset-left);
+      pointer-events: none;
+    }
+
+    #touch-ui .touch-lobby, #touch-ui .touch-status {
+      display: none;
+    }
+
+    .touch-stick, #touch-ui button {
+      pointer-events: auto;
+    }
+
+    .touch-stick {
+      position: absolute;
+      bottom: 12px;
+      width: clamp(78px, 28dvh, 124px);
+      background: #172639bc;
+    }
+
+    .touch-move { left: 16px; }
+    .touch-turn { right: 16px; }
+
+    .touch-actions {
+      position: absolute;
+      right: 16px;
+      bottom: calc(clamp(78px, 28dvh, 124px) + 22px);
+      display: flex;
+      gap: 8px;
+    }
+
+    .touch-result {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+    }
+  }
 }

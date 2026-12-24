@@ -2,12 +2,40 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#10121a" />
     <title>After the Sirens</title>
   </head>
   <body>
-    <main id="game" aria-label="Multiplayer game"></main>
+    <main id="game-shell" data-phase="menu" aria-label="After the Sirens multiplayer game">
+      <div id="game" aria-label="Game view"></div>
+      <section id="touch-ui" aria-label="Touch controls">
+        <div class="touch-lobby" data-phase-panel="menu">
+          <h2>Choose your survivor</h2>
+          <p data-connection role="status">Connecting to the shared city…</p>
+          <div class="touch-crew" data-crew></div>
+          <button type="button" class="touch-primary" data-start disabled>Join the city</button>
+        </div>
+        <div class="touch-combat" data-phase-panel="playing" hidden>
+          <p class="touch-status" data-combat-status></p>
+          <div class="touch-stick touch-move" data-move aria-label="Drag to move">
+            <span class="stick-knob" aria-hidden="true"></span>
+            <span class="stick-label">Move</span>
+          </div>
+          <div class="touch-stick touch-turn" data-turn aria-label="Drag left or right to turn">
+            <span class="stick-knob" aria-hidden="true"></span>
+            <span class="stick-label">Turn</span>
+          </div>
+          <div class="touch-actions">
+            <button type="button" data-pickup disabled>Pick up</button>
+            <button type="button" class="touch-primary" data-fire>Fire</button>
+          </div>
+        </div>
+        <div class="touch-result" data-phase-panel="finished" hidden>
+          <button type="button" class="touch-primary" data-retry>Retry</button>
+        </div>
+      </section>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

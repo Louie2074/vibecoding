@@ -7,6 +7,7 @@ import { shortestAngle, smoothPose, type Pose } from "./smoothPose";
 import { WeaponViewmodel } from "./WeaponViewmodel";
 import { drawCityMinimap, drawStreet, MINIMAP_SCALE } from "./cityStreets";
 import { MovementPrediction } from "./MovementPrediction";
+import { TouchControls } from "../touchControls";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
@@ -91,6 +92,8 @@ export class GameScene extends Phaser.Scene {
   private worldGraphics!: Phaser.GameObjects.Graphics;
   private scenery!: Phaser.GameObjects.Graphics;
   private viewmodel!: WeaponViewmodel;
+  private touch!: TouchControls;
+  private readonly touchLayout = matchMedia("(any-pointer: coarse)");
   private minimap!: Phaser.GameObjects.Container;
   private minimapMarkers!: Phaser.GameObjects.Graphics;
   private menuContainer!: Phaser.GameObjects.Container;
@@ -138,6 +141,12 @@ export class GameScene extends Phaser.Scene {
     this.minimap = this.add.container(808, 26, [minimapBase, this.minimapMarkers, north])
       .setDepth(10).setVisible(false);
     this.drawMenu();
+    this.touch = new TouchControls(CHARACTERS.map(({ label }) => label), {
+      select: (index) => this.selectCharacter(index),
+      start: () => this.startGame(),
+      pickup: () => this.pickupWeapon(),
+      fire: () => this.fire(),
+    });
 
     this.connectionLabel = this.add
       .text(VIEW_WIDTH / 2, 511, this.roomStatus, {
@@ -195,8 +204,7 @@ export class GameScene extends Phaser.Scene {
       } else if (this.mode === "menu" && /^[1-4]$/.test(event.key)) {
         this.selectCharacter(Number(event.key) - 1);
       } else if (this.mode === "playing" && event.key.toLowerCase() === "e" && !event.repeat) {
-        const pickup = this.getNearbyPickup();
-        if (pickup) this.room?.send("pickup-weapon", { pickupId: pickup.id });
+        this.pickupWeapon();
       }
     });
 
@@ -210,10 +218,20 @@ export class GameScene extends Phaser.Scene {
     this.game.events.on(Phaser.Core.Events.BLUR, this.clearInput, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.BLUR, this.clearInput, this);
+      document.removeEventListener("visibilitychange", onVisibility);
+      this.touchLayout.removeEventListener("change", onTouchLayout);
+      this.touch.destroy();
     });
+    const onVisibility = () => { if (document.hidden) this.clearInput(); };
+    const onTouchLayout = () => {
+      this.clearInput();
+      this.connectionLabel.setVisible(this.mode === "menu" || !this.touchLayout.matches);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    this.touchLayout.addEventListener("change", onTouchLayout);
 
-    this.input.on("pointerdown", () => {
-      if (this.mode === "playing") {
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (this.mode === "playing" && !pointer.wasTouch) {
         this.fire();
       }
     });
@@ -244,7 +262,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.cameraPose = smoothPose(this.cameraPose, player, delta);
     }
-    if (this.keys.has(" ")) this.fire();
+    if (this.keys.has(" ") || this.touch.firing) this.fire();
     this.renderWorld(this.cameraPose, delta);
     this.viewmodel.draw(player.weaponType ?? "pistol", this.shotFlash, player.alive);
     if (this.minimap.visible) this.updateMinimap(this.cameraPose);
@@ -372,7 +390,9 @@ export class GameScene extends Phaser.Scene {
         .text(
           VIEW_WIDTH / 2,
           448,
-          "W / S MOVE     A / D STRAFE     ← / → TURN     CLICK / SPACE FIRE",
+          this.touchLayout.matches
+            ? "TOUCH CONTROLS · ROTATE FOR A WIDER VIEW"
+            : "W / S MOVE     A / D STRAFE     ← / → TURN     CLICK / SPACE FIRE",
           {
             color: "#d3d8d1",
             fontFamily: "system-ui, sans-serif",
@@ -489,7 +509,7 @@ export class GameScene extends Phaser.Scene {
     const player = room?.state.players.get(room.sessionId);
     this.selectedCharacter = player?.characterIndex ?? -1;
 
-    this.selectedCardBorders.forEach((border, cardIndex) => {
+    const states = this.selectedCardBorders.map((border, cardIndex) => {
       const owner = this.getCharacterOwner(cardIndex);
       const takenByAnother = owner !== undefined && owner.sessionId !== room?.sessionId;
       const selectedByMe = cardIndex === this.selectedCharacter;
@@ -505,6 +525,7 @@ export class GameScene extends Phaser.Scene {
       this.cardStatusLabels[cardIndex]?.setColor(
         takenByAnother ? "#76817e" : selectedByMe ? "#e9b879" : "#9aaba8",
       );
+      return takenByAnother ? "taken" : selectedByMe ? "selected" : "available";
     });
 
     const canStart = this.selectedCharacter >= 0 && Boolean(room);
@@ -512,6 +533,7 @@ export class GameScene extends Phaser.Scene {
     this.startButtonLabel.setText(
       canStart ? "JOIN THE CITY" : room ? "CHOOSE A SURVIVOR" : "CONNECTING…",
     );
+    this.touch.updateLobby(this.roomStatus, states, Boolean(room));
   }
 
   private getCharacterOwner(index: number) {
@@ -538,6 +560,7 @@ export class GameScene extends Phaser.Scene {
 
   private clearInput() {
     this.keys.clear();
+    this.touch.reset();
     if (this.mode === "playing") this.sendInput();
   }
 
@@ -546,10 +569,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   private readInput() {
+    const touch = this.touch.input;
+    const combine = (positive: string, negative: string, analog: number) =>
+      Phaser.Math.Clamp(Number(this.keys.has(positive)) - Number(this.keys.has(negative)) + analog, -1, 1);
     return {
-      forward: Number(this.keys.has("w")) - Number(this.keys.has("s")),
-      strafe: Number(this.keys.has("d")) - Number(this.keys.has("a")),
-      turn: Number(this.keys.has("arrowright")) - Number(this.keys.has("arrowleft")),
+      forward: combine("w", "s", touch.forward),
+      strafe: combine("d", "a", touch.strafe),
+      turn: combine("arrowright", "arrowleft", touch.turn),
     };
   }
 
@@ -588,6 +614,12 @@ export class GameScene extends Phaser.Scene {
       }
     }
     return nearest;
+  }
+
+  private pickupWeapon() {
+    if (this.mode !== "playing") return;
+    const pickup = this.getNearbyPickup();
+    if (pickup) this.room?.send("pickup-weapon", { pickupId: pickup.id });
   }
 
   private renderWorld(camera: Pose, delta: number) {
@@ -967,6 +999,12 @@ export class GameScene extends Phaser.Scene {
           "WASD MOVE  ·  ← → TURN  ·  CLICK / SPACE FIRE  ·  E PICK UP",
     );
     const character = CHARACTERS[this.selectedCharacter];
+    if (this.touchLayout.matches) {
+      this.touch.updateCombat(
+        `${(player.weaponType ?? "pistol").toUpperCase()} · ${player.health} HP · ${player.kills} CLEARED`,
+        player.alive, pickup?.weaponType,
+      );
+    }
     this.hudLabel.setText(
       `${character.label}     ${(player.weaponType ?? "pistol").toUpperCase()}     HEALTH ${player.health}     PLAYERS ${this.room.state.players.size}/4     ZOMBIES ${this.room.state.zombies.size}     CLEARED ${player.kills}`,
     );
@@ -974,12 +1012,14 @@ export class GameScene extends Phaser.Scene {
 
   private finishGame(won: boolean) {
     this.mode = "finished";
+    this.touch.setPhase("finished");
     const kills = this.getLocalPlayer()?.kills ?? 0;
+    const prompt = this.touchLayout.matches ? "TAP RETRY BELOW" : won ? "PRESS R TO REPLAY" : "PRESS R TO RETRY";
     this.resultLabel
       .setText(
         won
-          ? `BLOCK SECURED\n${kills} ZOMBIES CLEARED\nPRESS R TO REPLAY`
-          : `YOU WERE OVERRUN\n${kills} ZOMBIES CLEARED\nPRESS R TO RETRY`,
+          ? `BLOCK SECURED\n${kills} ZOMBIES CLEARED\n${prompt}`
+          : `YOU WERE OVERRUN\n${kills} ZOMBIES CLEARED\n${prompt}`,
       )
       .setVisible(true);
   }
@@ -1008,6 +1048,7 @@ export class GameScene extends Phaser.Scene {
       this.room.onMessage("start-rejected", (message: string) => {
         this.roomStatus = message;
         this.connectionLabel.setText(this.roomStatus);
+        this.refreshCharacterCards();
       });
       this.room.onMessage("shot", ({ hit }: { hit: boolean }) => {
         this.shotFlash = 0.09;
@@ -1017,17 +1058,19 @@ export class GameScene extends Phaser.Scene {
       this.room.onLeave(() => {
         this.room = undefined;
         this.mode = "menu";
+        this.touch.setPhase("menu");
         this.clearInput();
         this.viewmodel.setVisible(false);
         this.scenery.setVisible(false);
         this.worldGraphics.clear();
         this.minimap.setVisible(false);
-        this.connectionLabel.setOrigin(0.5).setX(VIEW_WIDTH / 2);
+        this.connectionLabel.setOrigin(0.5).setX(VIEW_WIDTH / 2).setVisible(true);
         this.menuContainer.setVisible(true);
         this.hudLabel.setVisible(false);
         this.resultLabel.setVisible(false);
         this.roomStatus = "DISCONNECTED · RELOAD TO REJOIN";
         this.connectionLabel?.setText(this.roomStatus);
+        this.refreshCharacterCards();
       });
       this.syncRoomState();
     } catch {
@@ -1043,9 +1086,9 @@ export class GameScene extends Phaser.Scene {
     }
     const player = this.getLocalPlayer();
     if (this.mode === "menu") {
-      this.refreshCharacterCards();
       this.roomStatus = `CITY ROOM · ${this.room.state.players.size}/4 PLAYERS`;
       this.connectionLabel.setText(this.roomStatus);
+      this.refreshCharacterCards();
     }
 
     if (
@@ -1056,6 +1099,7 @@ export class GameScene extends Phaser.Scene {
       (this.mode === "menu" || this.mode === "finished")
     ) {
       this.mode = "playing";
+      this.touch.setPhase("playing");
       this.networkTime = 0;
       this.shotReadyAt = 0;
       this.shotFlash = 0;
@@ -1068,7 +1112,7 @@ export class GameScene extends Phaser.Scene {
       this.actorPoses = new WeakMap();
       this.viewmodel.setVisible(true);
       this.minimap.setVisible(this.room.state.mapVersion === CITY_LAYOUT_VERSION);
-      this.connectionLabel.setOrigin(0, 0.5).setX(26);
+      this.connectionLabel.setOrigin(0, 0.5).setX(26).setVisible(!this.touchLayout.matches);
       this.menuContainer.setVisible(false);
       this.hudLabel.setVisible(true);
       this.resultLabel.setVisible(false);
