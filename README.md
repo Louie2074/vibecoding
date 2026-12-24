@@ -1,0 +1,58 @@
+# Multiplayer game scaffold
+
+This repository keeps the browser client and authoritative multiplayer server
+in separate workspaces:
+
+- `frontend/`: Phaser 4 + TypeScript + Vite; deployed to Vercel.
+- `backend/`: Colyseus + TypeScript; deployed to Fly.io.
+
+The game concept is intentionally left open. The frontend currently starts a
+small Phaser scene and attempts to join a `lobby` room so the client/server
+connection can be verified.
+
+## Local development
+
+Requires Node.js 22 or newer.
+
+```sh
+npm install
+npm run dev
+```
+
+Vite serves the client at `http://localhost:5173`; the Colyseus server listens
+at `http://localhost:2567`. Set `VITE_GAME_SERVER_URL` in `frontend/.env` to
+override the client endpoint. Use an `https://` endpoint in production; the
+Colyseus SDK upgrades to secure WebSockets automatically.
+
+## Deployment configuration
+
+### Vercel frontend
+
+The root `vercel.json` builds the frontend workspace and serves
+`frontend/dist`. Set `VITE_GAME_SERVER_URL` in the Vercel project environment
+to the public HTTPS URL of the Fly backend (for example,
+`https://your-backend.fly.dev`).
+
+### Fly backend
+
+`backend/fly.toml` and `backend/Dockerfile` configure a single-region Colyseus
+service on port 2567. Deploy from the repository root:
+
+```sh
+fly deploy --config backend/fly.toml --dockerfile backend/Dockerfile .
+```
+
+The configuration keeps one Machine running because sleeping a real-time game
+server would disconnect players. It is a starting point, not a scale-out
+configuration; multi-Machine Colyseus needs shared presence/driver services
+and a suitable public-address strategy.
+
+## Why the backend is TypeScript
+
+Colyseus's supported authoritative server framework runs on Node.js, and its
+official SDK supports Phaser clients. There is no official Go Colyseus server
+implementation. A Go server would mean replacing Colyseus with a separate
+WebSocket/matchmaking/state-sync design, so this scaffold uses TypeScript to
+keep the requested Phaser + Colyseus stack coherent. If profiling later shows
+the server runtime is a bottleneck, we can measure that and revisit the
+architecture.

@@ -1,0 +1,22 @@
+{
+  "name": "multiplayer-game",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n frontend,backend \"npm run dev --workspace @multiplayer-game/frontend\" \"npm run dev --workspace @multiplayer-game/backend\"",
+    "dev:frontend": "npm run dev --workspace @multiplayer-game/frontend",
+    "dev:backend": "npm run dev --workspace @multiplayer-game/backend",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
