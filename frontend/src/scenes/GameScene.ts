@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { Client } from "@colyseus/sdk";
+import { Client, type Room } from "@colyseus/sdk";
+import { CityState } from "../../../shared/gameState";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
@@ -31,13 +32,6 @@ type Character = {
   shirt: number;
   suit: number;
   backdrop: number;
-};
-
-type Zombie = {
-  x: number;
-  y: number;
-  health: number;
-  wobble: number;
 };
 
 const CHARACTERS: Character[] = [
@@ -79,34 +73,26 @@ const CHARACTERS: Character[] = [
   },
 ];
 
-const ZOMBIE_STARTS = [
-  { x: 5.5, y: 2.5 },
-  { x: 13.5, y: 3.5 },
-  { x: 3.5, y: 5.5 },
-  { x: 12.5, y: 6.5 },
-  { x: 5.5, y: 10.5 },
-  { x: 10.5, y: 13.5 },
-];
-
 export class GameScene extends Phaser.Scene {
   private worldGraphics!: Phaser.GameObjects.Graphics;
   private menuContainer!: Phaser.GameObjects.Container;
   private connectionLabel!: Phaser.GameObjects.Text;
   private hudLabel!: Phaser.GameObjects.Text;
   private resultLabel!: Phaser.GameObjects.Text;
+  private startButton!: Phaser.GameObjects.Rectangle;
+  private startButtonLabel!: Phaser.GameObjects.Text;
   private selectedCardBorders: Phaser.GameObjects.Rectangle[] = [];
+  private cardStatusLabels: Phaser.GameObjects.Text[] = [];
   private keys = new Set<string>();
-  private selectedCharacter = 0;
+  private selectedCharacter = -1;
   private mode: "menu" | "playing" | "finished" = "menu";
-  private player = { x: 2.5, y: 1.5, angle: 0, health: 100 };
-  private zombies: Zombie[] = [];
-  private kills = 0;
-  private elapsed = 0;
-  private nextDamageAt = 0;
+  private room?: Room<any, CityState>;
+  private inputElapsed = 0;
+  private networkTime = 0;
   private shotReadyAt = 0;
   private shotFlash = 0;
   private depthBuffer: number[] = [];
-  private roomStatus = "Connecting to Colyseus…";
+  private roomStatus = "Connecting to shared city…";
 
   constructor() {
     super("game");
@@ -176,26 +162,30 @@ export class GameScene extends Phaser.Scene {
       }
     });
 
-    void this.connectToLobby();
+    void this.connectToCity();
   }
 
   update(_time: number, deltaMs: number) {
-    if (this.mode !== "playing") {
+    if (this.mode !== "playing" || !this.room) {
       return;
     }
 
     const delta = Math.min(deltaMs / 1000, 0.05);
-    this.elapsed += delta;
+    this.networkTime += delta;
     this.shotFlash = Math.max(0, this.shotFlash - delta);
-    this.movePlayer(delta);
-    this.updateZombies(delta);
+    this.inputElapsed += deltaMs;
+    if (this.inputElapsed >= 50) {
+      this.inputElapsed %= 50;
+      this.sendInput();
+    }
+    if (this.keys.has(" ") && this.networkTime >= this.shotReadyAt) {
+      this.fire();
+    }
     this.renderWorld();
     this.updateHud();
 
-    if (this.player.health <= 0) {
-      this.finishGame(false);
-    } else if (this.zombies.length === 0) {
-      this.finishGame(true);
+    if (this.room.state.gameOver) {
+      this.finishGame(this.room.state.result === "cleared");
     }
   }
 
@@ -290,15 +280,16 @@ export class GameScene extends Phaser.Scene {
           letterSpacing: 2,
         })
         .setOrigin(0.5);
+      this.cardStatusLabels.push(subtitle);
 
       this.menuContainer.add([border, portrait, label, subtitle]);
     });
 
-    const playButton = this.add
+    this.startButton = this.add
       .rectangle(VIEW_WIDTH / 2, 398, 214, 44, 0xc18a50, 1)
       .setInteractive({ useHandCursor: true });
-    playButton.on("pointerdown", () => this.startGame());
-    const playLabel = this.add
+    this.startButton.on("pointerdown", () => this.startGame());
+    this.startButtonLabel = this.add
       .text(VIEW_WIDTH / 2, 398, "ENTER THE CITY", {
         color: "#111820",
         fontFamily: "system-ui, sans-serif",
@@ -308,7 +299,7 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.menuContainer.add([playButton, playLabel]);
+    this.menuContainer.add([this.startButton, this.startButtonLabel]);
     this.menuContainer.add(
       this.add
         .text(
@@ -393,134 +384,102 @@ export class GameScene extends Phaser.Scene {
   }
 
   private selectCharacter(index: number) {
-    this.selectedCharacter = index;
+    if (!this.room) {
+      this.roomStatus = "Waiting for the shared city server…";
+      this.connectionLabel.setText(this.roomStatus);
+      return;
+    }
+
+    const owner = this.getCharacterOwner(index);
+    if (owner && owner.sessionId !== this.room.sessionId) {
+      this.roomStatus = `${CHARACTERS[index].label} is already taken`;
+      this.connectionLabel.setText(this.roomStatus);
+      return;
+    }
+
+    this.room.send("select-character", { characterIndex: index });
+    this.roomStatus = `Claiming ${CHARACTERS[index].label}…`;
+    this.connectionLabel.setText(this.roomStatus);
+  }
+
+  private refreshCharacterCards() {
+    const room = this.room;
+    const player = room?.state.players.get(room.sessionId);
+    this.selectedCharacter = player?.characterIndex ?? -1;
+
     this.selectedCardBorders.forEach((border, cardIndex) => {
+      const owner = this.getCharacterOwner(cardIndex);
+      const takenByAnother = owner !== undefined && owner.sessionId !== room?.sessionId;
+      const selectedByMe = cardIndex === this.selectedCharacter;
       border.setStrokeStyle(
-        cardIndex === index ? 3 : 1,
-        cardIndex === index ? 0xe9b879 : 0x667573,
+        selectedByMe ? 3 : 1,
+        takenByAnother ? 0x58605f : selectedByMe ? 0xe9b879 : 0x667573,
         1,
       );
+      border.setFillStyle(takenByAnother ? 0x111719 : 0x182229, takenByAnother ? 0.75 : 0.92);
+      this.cardStatusLabels[cardIndex]?.setText(
+        takenByAnother ? "IN USE" : selectedByMe ? "SELECTED" : "AVAILABLE",
+      );
+      this.cardStatusLabels[cardIndex]?.setColor(
+        takenByAnother ? "#76817e" : selectedByMe ? "#e9b879" : "#9aaba8",
+      );
     });
+
+    const canStart = this.selectedCharacter >= 0 && Boolean(room);
+    this.startButton.setFillStyle(canStart ? 0xc18a50 : 0x53605d, 1);
+    this.startButtonLabel.setText(
+      canStart ? "JOIN THE CITY" : room ? "CHOOSE A SURVIVOR" : "CONNECTING…",
+    );
+  }
+
+  private getCharacterOwner(index: number) {
+    if (!this.room) {
+      return undefined;
+    }
+    for (const [sessionId, player] of this.room.state.players.entries()) {
+      if (player.characterIndex === index) {
+        return { sessionId, player };
+      }
+    }
+    return undefined;
   }
 
   private startGame() {
-    this.mode = "playing";
-    this.menuContainer.setVisible(false);
-    this.hudLabel.setVisible(true);
-    this.resultLabel.setVisible(false);
-    this.player = { x: 2.5, y: 1.5, angle: 0, health: 100 };
-    this.kills = 0;
-    this.elapsed = 0;
-    this.nextDamageAt = 0;
-    this.shotReadyAt = 0;
-    this.zombies = ZOMBIE_STARTS.map((start, index) => ({
-      ...start,
-      health: 2,
-      wobble: index * 1.8,
-    }));
+    const player = this.getLocalPlayer();
+    if (!this.room || !player || player.characterIndex < 0) {
+      this.roomStatus = "Choose an available survivor first";
+      this.connectionLabel.setText(this.roomStatus);
+      return;
+    }
+    this.room.send("start");
   }
 
-  private movePlayer(delta: number) {
-    const turn =
-      Number(this.keys.has("arrowright")) -
-      Number(this.keys.has("arrowleft"));
-    this.player.angle += turn * delta * 2.25;
-
-    const forward = Number(this.keys.has("w")) - Number(this.keys.has("s"));
-    const strafe = Number(this.keys.has("d")) - Number(this.keys.has("a"));
-    const length = Math.hypot(forward, strafe) || 1;
-    const speed = 2.35 * delta;
-    const xMove =
-      ((Math.cos(this.player.angle) * forward -
-        Math.sin(this.player.angle) * strafe) *
-        speed) /
-      length;
-    const yMove =
-      ((Math.sin(this.player.angle) * forward +
-        Math.cos(this.player.angle) * strafe) *
-        speed) /
-      length;
-
-    if (!this.isSolid(this.player.x + xMove, this.player.y)) {
-      this.player.x += xMove;
-    }
-    if (!this.isSolid(this.player.x, this.player.y + yMove)) {
-      this.player.y += yMove;
-    }
-
-    if (this.keys.has(" ") && this.elapsed >= this.shotReadyAt) {
-      this.fire();
-    }
+  private sendInput() {
+    this.room?.send("input", {
+      forward: Number(this.keys.has("w")) - Number(this.keys.has("s")),
+      strafe: Number(this.keys.has("d")) - Number(this.keys.has("a")),
+      turn: Number(this.keys.has("arrowright")) - Number(this.keys.has("arrowleft")),
+    });
   }
 
-  private updateZombies(delta: number) {
-    let nearestZombie = Number.POSITIVE_INFINITY;
-
-    for (const zombie of this.zombies) {
-      const dx = this.player.x - zombie.x;
-      const dy = this.player.y - zombie.y;
-      const distance = Math.hypot(dx, dy);
-      nearestZombie = Math.min(nearestZombie, distance);
-      zombie.wobble += delta * 5;
-
-      if (distance > 0.8) {
-        const step = (0.58 * delta) / distance;
-        const moveX = dx * step;
-        const moveY = dy * step;
-        if (!this.isSolid(zombie.x + moveX, zombie.y)) {
-          zombie.x += moveX;
-        }
-        if (!this.isSolid(zombie.x, zombie.y + moveY)) {
-          zombie.y += moveY;
-        }
-      }
-    }
-
-    if (nearestZombie < 0.8 && this.elapsed >= this.nextDamageAt) {
-      this.player.health = Math.max(0, this.player.health - 5);
-      this.nextDamageAt = this.elapsed + 1;
-    }
+  private getLocalPlayer() {
+    return this.room?.state.players.get(this.room.sessionId);
   }
 
   private fire() {
-    if (this.elapsed < this.shotReadyAt) {
+    if (!this.room || this.networkTime < this.shotReadyAt) {
       return;
     }
-    this.shotReadyAt = this.elapsed + 0.24;
+    this.shotReadyAt = this.networkTime + 0.24;
     this.shotFlash = 0.18;
-
-    let target: Zombie | undefined;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-    for (const zombie of this.zombies) {
-      const dx = zombie.x - this.player.x;
-      const dy = zombie.y - this.player.y;
-      const distance = Math.hypot(dx, dy);
-      const angle = this.angleDifference(
-        Math.atan2(dy, dx),
-        this.player.angle,
-      );
-
-      if (
-        distance < nearestDistance &&
-        distance < 9 &&
-        Math.abs(angle) < 0.11 &&
-        this.raycastDistance(this.player.angle) > distance - 0.25
-      ) {
-        target = zombie;
-        nearestDistance = distance;
-      }
-    }
-
-    if (target) {
-      target.health -= 1;
-      if (target.health <= 0) {
-        this.zombies = this.zombies.filter((zombie) => zombie !== target);
-        this.kills += 1;
-      }
-    }
+    this.room.send("fire");
   }
 
   private renderWorld() {
+    const player = this.getLocalPlayer();
+    if (!player || !this.room) {
+      return;
+    }
     const graphics = this.worldGraphics;
     const horizon = 246;
     const columns = 320;
@@ -537,17 +496,17 @@ export class GameScene extends Phaser.Scene {
 
     for (let column = 0; column < columns; column += 1) {
       const rayAngle =
-        this.player.angle + (column / columns - 0.5) * FOV;
-      const distance = this.raycastDistance(rayAngle);
+        player.angle + (column / columns - 0.5) * FOV;
+      const distance = this.raycastDistance(player.x, player.y, rayAngle);
       const correctedDistance = Math.max(
         0.14,
-        distance * Math.cos(rayAngle - this.player.angle),
+        distance * Math.cos(rayAngle - player.angle),
       );
       this.depthBuffer[column] = correctedDistance;
 
       const tile = this.tileAt(
-        this.player.x + Math.cos(rayAngle) * distance,
-        this.player.y + Math.sin(rayAngle) * distance,
+        player.x + Math.cos(rayAngle) * distance,
+        player.y + Math.sin(rayAngle) * distance,
       );
       const height = Math.min(
         VIEW_HEIGHT * 1.5,
@@ -584,20 +543,25 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.drawZombies(horizon, columnWidth);
+    this.drawSurvivors(horizon, columnWidth);
     this.drawWeapon();
     this.drawCrosshair();
   }
 
   private drawZombies(horizon: number, columnWidth: number) {
+    const localPlayer = this.getLocalPlayer();
+    if (!this.room || !localPlayer) {
+      return;
+    }
     const graphics = this.worldGraphics;
-    const visible = this.zombies
+    const visible = [...this.room.state.zombies.values()]
       .map((zombie) => {
-        const dx = zombie.x - this.player.x;
-        const dy = zombie.y - this.player.y;
+        const dx = zombie.x - localPlayer.x;
+        const dy = zombie.y - localPlayer.y;
         const distance = Math.hypot(dx, dy);
         const angle = this.angleDifference(
           Math.atan2(dy, dx),
-          this.player.angle,
+          localPlayer.angle,
         );
         return { zombie, distance, angle };
       })
@@ -619,7 +583,8 @@ export class GameScene extends Phaser.Scene {
       }
 
       const size = Math.min(300, 350 / distance);
-      const top = horizon - size * 0.52 + Math.sin(zombie.wobble) * size * 0.015;
+      const top =
+        horizon - size * 0.52 + Math.sin(performance.now() / 250 + zombie.x) * size * 0.015;
       const bodyWidth = size * 0.34;
       const bodyHeight = size * 0.48;
       const bodyTop = top + size * 0.28;
@@ -688,6 +653,80 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private drawSurvivors(horizon: number, columnWidth: number) {
+    const localPlayer = this.getLocalPlayer();
+    if (!this.room || !localPlayer) {
+      return;
+    }
+    const graphics = this.worldGraphics;
+    for (const [sessionId, survivor] of this.room.state.players.entries()) {
+      if (
+        sessionId === this.room.sessionId ||
+        survivor.characterIndex < 0 ||
+        !survivor.alive
+      ) {
+        continue;
+      }
+
+      const dx = survivor.x - localPlayer.x;
+      const dy = survivor.y - localPlayer.y;
+      const distance = Math.hypot(dx, dy);
+      const angle = this.angleDifference(
+        Math.atan2(dy, dx),
+        localPlayer.angle,
+      );
+      if (distance < 0.25 || Math.abs(angle) > FOV / 2 + 0.08) {
+        continue;
+      }
+
+      const screenX = VIEW_WIDTH / 2 + (angle / FOV) * VIEW_WIDTH;
+      const column = Phaser.Math.Clamp(
+        Math.floor(screenX / columnWidth),
+        0,
+        this.depthBuffer.length - 1,
+      );
+      if (this.depthBuffer[column] < distance * Math.cos(angle) - 0.12) {
+        continue;
+      }
+
+      const character = CHARACTERS[survivor.characterIndex];
+      const size = Math.min(230, 260 / distance);
+      const top = horizon - size * 0.48;
+      const torsoWidth = size * 0.4;
+      graphics.fillStyle(0x070b0d, 0.36);
+      graphics.fillEllipse(screenX, horizon + size * 0.42, torsoWidth * 1.5, size * 0.1);
+      graphics.fillStyle(character.suit, 1);
+      graphics.fillRect(
+        screenX - torsoWidth / 2,
+        top + size * 0.34,
+        torsoWidth,
+        size * 0.5,
+      );
+      graphics.fillStyle(character.skin, 1);
+      graphics.fillCircle(screenX, top + size * 0.2, size * 0.15);
+      graphics.fillStyle(character.hair, 1);
+      graphics.fillEllipse(screenX, top + size * 0.12, size * 0.31, size * 0.12);
+      graphics.fillStyle(character.shirt, 1);
+      graphics.fillTriangle(
+        screenX - size * 0.1,
+        top + size * 0.35,
+        screenX + size * 0.1,
+        top + size * 0.35,
+        screenX,
+        top + size * 0.5,
+      );
+      graphics.fillStyle(0x1a2025, 1);
+      graphics.fillTriangle(
+        screenX - size * 0.025,
+        top + size * 0.36,
+        screenX + size * 0.025,
+        top + size * 0.36,
+        screenX,
+        top + size * 0.53,
+      );
+    }
+  }
+
   private drawWeapon() {
     const graphics = this.worldGraphics;
     const kick = this.shotFlash > 0 ? 8 : 0;
@@ -718,19 +757,24 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateHud() {
+    const player = this.getLocalPlayer();
+    if (!player || !this.room) {
+      return;
+    }
     const character = CHARACTERS[this.selectedCharacter];
     this.hudLabel.setText(
-      `${character.label}     HEALTH ${this.player.health}     ZOMBIES ${this.zombies.length}     CLEARED ${this.kills}`,
+      `${character.label}     HEALTH ${player.health}     PLAYERS ${this.room.state.players.size}/4     ZOMBIES ${this.room.state.zombies.size}     CLEARED ${player.kills}`,
     );
   }
 
   private finishGame(won: boolean) {
     this.mode = "finished";
+    const kills = this.getLocalPlayer()?.kills ?? 0;
     this.resultLabel
       .setText(
         won
-          ? `BLOCK SECURED\n${this.kills} ZOMBIES CLEARED\nPRESS R TO REPLAY`
-          : `YOU WERE OVERRUN\n${this.kills} ZOMBIES CLEARED\nPRESS R TO RETRY`,
+          ? `BLOCK SECURED\n${kills} ZOMBIES CLEARED\nPRESS R TO REPLAY`
+          : `YOU WERE OVERRUN\n${kills} ZOMBIES CLEARED\nPRESS R TO RETRY`,
       )
       .setVisible(true);
   }
@@ -753,12 +797,15 @@ export class GameScene extends Phaser.Scene {
     return MAP[mapY][mapX];
   }
 
-  private raycastDistance(angle: number) {
+  private raycastDistance(x: number, y: number, angle: number) {
     const step = 0.035;
     for (let distance = step; distance < 14; distance += step) {
-      const x = this.player.x + Math.cos(angle) * distance;
-      const y = this.player.y + Math.sin(angle) * distance;
-      if (this.isSolid(x, y)) {
+      if (
+        this.isSolid(
+          x + Math.cos(angle) * distance,
+          y + Math.sin(angle) * distance,
+        )
+      ) {
         return distance;
       }
     }
@@ -772,7 +819,7 @@ export class GameScene extends Phaser.Scene {
     return difference;
   }
 
-  private async connectToLobby() {
+  private async connectToCity() {
     const endpoint =
       import.meta.env.VITE_GAME_SERVER_URL ??
       (import.meta.env.PROD
@@ -781,16 +828,63 @@ export class GameScene extends Phaser.Scene {
     const client = new Client(endpoint);
 
     try {
-      const room = await client.joinOrCreate("lobby");
-      this.roomStatus = `ONLINE LOBBY · ${room.sessionId.slice(0, 8)}`;
+      this.room = await client.joinOrCreate<CityState>("city", {}, CityState);
+      this.roomStatus = "CITY CONNECTED · CHOOSE AN AVAILABLE SURVIVOR";
       this.connectionLabel?.setText(this.roomStatus);
-      room.onLeave(() => {
-        this.roomStatus = "OFFLINE · LOCAL GAME STILL AVAILABLE";
+      this.room.onMessage(
+        "character-rejected",
+        (message: { reason?: string }) => {
+          this.roomStatus = message.reason ?? "That survivor is already taken.";
+          this.connectionLabel.setText(this.roomStatus);
+          this.refreshCharacterCards();
+        },
+      );
+      this.room.onMessage("start-rejected", (message: string) => {
+        this.roomStatus = message;
+        this.connectionLabel.setText(this.roomStatus);
+      });
+      this.room.onStateChange(() => this.syncRoomState());
+      this.room.onLeave(() => {
+        this.room = undefined;
+        this.mode = "menu";
+        this.menuContainer.setVisible(true);
+        this.hudLabel.setVisible(false);
+        this.roomStatus = "DISCONNECTED · RELOAD TO REJOIN";
         this.connectionLabel?.setText(this.roomStatus);
       });
+      this.syncRoomState();
     } catch {
-      this.roomStatus = "OFFLINE · LOCAL GAME STILL AVAILABLE";
+      this.roomStatus = "SERVER UNAVAILABLE · RELOAD TO RETRY";
       this.connectionLabel?.setText(this.roomStatus);
+      this.refreshCharacterCards();
+    }
+  }
+
+  private syncRoomState() {
+    if (!this.room) {
+      return;
+    }
+    const player = this.getLocalPlayer();
+    this.refreshCharacterCards();
+    this.roomStatus = `CITY ROOM · ${this.room.state.players.size}/4 PLAYERS`;
+    this.connectionLabel.setText(this.roomStatus);
+
+    if (
+      this.room.state.started &&
+      player &&
+      player.characterIndex >= 0 &&
+      (this.mode === "menu" || this.mode === "finished")
+    ) {
+      this.mode = "playing";
+      this.networkTime = 0;
+      this.inputElapsed = 0;
+      this.menuContainer.setVisible(false);
+      this.hudLabel.setVisible(true);
+      this.resultLabel.setVisible(false);
+    }
+
+    if (this.room.state.gameOver && this.mode === "playing") {
+      this.finishGame(this.room.state.result === "cleared");
     }
   }
 }

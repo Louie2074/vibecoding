@@ -1,10 +1,10 @@
 import { defineRoom, defineServer } from "@colyseus/core";
 import type { Request, Response } from "express";
-import { LobbyRoom } from "./rooms/LobbyRoom.js";
+import { CityRoom } from "./rooms/CityRoom.js";
 
 const server = defineServer({
   rooms: {
-    lobby: defineRoom(LobbyRoom),
+    city: defineRoom(CityRoom),
   },
   express: (app) => {
     app.get("/health", (_request: Request, response: Response) => {

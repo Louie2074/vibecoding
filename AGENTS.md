@@ -9,13 +9,16 @@ game:
 - `backend/` is the authoritative multiplayer server: Colyseus and TypeScript.
 
 The chosen concept is a browser-based multiplayer FPS about four protagonists
-in a city fighting zombies. The current Phaser prototype is raycast/2.5D, with
-four selectable stylized portraits and simple pursuing zombies. Combat is
-currently local-only; the Colyseus room connection is lobby presence, not
-synchronized game state. Do not describe it as multiplayer gameplay until room
-state and input are actually synchronized. Keep character names, detailed
-mechanics, and setting details open until the user gives more direction. Do
-not stereotype a real neighborhood or the people in the photo.
+in a city fighting zombies. The Phaser client uses a raycast/2.5D view. One
+Colyseus `city` room is the shared authoritative game: players, survivor
+character claims, movement, health, kills, and zombies belong to room state.
+There are four survivor slots; a selected character is held until that client
+leaves. Keep character names and detailed setting/story open until the user
+gives more direction. Do not stereotype a real neighborhood or the people in
+the photo.
+
+`shared/gameState.ts` is the wire schema used by both the frontend and backend.
+Add or change synchronized fields there rather than defining duplicate schemas.
 
 The reference photo is outside the repository and should stay there by default.
 Do not copy or commit the original photo, or upload it to a hosting or asset

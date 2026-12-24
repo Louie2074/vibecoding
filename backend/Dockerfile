@@ -8,6 +8,7 @@ COPY backend/package.json backend/package.json
 RUN npm ci
 
 COPY backend backend
+COPY shared shared
 RUN npm run build --workspace @multiplayer-game/backend
 RUN npm prune --omit=dev
 

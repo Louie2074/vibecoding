@@ -11,11 +11,11 @@ zombies in a city. The protagonists are represented by simple, stylized
 portraits inspired by a local reference photo; the photo itself is not stored
 in this repository. The Phaser prototype uses a raycast/2.5D first-person view:
 W/S move, A/D strafe, arrow keys turn, and click or Space fires. Simple zombies
-follow the player and can be cleared.
+follow the players and can be cleared together.
 
-This is an early local-combat prototype, not synchronized multiplayer gameplay
-yet. Colyseus currently only reports lobby connection status; player movement,
-shots, zombie state, and health are not shared between clients.
+All clients join the same Colyseus `city` room. The server owns player movement,
+character claims, health, kills, and zombie state. There are four player slots;
+a survivor is released when its player disconnects.
 
 ## Local development
 

@@ -1,0 +1,5 @@
+{
+  "name": "@multiplayer-game/shared",
+  "private": true,
+  "type": "module"
+}
