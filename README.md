@@ -39,7 +39,7 @@ to the public HTTPS URL of the Fly backend (for example,
 service on port 2567. Deploy from the repository root:
 
 ```sh
-fly deploy --config backend/fly.toml --dockerfile backend/Dockerfile .
+fly deploy --config backend/fly.toml .
 ```
 
 The configuration keeps one Machine running because sleeping a real-time game

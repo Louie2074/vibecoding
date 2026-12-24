@@ -1,8 +1,8 @@
 app = "vibecoding-game-server"
-primary_region = "ord"
+primary_region = "iad"
 
 [build]
-  dockerfile = "backend/Dockerfile"
+  dockerfile = "Dockerfile"
 
 [http_service]
   internal_port = 2567
