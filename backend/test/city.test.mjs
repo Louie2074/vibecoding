@@ -78,6 +78,11 @@ test("city shares claims, movement, pickups, shot damage, and kills", async (t) 
   a.send("input", { forward: 1 });
   await waitFor(() => b.state.players.get(a.sessionId).x > 2.6, "remote movement");
   a.send("input", { forward: 0 });
+  const startAngle = a.state.players.get(a.sessionId).angle;
+  const turn = { sequence: 1, forward: 0, strafe: 0, turn: 1 };
+  a.send("move", [turn, turn, { ...turn, sequence: 2 }]);
+  await waitFor(() => b.state.players.get(a.sessionId).inputAck === 2, "movement acknowledgement");
+  assert.ok(Math.abs(b.state.players.get(a.sessionId).angle - startAngle - 2 * 2.25 / 60) < 1e-5);
   const expectGateSpawn = async (index) => {
     const id = `zombie-${index + 1}`;
     await waitFor(() => a.state.zombies.has(id) && b.state.zombies.has(id), `shared spawn ${id}`);

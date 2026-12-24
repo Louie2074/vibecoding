@@ -74,7 +74,6 @@ export function raycast(x: number, y: number, angle: number, limit = 45, map = C
   while (true) {
     const distance = Math.min(nextX, nextY);
     const hitVertical = nextX < nextY;
-    const along = hitVertical ? y + dy * distance : x + dx * distance;
     if (distance > limit) return { distance: limit, tile: "0", along: 0, hitVertical, cellX, cellY };
     if (hitVertical) {
       cellX += stepX;
@@ -84,7 +83,10 @@ export function raycast(x: number, y: number, angle: number, limit = 45, map = C
       nextY += intervalY;
     }
     const tile = tileAt(cellX, cellY, map);
-    if (tile !== "0") return { distance, tile, along, hitVertical, cellX, cellY };
+    if (tile !== "0") {
+      const along = hitVertical ? y + dy * distance : x + dx * distance;
+      return { distance, tile, along, hitVertical, cellX, cellY };
+    }
   }
 }
 
@@ -95,12 +97,13 @@ export function hasLineOfSight(from: Point, to: Point, map = CITY_MAP) {
 }
 
 // Keep the whole actor off walls, including when sliding past a corner.
-export function moveInCity(actor: Point, dx: number, dy: number, radius = 0.18) {
+export function moveInCity(actor: Point, dx: number, dy: number, map = CITY_MAP) {
+  const radius = 0.18;
   const fits = (x: number, y: number) =>
-    tileAt(x - radius, y - radius) === "0" &&
-    tileAt(x - radius, y + radius) === "0" &&
-    tileAt(x + radius, y - radius) === "0" &&
-    tileAt(x + radius, y + radius) === "0";
-  if (fits(actor.x + dx, actor.y)) actor.x += dx;
-  if (fits(actor.x, actor.y + dy)) actor.y += dy;
+    tileAt(x - radius, y - radius, map) === "0" &&
+    tileAt(x - radius, y + radius, map) === "0" &&
+    tileAt(x + radius, y - radius, map) === "0" &&
+    tileAt(x + radius, y + radius, map) === "0";
+  if (dx && fits(actor.x + dx, actor.y)) actor.x += dx;
+  if (dy && fits(actor.x, actor.y + dy)) actor.y += dy;
 }

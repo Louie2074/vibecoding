@@ -22,6 +22,9 @@ A red hit marker confirms that the server registered damage.
 All clients join the same Colyseus `city` room. The server owns player movement,
 character claims, health, kills, and zombie state. There are four player slots;
 a survivor is released when its player disconnects.
+The browser predicts its own walking and turning with the same fixed-step
+movement and wall collision as the server. It replays unacknowledged inputs
+after a state update; the server remains authoritative for movement and shots.
 
 ## Local development
 

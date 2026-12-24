@@ -1,11 +1,12 @@
 import Phaser from "phaser";
 import { Client, type Room } from "@colyseus/sdk";
 import type { CityState } from "../../../shared/gameState";
-import { CITY_LAYOUT_VERSION, hasLineOfSight, mapForVersion, raycast, ZOMBIE_GATES } from "../../../shared/cityMap";
+import { CITY_LAYOUT_VERSION, CITY_MAP, hasLineOfSight, mapForVersion, raycast, ZOMBIE_GATES } from "../../../shared/cityMap";
 import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons";
 import { shortestAngle, smoothPose, type Pose } from "./smoothPose";
 import { WeaponViewmodel } from "./WeaponViewmodel";
 import { drawCityMinimap, drawStreet, MINIMAP_SCALE } from "./cityStreets";
+import { MovementPrediction } from "./MovementPrediction";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
@@ -13,9 +14,14 @@ const FOV = Math.PI / 2.8;
 const HORIZON = VIEW_HEIGHT / 2;
 const WALL_COLUMNS = 320;
 const COLUMN_WIDTH = VIEW_WIDTH / WALL_COLUMNS;
-const GATES_BY_TILE = new Map<string, (typeof ZOMBIE_GATES)[number]>(
-  ZOMBIE_GATES.map((gate) => [`${gate.x},${gate.y}`, gate]),
+const CITY_WIDTH = CITY_MAP[0].length;
+const GATES_BY_TILE = new Map<number, (typeof ZOMBIE_GATES)[number]>(
+  ZOMBIE_GATES.map((gate) => [gate.y * CITY_WIDTH + gate.x, gate]),
 );
+const WALL_ANGLES = Array.from({ length: WALL_COLUMNS }, (_, column) => {
+  const offset = ((column + 0.5) / WALL_COLUMNS - 0.5) * FOV;
+  return { offset, correction: Math.cos(offset) };
+});
 
 type Character = {
   label: string;
@@ -83,6 +89,7 @@ const CHARACTERS: Character[] = [
 
 export class GameScene extends Phaser.Scene {
   private worldGraphics!: Phaser.GameObjects.Graphics;
+  private scenery!: Phaser.GameObjects.Graphics;
   private viewmodel!: WeaponViewmodel;
   private minimap!: Phaser.GameObjects.Container;
   private minimapMarkers!: Phaser.GameObjects.Graphics;
@@ -105,6 +112,8 @@ export class GameScene extends Phaser.Scene {
   private hitFlash = 0;
   private readonly depthBuffer = new Float32Array(WALL_COLUMNS);
   private cameraPose?: Pose;
+  private movement = new MovementPrediction();
+  private renderedScenery?: Pose;
   private actorPoses = new WeakMap<object, Pose>();
   private roomStatus = "Connecting to shared city…";
 
@@ -117,6 +126,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.scenery = this.add.graphics().setDepth(-1).setVisible(false);
     this.worldGraphics = this.add.graphics();
     this.viewmodel = new WeaponViewmodel(this);
     const minimapBase = this.add.graphics();
@@ -225,12 +235,16 @@ export class GameScene extends Phaser.Scene {
       this.inputElapsed %= 50;
       this.sendInput();
     }
-    if (this.keys.has(" ") && this.networkTime >= this.shotReadyAt) {
-      this.fire();
-    }
     const player = this.getLocalPlayer();
     if (!player) return;
-    this.cameraPose = smoothPose(this.cameraPose, player, delta);
+    if (player.inputAck !== undefined && player.alive) {
+      const { pose, commands } = this.movement.advance(this.readInput(), delta, mapForVersion(this.room.state.mapVersion));
+      if (commands.length) this.room.send("move", commands);
+      this.cameraPose = pose ?? player;
+    } else {
+      this.cameraPose = smoothPose(this.cameraPose, player, delta);
+    }
+    if (this.keys.has(" ")) this.fire();
     this.renderWorld(this.cameraPose, delta);
     this.viewmodel.draw(player.weaponType ?? "pistol", this.shotFlash, player.alive);
     if (this.minimap.visible) this.updateMinimap(this.cameraPose);
@@ -531,12 +545,16 @@ export class GameScene extends Phaser.Scene {
     return ["w", "a", "s", "d", "arrowleft", "arrowright"].includes(key);
   }
 
-  private sendInput() {
-    this.room?.send("input", {
+  private readInput() {
+    return {
       forward: Number(this.keys.has("w")) - Number(this.keys.has("s")),
       strafe: Number(this.keys.has("d")) - Number(this.keys.has("a")),
       turn: Number(this.keys.has("arrowright")) - Number(this.keys.has("arrowleft")),
-    });
+    };
+  }
+
+  private sendInput() {
+    if (this.getLocalPlayer()?.inputAck === undefined) this.room?.send("input", this.readInput());
   }
 
   private getLocalPlayer() {
@@ -551,7 +569,9 @@ export class GameScene extends Phaser.Scene {
     this.shotReadyAt = this.networkTime + weaponStats(player.weaponType).cooldown;
     // Older servers do not acknowledge shots; keep the pistol usable during rollout.
     if (!this.room.state.weaponPickups) this.shotFlash = 0.09;
-    this.room.send("fire");
+    this.room.send("fire", player.inputAck === undefined ? undefined : {
+      afterSequence: this.movement.lastSequence,
+    });
   }
 
   private getNearbyPickup() {
@@ -571,7 +591,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private renderWorld(camera: Pose, delta: number) {
-    const graphics = this.worldGraphics;
+    const previous = this.renderedScenery;
+    if (!previous || previous.x !== camera.x || previous.y !== camera.y || previous.angle !== camera.angle) {
+      this.renderScenery(camera);
+      this.renderedScenery = { x: camera.x, y: camera.y, angle: camera.angle };
+    }
+    this.worldGraphics.clear();
+    this.drawWeaponPickups(camera);
+    this.drawZombies(camera, delta);
+    this.drawSurvivors(camera, delta);
+  }
+
+  private renderScenery(camera: Pose) {
+    const graphics = this.scenery;
     const horizon = HORIZON;
     const version = this.room?.state.mapVersion;
     const expanded = version === CITY_LAYOUT_VERSION;
@@ -588,12 +620,12 @@ export class GameScene extends Phaser.Scene {
     drawStreet(graphics, camera, VIEW_WIDTH, VIEW_HEIGHT, FOV, expanded);
 
     for (let column = 0; column < WALL_COLUMNS; column += 1) {
-      const offset = ((column + 0.5) / WALL_COLUMNS - 0.5) * FOV;
+      const { offset, correction } = WALL_ANGLES[column];
       const rayAngle = camera.angle + offset;
       const { distance, tile, along, hitVertical, cellX, cellY } = raycast(camera.x, camera.y, rayAngle, 45, map);
       const correctedDistance = Math.max(
         0.14,
-        distance * Math.cos(offset),
+        distance * correction,
       );
       this.depthBuffer[column] = correctedDistance;
 
@@ -625,7 +657,7 @@ export class GameScene extends Phaser.Scene {
       graphics.fillStyle(0x274154, 0.26);
       graphics.fillRect(x, top, COLUMN_WIDTH, Math.max(2, height * 0.035));
       if (u < 0.04) graphics.fillRect(x, top, COLUMN_WIDTH, height);
-      const gate = expanded ? GATES_BY_TILE.get(`${cellX},${cellY}`) : undefined;
+      const gate = expanded ? GATES_BY_TILE.get(cellY * CITY_WIDTH + cellX) : undefined;
       const gateFacing = gate && (hitVertical ?
         gate.dx * Math.cos(rayAngle) < 0 : gate.dy * Math.sin(rayAngle) < 0);
       if (tile !== "1") {
@@ -654,9 +686,6 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    this.drawWeaponPickups(camera);
-    this.drawZombies(camera, delta);
-    this.drawSurvivors(camera, delta);
   }
 
   private updateMinimap(camera: Pose) {
@@ -990,6 +1019,8 @@ export class GameScene extends Phaser.Scene {
         this.mode = "menu";
         this.clearInput();
         this.viewmodel.setVisible(false);
+        this.scenery.setVisible(false);
+        this.worldGraphics.clear();
         this.minimap.setVisible(false);
         this.connectionLabel.setOrigin(0.5).setX(VIEW_WIDTH / 2);
         this.menuContainer.setVisible(true);
@@ -1031,6 +1062,9 @@ export class GameScene extends Phaser.Scene {
       this.hitFlash = 0;
       this.inputElapsed = 0;
       this.cameraPose = undefined;
+      this.movement = new MovementPrediction();
+      this.renderedScenery = undefined;
+      this.scenery.setVisible(true);
       this.actorPoses = new WeakMap();
       this.viewmodel.setVisible(true);
       this.minimap.setVisible(this.room.state.mapVersion === CITY_LAYOUT_VERSION);
@@ -1040,6 +1074,9 @@ export class GameScene extends Phaser.Scene {
       this.resultLabel.setVisible(false);
     }
 
+    if (this.mode === "playing" && player?.inputAck !== undefined && player.alive) {
+      this.movement.reconcile(player, mapForVersion(this.room.state.mapVersion));
+    }
     if (this.room.state.gameOver && this.mode === "playing") {
       this.finishGame(this.room.state.result === "cleared");
     }

@@ -1,4 +1,5 @@
-export type Pose = { x: number; y: number; angle: number };
+import type { Pose } from "../../../shared/movement";
+export type { Pose } from "../../../shared/movement";
 
 export function shortestAngle(angle: number) {
   return Math.atan2(Math.sin(angle), Math.cos(angle));

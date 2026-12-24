@@ -7,6 +7,7 @@ import {
 } from "../../../shared/gameState.js";
 import { CITY_LAYOUT_VERSION, hasLineOfSight, moveInCity, ZOMBIE_GATES } from "../../../shared/cityMap.js";
 import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons.js";
+import { applyMovement, MAX_PENDING_INPUTS, MOVEMENT_STEP, type MovementCommand, type PlayerInput } from "../../../shared/movement.js";
 import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
 
 const PLAYER_SPAWNS = [
@@ -22,12 +23,6 @@ const WEAPON_PICKUP_SPAWNS = [
   { weaponType: "smg", x: 7.5, y: 12.5 },
 ] as const;
 
-type PlayerInput = {
-  forward: number;
-  strafe: number;
-  turn: number;
-};
-
 const clampInput = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value)
     ? Math.max(-1, Math.min(1, value))
@@ -41,6 +36,8 @@ export class CityRoom extends Room {
   private nextSpawnAt = 0.75;
   private spawnedZombies = 0;
   private playerInputs = new Map<string, PlayerInput & { expiresAt: number }>();
+  private movementQueues = new Map<string, MovementCommand[]>();
+  private pendingFire = new Map<string, { client: Client; sequence: number }>();
   private spawnIndexes = new Map<string, number>();
   private nextShotAt = new Map<string, number>();
   private nextZombieAttackAt = new Map<string, number>();
@@ -49,7 +46,7 @@ export class CityRoom extends Room {
   onCreate() {
     this.state.mapVersion = CITY_LAYOUT_VERSION;
     this.resetWeaponPickups();
-    this.setSimulationInterval(() => this.simulate(0.05), 50);
+    this.setFixedTimestep(({ dt }) => this.simulate(dt), 1 / MOVEMENT_STEP);
   }
 
   onJoin(client: Client) {
@@ -67,6 +64,8 @@ export class CityRoom extends Room {
   onLeave(client: Client) {
     this.state.players.delete(client.sessionId);
     this.playerInputs.delete(client.sessionId);
+    this.movementQueues.delete(client.sessionId);
+    this.pendingFire.delete(client.sessionId);
     this.spawnIndexes.delete(client.sessionId);
     this.nextShotAt.delete(client.sessionId);
     console.info(`[city] ${client.sessionId} left room ${this.roomId}`);
@@ -138,7 +137,43 @@ export class CityRoom extends Room {
       });
     },
 
-    fire: (client: Client) => {
+    move: (client: Client, batch: unknown) => {
+      const id = client.sessionId;
+      const player = this.state.players.get(id);
+      if (!this.state.started || this.state.gameOver || !player?.alive ||
+          player.characterIndex < 0 || !Array.isArray(batch) ||
+          batch.length > MAX_PENDING_INPUTS) return;
+      let queue = this.movementQueues.get(id);
+      if (!queue) {
+        queue = [];
+        this.movementQueues.set(id, queue);
+        this.playerInputs.delete(id);
+      }
+      let latest = queue.at(-1)?.sequence ?? player.inputAck;
+      for (const command of batch as (Partial<MovementCommand> | null)[]) {
+        if (queue.length >= MAX_PENDING_INPUTS) break;
+        const sequence = command?.sequence;
+        if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence <= latest) continue;
+        queue.push({
+          sequence,
+          forward: clampInput(command?.forward),
+          strafe: clampInput(command?.strafe),
+          turn: clampInput(command?.turn),
+        });
+        latest = sequence;
+      }
+    },
+
+    fire: (client: Client, message?: { afterSequence?: unknown }) => {
+      const id = client.sessionId;
+      const sequence = message?.afterSequence;
+      const lastQueued = this.movementQueues.get(id)?.at(-1)?.sequence;
+      const player = this.state.players.get(id);
+      if (player?.alive && typeof sequence === "number" && Number.isSafeInteger(sequence) &&
+          lastQueued !== undefined && sequence > player.inputAck && sequence <= lastQueued) {
+        this.pendingFire.set(id, { client, sequence });
+        return;
+      }
       this.fireFor(client);
     },
 
@@ -185,24 +220,27 @@ export class CityRoom extends Room {
     this.elapsed += delta;
 
     for (const [sessionId, player] of this.state.players.entries()) {
-      const input = this.playerInputs.get(sessionId);
-      if (!input || input.expiresAt <= this.elapsed || !player.alive || player.characterIndex < 0) {
+      if (!player.alive || player.characterIndex < 0) {
+        this.movementQueues.get(sessionId)?.splice(0);
+        this.pendingFire.delete(sessionId);
         continue;
       }
-
-      player.angle += input.turn * delta * 2.25;
-      const length = Math.max(1, Math.hypot(input.forward, input.strafe));
-      const speed = (2.35 * delta) / length;
-      const moveX =
-        (Math.cos(player.angle) * input.forward -
-          Math.sin(player.angle) * input.strafe) *
-        speed;
-      const moveY =
-        (Math.sin(player.angle) * input.forward +
-          Math.cos(player.angle) * input.strafe) *
-        speed;
-
-      moveInCity(player, moveX, moveY);
+      const queue = this.movementQueues.get(sessionId);
+      if (queue) {
+        const command = queue.shift();
+        if (command) {
+          applyMovement(player, command, delta);
+          player.inputAck = command.sequence;
+        }
+        const shot = this.pendingFire.get(sessionId);
+        if (shot && shot.sequence <= player.inputAck) {
+          this.pendingFire.delete(sessionId);
+          this.fireFor(shot.client);
+        }
+        continue;
+      }
+      const input = this.playerInputs.get(sessionId);
+      if (input && input.expiresAt > this.elapsed) applyMovement(player, input, delta);
     }
 
     this.updateZombies(delta);
@@ -333,6 +371,8 @@ export class CityRoom extends Room {
     this.spawnedZombies = 0;
     this.nextZombieAttackAt.clear();
     this.nextShotAt.clear();
+    this.movementQueues.clear();
+    this.pendingFire.clear();
     this.state.gameOver = false;
     this.state.result = "";
     for (const [sessionId, player] of this.state.players.entries()) {

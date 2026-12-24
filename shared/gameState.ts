@@ -10,6 +10,7 @@ export const PlayerState = schema(
     kills: t.number().default(0),
     alive: t.boolean().default(true),
     weaponType: t.string().default("pistol"),
+    inputAck: t.number().default(0),
   },
   "PlayerState",
 );
