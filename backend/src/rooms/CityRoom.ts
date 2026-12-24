@@ -5,25 +5,8 @@ import {
   ZombieState,
   WeaponPickupState,
 } from "../../../shared/gameState.js";
-
-const CITY_MAP = [
-  "1111111111111111",
-  "1000000000000001",
-  "1002200000330001",
-  "1002200000330001",
-  "1000000000000001",
-  "1000001100000001",
-  "1000001100000001",
-  "1000000000000001",
-  "1003300000220001",
-  "1003300000220001",
-  "1000000000000001",
-  "1000000110000001",
-  "1000000110000001",
-  "1000000000000001",
-  "1000000000000001",
-  "1111111111111111",
-];
+import { hasLineOfSight, moveInCity } from "../../../shared/cityMap.js";
+import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons.js";
 
 const PLAYER_SPAWNS = [
   { x: 2.5, y: 1.5 },
@@ -43,17 +26,9 @@ const ZOMBIE_SPAWNS = [
 
 const WEAPON_PICKUP_SPAWNS = [
   { weaponType: "shotgun", x: 7.5, y: 4.5 },
-  { weaponType: "rifle", x: 8.5, y: 11.5 },
+  { weaponType: "rifle", x: 9.5, y: 11.5 },
   { weaponType: "smg", x: 2.5, y: 12.5 },
 ] as const;
-
-const WEAPONS = {
-  pistol: { damage: 1, cooldown: 0.24, range: 9, spread: 0.11 },
-  smg: { damage: 1, cooldown: 0.1, range: 8, spread: 0.15 },
-  shotgun: { damage: 3, cooldown: 0.75, range: 5, spread: 0.34 },
-  rifle: { damage: 2, cooldown: 0.42, range: 12, spread: 0.07 },
-} as const;
-type WeaponType = keyof typeof WEAPONS;
 
 type PlayerInput = {
   forward: number;
@@ -71,8 +46,7 @@ export class CityRoom extends Room {
   state = new CityState();
 
   private elapsed = 0;
-  private playerInputs = new Map<string, PlayerInput>();
-  private playerWeapons = new Map<string, WeaponType>();
+  private playerInputs = new Map<string, PlayerInput & { expiresAt: number }>();
   private spawnIndexes = new Map<string, number>();
   private nextShotAt = new Map<string, number>();
   private nextZombieAttackAt = new Map<string, number>();
@@ -84,25 +58,20 @@ export class CityRoom extends Room {
   }
 
   onJoin(client: Client) {
-    const spawnIndex = Math.min(
-      this.state.players.size,
-      PLAYER_SPAWNS.length - 1,
-    );
+    const occupied = new Set(this.spawnIndexes.values());
+    const spawnIndex = PLAYER_SPAWNS.findIndex((_, index) => !occupied.has(index));
     const spawn = PLAYER_SPAWNS[spawnIndex];
     const player = new PlayerState();
     player.x = spawn.x;
     player.y = spawn.y;
     this.spawnIndexes.set(client.sessionId, spawnIndex);
     this.state.players.set(client.sessionId, player);
-    this.playerWeapons.set(client.sessionId, "pistol");
-    player.weaponType = "pistol";
     console.info(`[city] ${client.sessionId} joined room ${this.roomId}`);
   }
 
   onLeave(client: Client) {
     this.state.players.delete(client.sessionId);
     this.playerInputs.delete(client.sessionId);
-    this.playerWeapons.delete(client.sessionId);
     this.spawnIndexes.delete(client.sessionId);
     this.nextShotAt.delete(client.sessionId);
     console.info(`[city] ${client.sessionId} left room ${this.roomId}`);
@@ -114,7 +83,7 @@ export class CityRoom extends Room {
       message: { characterIndex?: unknown },
     ) => {
       const player = this.state.players.get(client.sessionId);
-      const index = message.characterIndex;
+      const index = message?.characterIndex;
       if (
         !player ||
         typeof index !== "number" ||
@@ -167,9 +136,10 @@ export class CityRoom extends Room {
         return;
       }
       this.playerInputs.set(client.sessionId, {
-        forward: clampInput(message.forward),
-        strafe: clampInput(message.strafe),
-        turn: clampInput(message.turn),
+        forward: clampInput(message?.forward),
+        strafe: clampInput(message?.strafe),
+        turn: clampInput(message?.turn),
+        expiresAt: this.elapsed + 0.25,
       });
     },
 
@@ -182,23 +152,24 @@ export class CityRoom extends Room {
       if (
         !player ||
         !player.alive ||
+        player.characterIndex < 0 ||
         !this.state.started ||
         this.state.gameOver
       ) {
         return;
       }
-      const pickupId = message.pickupId;
+      const pickupId = message?.pickupId;
       if (typeof pickupId !== "string") {
         return;
       }
       const pickup = this.state.weaponPickups.get(pickupId);
-      if (!pickup || Math.hypot(player.x - pickup.x, player.y - pickup.y) > 1.1) {
+      if (
+        !pickup ||
+        Math.hypot(player.x - pickup.x, player.y - pickup.y) > PICKUP_RADIUS ||
+        !hasLineOfSight(player, pickup)
+      ) {
         return;
       }
-      if (!Object.hasOwn(WEAPONS, pickup.weaponType)) {
-        return;
-      }
-      this.playerWeapons.set(client.sessionId, pickup.weaponType as WeaponType);
       player.weaponType = pickup.weaponType;
       this.state.weaponPickups.delete(pickupId);
     },
@@ -220,12 +191,12 @@ export class CityRoom extends Room {
 
     for (const [sessionId, player] of this.state.players.entries()) {
       const input = this.playerInputs.get(sessionId);
-      if (!input || !player.alive || player.characterIndex < 0) {
+      if (!input || input.expiresAt <= this.elapsed || !player.alive || player.characterIndex < 0) {
         continue;
       }
 
       player.angle += input.turn * delta * 2.25;
-      const length = Math.hypot(input.forward, input.strafe) || 1;
+      const length = Math.max(1, Math.hypot(input.forward, input.strafe));
       const speed = (2.35 * delta) / length;
       const moveX =
         (Math.cos(player.angle) * input.forward -
@@ -236,12 +207,7 @@ export class CityRoom extends Room {
           Math.cos(player.angle) * input.strafe) *
         speed;
 
-      if (!this.isSolid(player.x + moveX, player.y)) {
-        player.x += moveX;
-      }
-      if (!this.isSolid(player.x, player.y + moveY)) {
-        player.y += moveY;
-      }
+      moveInCity(player, moveX, moveY);
     }
 
     this.updateZombies(delta);
@@ -282,13 +248,8 @@ export class CityRoom extends Room {
         const step = (0.58 * delta) / nearest.distance;
         const moveX = dx * step;
         const moveY = dy * step;
-        if (!this.isSolid(zombie.x + moveX, zombie.y)) {
-          zombie.x += moveX;
-        }
-        if (!this.isSolid(zombie.x, zombie.y + moveY)) {
-          zombie.y += moveY;
-        }
-      } else {
+        moveInCity(zombie, moveX, moveY);
+      } else if (hasLineOfSight(zombie, nearest.player)) {
         const nextAttack = this.nextZombieAttackAt.get(zombieId) ?? 0;
         if (this.elapsed >= nextAttack) {
           nearest.player.health = Math.max(0, nearest.player.health - 5);
@@ -310,10 +271,10 @@ export class CityRoom extends Room {
     ) {
       return;
     }
-    if (this.elapsed < (this.nextShotAt.get(client.sessionId) ?? 0)) {
+    if (this.elapsed + 1e-6 < (this.nextShotAt.get(client.sessionId) ?? 0)) {
       return;
     }
-    const weapon = WEAPONS[this.playerWeapons.get(client.sessionId) ?? "pistol"];
+    const weapon = weaponStats(player.weaponType);
     this.nextShotAt.set(client.sessionId, this.elapsed + weapon.cooldown);
 
     let targetId: string | undefined;
@@ -327,24 +288,25 @@ export class CityRoom extends Room {
         distance < targetDistance &&
         distance < weapon.range &&
         Math.abs(angle) < weapon.spread &&
-        this.raycastDistance(player.x, player.y, player.angle) > distance - 0.25
+        hasLineOfSight(player, zombie)
       ) {
         targetId = zombieId;
         targetDistance = distance;
       }
     }
 
-    if (!targetId) {
+    if (targetId === undefined) {
+      client.send("shot", { hit: false });
       return;
     }
     const zombie = this.state.zombies.get(targetId);
-    if (!zombie) {
-      return;
-    }
+    if (!zombie) return;
+    client.send("shot", { hit: true });
     zombie.health -= weapon.damage;
     if (zombie.health <= 0) {
       this.state.zombies.delete(targetId);
       player.kills += 1;
+      this.nextZombieAttackAt.delete(targetId);
     }
   }
 
@@ -362,15 +324,11 @@ export class CityRoom extends Room {
       player.health = 100;
       player.kills = 0;
       player.alive = true;
+      player.weaponType = "pistol";
       this.playerInputs.delete(sessionId);
     }
     this.resetZombies();
     this.resetWeaponPickups();
-    for (const sessionId of this.state.players.keys()) {
-      this.playerWeapons.set(sessionId, "pistol");
-      const player = this.state.players.get(sessionId);
-      if (player) player.weaponType = "pistol";
-    }
   }
 
   private finishRun(result: "cleared" | "overrun") {
@@ -399,39 +357,6 @@ export class CityRoom extends Room {
       pickup.y = spawn.y;
       this.state.weaponPickups.set(spawn.weaponType, pickup);
     });
-  }
-
-  private isSolid(x: number, y: number) {
-    return this.tileAt(x, y) !== "0";
-  }
-
-  private tileAt(x: number, y: number) {
-    const mapY = Math.floor(y);
-    const mapX = Math.floor(x);
-    if (
-      mapY < 0 ||
-      mapY >= CITY_MAP.length ||
-      mapX < 0 ||
-      mapX >= CITY_MAP[0].length
-    ) {
-      return "1";
-    }
-    return CITY_MAP[mapY][mapX];
-  }
-
-  private raycastDistance(x: number, y: number, angle: number) {
-    const step = 0.035;
-    for (let distance = step; distance < 14; distance += step) {
-      if (
-        this.isSolid(
-          x + Math.cos(angle) * distance,
-          y + Math.sin(angle) * distance,
-        )
-      ) {
-        return distance;
-      }
-    }
-    return 14;
   }
 
   private angleDifference(first: number, second: number) {

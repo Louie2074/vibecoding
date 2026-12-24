@@ -7,14 +7,15 @@ in separate workspaces:
 - `backend/`: Colyseus + TypeScript; deployed to Fly.io.
 
 The chosen game concept is a multiplayer FPS about four protagonists fighting
-zombies in a city. The protagonists are represented by simple, stylized
-portraits inspired by a local reference photo; the photo itself is not stored
-in this repository. The Phaser prototype uses a raycast/2.5D first-person view:
+zombies in a city: Graham, Ben, Doug, and Louis. The avatars are drawn from a
+local reference photo; the photo itself is not stored in this repository.
+The Phaser prototype uses a raycast/2.5D first-person view:
 W/S move, A/D strafe, arrow keys turn, and click or Space fires. Simple zombies
 follow the players and can be cleared together.
 Weapon pickups are shared map objects: a shotgun, rifle, or SMG can be taken
 once by the first nearby player who presses **E**. The equipped weapon is shown
 in the HUD; each type trades firing speed, range, spread, and damage differently.
+A red hit marker confirms that the server registered damage.
 
 All clients join the same Colyseus `city` room. The server owns player movement,
 character claims, health, kills, and zombie state. There are four player slots;
@@ -33,6 +34,9 @@ Vite serves the client at `http://localhost:5173`; the Colyseus server listens
 at `http://localhost:2567`. Set `VITE_GAME_SERVER_URL` in `frontend/.env` to
 override the client endpoint. Use an `https://` endpoint in production; the
 Colyseus SDK upgrades to secure WebSockets automatically.
+
+Run `npm test` for the two-client integration test covering crew claims,
+movement, pickups, wall-blocked shots, and synchronized damage with every gun.
 
 ## Deployment configuration
 

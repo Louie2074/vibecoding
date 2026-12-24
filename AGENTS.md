@@ -13,12 +13,14 @@ in a city fighting zombies. The Phaser client uses a raycast/2.5D view. One
 Colyseus `city` room is the shared authoritative game: players, survivor
 character claims, movement, health, kills, and zombies belong to room state.
 There are four survivor slots; a selected character is held until that client
-leaves. Keep character names and detailed setting/story open until the user
-gives more direction. Do not stereotype a real neighborhood or the people in
-the photo.
+leaves. The crew, left to right in the reference, is Graham, Ben, Doug, and
+Louis. Keep the detailed setting and story open. Do not stereotype a real
+neighborhood or the people in the photo.
 
 `shared/gameState.ts` is the wire schema used by both the frontend and backend.
 Add or change synchronized fields there rather than defining duplicate schemas.
+Keep new wire fields at the end. The browser decodes the server's schema so
+both services can roll forward separately.
 
 The reference photo is outside the repository and should stay there by default.
 Do not copy or commit the original photo, or upload it to a hosting or asset
@@ -70,6 +72,10 @@ secrets unless the user asks for that operation. Before a deployment, verify
 the target app/project and its config. After a Fly deployment, check Machine
 state, health checks, and the public health endpoint; after a Vercel deployment,
 check the final deployment state and URL.
+
+For authorized production releases, push `main` for the Vercel Git deployment
+and deploy the corresponding backend revision to Fly. A Git push alone does
+not deploy Fly.
 
 ## Secrets and environment
 

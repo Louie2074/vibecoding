@@ -5,11 +5,11 @@ export const PlayerState = schema(
     x: t.number().default(2.5),
     y: t.number().default(1.5),
     angle: t.number().default(0),
-    weaponType: t.string().default("pistol"),
     health: t.number().default(100),
     characterIndex: t.number().default(-1),
     kills: t.number().default(0),
     alive: t.boolean().default(true),
+    weaponType: t.string().default("pistol"),
   },
   "PlayerState",
 );
@@ -39,10 +39,10 @@ export const CityState = schema(
   {
     players: t.map(PlayerState),
     zombies: t.map(ZombieState),
-    weaponPickups: t.map(WeaponPickupState),
     started: t.boolean().default(false),
     gameOver: t.boolean().default(false),
     result: t.string().default(""),
+    weaponPickups: t.map(WeaponPickupState),
   },
   "CityState",
 );

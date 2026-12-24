@@ -1,0 +1,14 @@
+export const WEAPONS = {
+  pistol: { damage: 1, cooldown: 0.25, range: 9, spread: 0.11, color: 0xe5eee3 },
+  smg: { damage: 1, cooldown: 0.1, range: 8, spread: 0.15, color: 0xd5bd70 },
+  shotgun: { damage: 3, cooldown: 0.75, range: 5, spread: 0.34, color: 0xd08b4f },
+  rifle: { damage: 2, cooldown: 0.45, range: 12, spread: 0.07, color: 0x76a2a0 },
+} as const;
+
+export const PICKUP_RADIUS = 1.1;
+
+export function weaponStats(type?: string) {
+  return type && Object.hasOwn(WEAPONS, type)
+    ? WEAPONS[type as keyof typeof WEAPONS]
+    : WEAPONS.pistol;
+}
