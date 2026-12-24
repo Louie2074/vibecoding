@@ -43,6 +43,7 @@ export const CityState = schema(
     gameOver: t.boolean().default(false),
     result: t.string().default(""),
     weaponPickups: t.map(WeaponPickupState),
+    mapVersion: t.number().default(1),
   },
   "CityState",
 );

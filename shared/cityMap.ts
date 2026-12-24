@@ -1,4 +1,4 @@
-const MAP = [
+export const OLD_MAP = [
   "1111111111111111",
   "1000000000000001",
   "1002200000330001",
@@ -17,13 +17,49 @@ const MAP = [
   "1111111111111111",
 ];
 
-type Point = { x: number; y: number };
+export const CITY_LAYOUT_VERSION = 2;
+const WIDTH = 32;
+const HEIGHT = 28;
 
-export function tileAt(x: number, y: number) {
-  return MAP[Math.floor(y)]?.[Math.floor(x)] ?? "1";
+// Coordinates are tile edges; the outer rim encloses a grid of city blocks.
+const BUILDINGS = [
+  [3, 2, 6, 6, "2"], [2, 10, 6, 14, "3"], [2, 18, 6, 23, "4"],
+  [10, 2, 15, 6, "4"], [10, 10, 14, 13, "2"], [11, 19, 15, 22, "3"],
+  [19, 2, 24, 6, "3"], [19, 10, 24, 14, "4"], [20, 18, 24, 23, "2"],
+  [27, 2, 30, 6, "2"], [27, 10, 30, 14, "3"], [27, 19, 30, 23, "4"],
+] as const;
+
+export const CITY_MAP = Array.from({ length: HEIGHT }, (_, y) =>
+  Array.from({ length: WIDTH }, (_, x) => {
+    if (!x || !y || x === WIDTH - 1 || y === HEIGHT - 1) return "1";
+    return BUILDINGS.find(([left, top, right, bottom]) =>
+      x >= left && x < right && y >= top && y < bottom,
+    )?.[4] ?? "0";
+  }).join(""),
+);
+
+// A wall tile and its adjacent exit direction toward the street.
+export const ZOMBIE_GATES = [
+  { x: 12, y: 5, dx: 0, dy: 1 },
+  { x: 5, y: 4, dx: 1, dy: 0 },
+  { x: 19, y: 11, dx: -1, dy: 0 },
+  { x: 4, y: 18, dx: 0, dy: -1 },
+  { x: 11, y: 20, dx: -1, dy: 0 },
+  { x: 27, y: 11, dx: -1, dy: 0 },
+  { x: 20, y: 20, dx: -1, dy: 0 },
+] as const;
+
+export function mapForVersion(version?: number) {
+  return version === CITY_LAYOUT_VERSION ? CITY_MAP : OLD_MAP;
 }
 
-export function raycast(x: number, y: number, angle: number, limit = 14) {
+type Point = { x: number; y: number };
+
+export function tileAt(x: number, y: number, map = CITY_MAP) {
+  return map[Math.floor(y)]?.[Math.floor(x)] ?? "1";
+}
+
+export function raycast(x: number, y: number, angle: number, limit = 45, map = CITY_MAP) {
   let cellX = Math.floor(x);
   let cellY = Math.floor(y);
   const dx = Math.cos(angle);
@@ -39,7 +75,7 @@ export function raycast(x: number, y: number, angle: number, limit = 14) {
     const distance = Math.min(nextX, nextY);
     const hitVertical = nextX < nextY;
     const along = hitVertical ? y + dy * distance : x + dx * distance;
-    if (distance > limit) return { distance: limit, tile: "0", along: 0, hitVertical };
+    if (distance > limit) return { distance: limit, tile: "0", along: 0, hitVertical, cellX, cellY };
     if (hitVertical) {
       cellX += stepX;
       nextX += intervalX;
@@ -47,15 +83,15 @@ export function raycast(x: number, y: number, angle: number, limit = 14) {
       cellY += stepY;
       nextY += intervalY;
     }
-    const tile = tileAt(cellX, cellY);
-    if (tile !== "0") return { distance, tile, along, hitVertical };
+    const tile = tileAt(cellX, cellY, map);
+    if (tile !== "0") return { distance, tile, along, hitVertical, cellX, cellY };
   }
 }
 
-export function hasLineOfSight(from: Point, to: Point) {
+export function hasLineOfSight(from: Point, to: Point, map = CITY_MAP) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  return raycast(from.x, from.y, Math.atan2(dy, dx), Math.hypot(dx, dy)).tile === "0";
+  return raycast(from.x, from.y, Math.atan2(dy, dx), Math.hypot(dx, dy), map).tile === "0";
 }
 
 // Keep the whole actor off walls, including when sliding past a corner.

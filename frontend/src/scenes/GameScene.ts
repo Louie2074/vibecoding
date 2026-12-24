@@ -1,10 +1,11 @@
 import Phaser from "phaser";
 import { Client, type Room } from "@colyseus/sdk";
 import type { CityState } from "../../../shared/gameState";
-import { hasLineOfSight, raycast } from "../../../shared/cityMap";
+import { CITY_LAYOUT_VERSION, hasLineOfSight, mapForVersion, raycast, ZOMBIE_GATES } from "../../../shared/cityMap";
 import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons";
 import { shortestAngle, smoothPose, type Pose } from "./smoothPose";
-import { drawViewmodel } from "./drawViewmodel";
+import { WeaponViewmodel } from "./WeaponViewmodel";
+import { drawCityMinimap, drawStreet, MINIMAP_SCALE } from "./cityStreets";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
@@ -12,6 +13,9 @@ const FOV = Math.PI / 2.8;
 const HORIZON = VIEW_HEIGHT / 2;
 const WALL_COLUMNS = 320;
 const COLUMN_WIDTH = VIEW_WIDTH / WALL_COLUMNS;
+const GATES_BY_TILE = new Map<string, (typeof ZOMBIE_GATES)[number]>(
+  ZOMBIE_GATES.map((gate) => [`${gate.x},${gate.y}`, gate]),
+);
 
 type Character = {
   label: string;
@@ -79,7 +83,9 @@ const CHARACTERS: Character[] = [
 
 export class GameScene extends Phaser.Scene {
   private worldGraphics!: Phaser.GameObjects.Graphics;
-  private viewmodel!: Phaser.GameObjects.Graphics;
+  private viewmodel!: WeaponViewmodel;
+  private minimap!: Phaser.GameObjects.Container;
+  private minimapMarkers!: Phaser.GameObjects.Graphics;
   private menuContainer!: Phaser.GameObjects.Container;
   private connectionLabel!: Phaser.GameObjects.Text;
   private hudLabel!: Phaser.GameObjects.Text;
@@ -106,9 +112,21 @@ export class GameScene extends Phaser.Scene {
     super("game");
   }
 
+  preload() {
+    WeaponViewmodel.preload(this);
+  }
+
   create() {
     this.worldGraphics = this.add.graphics();
-    this.viewmodel = this.add.graphics().setDepth(8).setVisible(false);
+    this.viewmodel = new WeaponViewmodel(this);
+    const minimapBase = this.add.graphics();
+    drawCityMinimap(minimapBase);
+    this.minimapMarkers = this.add.graphics();
+    const north = this.add.text(3, 2, "N", {
+      color: "#ffffff", fontFamily: "system-ui, sans-serif", fontSize: "12px", stroke: "#15212f", strokeThickness: 3,
+    });
+    this.minimap = this.add.container(808, 26, [minimapBase, this.minimapMarkers, north])
+      .setDepth(10).setVisible(false);
     this.drawMenu();
 
     this.connectionLabel = this.add
@@ -117,6 +135,8 @@ export class GameScene extends Phaser.Scene {
         fontFamily: "system-ui, sans-serif",
         fontSize: "12px",
         letterSpacing: 1,
+        stroke: "#182432",
+        strokeThickness: 3,
       })
       .setOrigin(0.5)
       .setDepth(10);
@@ -128,6 +148,8 @@ export class GameScene extends Phaser.Scene {
         fontSize: "15px",
         fontStyle: "bold",
         letterSpacing: 1,
+        stroke: "#182432",
+        strokeThickness: 4,
       })
       .setDepth(10)
       .setVisible(false);
@@ -210,7 +232,8 @@ export class GameScene extends Phaser.Scene {
     if (!player) return;
     this.cameraPose = smoothPose(this.cameraPose, player, delta);
     this.renderWorld(this.cameraPose, delta);
-    drawViewmodel(this.viewmodel, player.weaponType ?? "pistol", this.shotFlash, player.alive);
+    this.viewmodel.draw(player.weaponType ?? "pistol", this.shotFlash, player.alive);
+    if (this.minimap.visible) this.updateMinimap(this.cameraPose);
     if (player.alive) this.drawCrosshair();
     this.updateHud();
 
@@ -539,7 +562,7 @@ export class GameScene extends Phaser.Scene {
     let nearestDistance = PICKUP_RADIUS;
     for (const [id, pickup] of pickups.entries()) {
       const distance = Math.hypot(player.x - pickup.x, player.y - pickup.y);
-      if (distance <= nearestDistance && hasLineOfSight(player, pickup)) {
+      if (distance <= nearestDistance && hasLineOfSight(player, pickup, mapForVersion(this.room?.state.mapVersion))) {
         nearest = { id, weaponType: pickup.weaponType };
         nearestDistance = distance;
       }
@@ -550,43 +573,44 @@ export class GameScene extends Phaser.Scene {
   private renderWorld(camera: Pose, delta: number) {
     const graphics = this.worldGraphics;
     const horizon = HORIZON;
+    const version = this.room?.state.mapVersion;
+    const expanded = version === CITY_LAYOUT_VERSION;
+    const map = mapForVersion(version);
 
     graphics.clear();
-    graphics.fillStyle(0x17232d, 1);
+    graphics.fillStyle(0x79afd5, 1);
     graphics.fillRect(0, 0, VIEW_WIDTH, horizon);
-    graphics.fillStyle(0x252627, 1);
-    graphics.fillRect(0, horizon, VIEW_WIDTH, VIEW_HEIGHT - horizon);
-    for (let band = 0; band < 18; band++) {
-      const height = horizon / 18;
-      graphics.fillStyle(0xd08b59, 0.15 * (band / 18) ** 2);
-      graphics.fillRect(0, band * height, VIEW_WIDTH, height);
-      graphics.fillStyle(0x0a1119, 0.28 * (1 - band / 18));
-      graphics.fillRect(0, horizon + band * height, VIEW_WIDTH, height);
+    for (let band = 0; band < 12; band++) {
+      const height = horizon / 12;
+      graphics.fillStyle(0xf5dcc1, 0.58 * (band / 12) ** 2);
+      graphics.fillRect(0, band * height, VIEW_WIDTH, height + 1);
     }
+    drawStreet(graphics, camera, VIEW_WIDTH, VIEW_HEIGHT, FOV, expanded);
 
     for (let column = 0; column < WALL_COLUMNS; column += 1) {
       const offset = ((column + 0.5) / WALL_COLUMNS - 0.5) * FOV;
       const rayAngle = camera.angle + offset;
-      const { distance, tile, along, hitVertical } = raycast(camera.x, camera.y, rayAngle);
+      const { distance, tile, along, hitVertical, cellX, cellY } = raycast(camera.x, camera.y, rayAngle, 45, map);
       const correctedDistance = Math.max(
         0.14,
         distance * Math.cos(offset),
       );
       this.depthBuffer[column] = correctedDistance;
 
-      const height = Math.min(
+      const groundHeight = Math.min(
         VIEW_HEIGHT * 1.5,
         (VIEW_HEIGHT * 0.82) / correctedDistance,
       );
-      const top = horizon - height / 2;
-      const shade = Math.max(0.28, 1 - distance / 12);
+      const height = groundHeight * (tile === "4" ? 2.15 : tile === "3" ? 1.68 : tile === "2" ? 1.4 : 0.58);
+      const top = horizon + groundHeight / 2 - height;
+      const shade = Math.max(0.72, 1 - distance / 87);
       const base =
         tile === "2"
-          ? [146, 89, 67]
+          ? [198, 119, 92]
           : tile === "3"
-            ? [80, 121, 120]
-            : [83, 101, 128];
-      const faceShade = hitVertical ? 0.79 : 1;
+            ? [123, 169, 169]
+            : tile === "4" ? [211, 186, 147] : [137, 153, 166];
+      const faceShade = hitVertical ? 0.88 : 1;
       const u = along - Math.floor(along);
       const x = column * COLUMN_WIDTH;
       graphics.fillStyle(
@@ -598,15 +622,34 @@ export class GameScene extends Phaser.Scene {
         1,
       );
       graphics.fillRect(x, top, COLUMN_WIDTH, height);
-      graphics.fillStyle(0x0b121a, 0.4);
-      graphics.fillRect(x, top + height * 0.84, COLUMN_WIDTH, height * 0.16);
-      if (u < 0.035) graphics.fillRect(x, top, COLUMN_WIDTH, height);
-      if (tile !== "1" && u > 0.19 && u < 0.81) {
-        graphics.fillStyle(0x131e29, 0.9);
-        graphics.fillRect(x, top + height * 0.21, COLUMN_WIDTH, height * 0.38);
-        if (Math.abs(u - 0.5) > 0.035) {
-          graphics.fillStyle(tile === "2" ? 0xe6a959 : 0x7ac7b2, shade * 0.72);
-          graphics.fillRect(x, top + height * 0.25, COLUMN_WIDTH, height * 0.28);
+      graphics.fillStyle(0x274154, 0.26);
+      graphics.fillRect(x, top, COLUMN_WIDTH, Math.max(2, height * 0.035));
+      if (u < 0.04) graphics.fillRect(x, top, COLUMN_WIDTH, height);
+      const gate = expanded ? GATES_BY_TILE.get(`${cellX},${cellY}`) : undefined;
+      const gateFacing = gate && (hitVertical ?
+        gate.dx * Math.cos(rayAngle) < 0 : gate.dy * Math.sin(rayAngle) < 0);
+      if (tile !== "1") {
+        const floors = tile === "4" ? 3 : 2;
+        if (u > 0.17 && u < 0.83) {
+          for (let floor = 0; floor < floors; floor++) {
+            if (gateFacing && floor === floors - 1) continue;
+            const story = height / floors;
+            const y = top + (floor + 0.26) * story;
+            graphics.fillStyle(0x36576a);
+            graphics.fillRect(x, y, COLUMN_WIDTH, story * 0.47);
+            if (Math.abs(u - 0.5) > 0.035) {
+              graphics.fillStyle(0xa6cbd5, faceShade);
+              graphics.fillRect(x, y + story * 0.05, COLUMN_WIDTH, story * 0.29);
+            }
+          }
+        }
+        if (gateFacing && u > 0.03 && u < 0.97) {
+          graphics.fillStyle(0xe68b51);
+          graphics.fillRect(x, top + height - groundHeight * 0.81, COLUMN_WIDTH, groundHeight * 0.81);
+          if (u > 0.08 && u < 0.92) {
+            graphics.fillStyle(0x263743);
+            graphics.fillRect(x, top + height - groundHeight * 0.73, COLUMN_WIDTH, groundHeight * 0.73);
+          }
         }
       }
     }
@@ -614,6 +657,28 @@ export class GameScene extends Phaser.Scene {
     this.drawWeaponPickups(camera);
     this.drawZombies(camera, delta);
     this.drawSurvivors(camera, delta);
+  }
+
+  private updateMinimap(camera: Pose) {
+    const graphics = this.minimapMarkers;
+    const scale = MINIMAP_SCALE;
+    graphics.clear();
+    if (!this.room) return;
+    for (const [id, player] of this.room.state.players.entries()) {
+      if (id !== this.room.sessionId && player.alive && player.characterIndex >= 0) {
+        graphics.fillStyle(0x68d8db).fillCircle(player.x * scale, player.y * scale, 3);
+      }
+    }
+    for (const pickup of this.room.state.weaponPickups.values()) {
+      graphics.fillStyle(weaponStats(pickup.weaponType).color)
+        .fillRect(pickup.x * scale - 2, pickup.y * scale - 2, 4, 4);
+    }
+    graphics.fillStyle(0xffffff).fillCircle(camera.x * scale, camera.y * scale, 3);
+    graphics.lineStyle(2, 0xffffff).lineBetween(
+      camera.x * scale, camera.y * scale,
+      camera.x * scale + 7 * Math.cos(camera.angle),
+      camera.y * scale + 7 * Math.sin(camera.angle),
+    );
   }
 
   private drawZombies(camera: Pose, delta: number) {
@@ -925,6 +990,7 @@ export class GameScene extends Phaser.Scene {
         this.mode = "menu";
         this.clearInput();
         this.viewmodel.setVisible(false);
+        this.minimap.setVisible(false);
         this.connectionLabel.setOrigin(0.5).setX(VIEW_WIDTH / 2);
         this.menuContainer.setVisible(true);
         this.hudLabel.setVisible(false);
@@ -967,6 +1033,7 @@ export class GameScene extends Phaser.Scene {
       this.cameraPose = undefined;
       this.actorPoses = new WeakMap();
       this.viewmodel.setVisible(true);
+      this.minimap.setVisible(this.room.state.mapVersion === CITY_LAYOUT_VERSION);
       this.connectionLabel.setOrigin(0, 0.5).setX(26);
       this.menuContainer.setVisible(false);
       this.hudLabel.setVisible(true);

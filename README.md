@@ -10,8 +10,10 @@ The chosen game concept is a multiplayer FPS about four protagonists fighting
 zombies in a city: Graham, Ben, Doug, and Louis. The avatars are drawn from a
 local reference photo; the photo itself is not stored in this repository.
 The Phaser prototype uses a raycast/2.5D first-person view:
-W/S move, A/D strafe, arrow keys turn, and click or Space fires. Simple zombies
-follow the players and can be cleared together.
+W/S move, A/D strafe, arrow keys turn, and click or Space fires. The 32 × 28
+city has several streets and alleys. The minimap shows weapon pickups,
+teammates, and orange zombie entrances. Zombies emerge from wall entrances
+indefinitely; the run ends only when every active survivor is down.
 Weapon pickups are shared map objects: a shotgun, rifle, or SMG can be taken
 once by the first nearby player who presses **E**. The equipped weapon is shown
 in the HUD; each type trades firing speed, range, spread, and damage differently.

@@ -5,29 +5,21 @@ import {
   ZombieState,
   WeaponPickupState,
 } from "../../../shared/gameState.js";
-import { hasLineOfSight, moveInCity } from "../../../shared/cityMap.js";
+import { CITY_LAYOUT_VERSION, hasLineOfSight, moveInCity, ZOMBIE_GATES } from "../../../shared/cityMap.js";
 import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons.js";
+import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
 
 const PLAYER_SPAWNS = [
-  { x: 2.5, y: 1.5 },
-  { x: 5.5, y: 1.5 },
-  { x: 8.5, y: 1.5 },
-  { x: 13.5, y: 1.5 },
-];
-
-const ZOMBIE_SPAWNS = [
-  { x: 5.5, y: 2.5 },
-  { x: 13.5, y: 3.5 },
-  { x: 3.5, y: 5.5 },
-  { x: 12.5, y: 6.5 },
-  { x: 5.5, y: 10.5 },
-  { x: 10.5, y: 13.5 },
+  { x: 2.5, y: 7.5 },
+  { x: 4.5, y: 7.5 },
+  { x: 6.5, y: 7.5 },
+  { x: 8.5, y: 7.5 },
 ];
 
 const WEAPON_PICKUP_SPAWNS = [
-  { weaponType: "shotgun", x: 7.5, y: 4.5 },
-  { weaponType: "rifle", x: 9.5, y: 11.5 },
-  { weaponType: "smg", x: 2.5, y: 12.5 },
+  { weaponType: "shotgun", x: 6.5, y: 8.5 },
+  { weaponType: "rifle", x: 16.5, y: 15.5 },
+  { weaponType: "smg", x: 7.5, y: 12.5 },
 ] as const;
 
 type PlayerInput = {
@@ -46,13 +38,16 @@ export class CityRoom extends Room {
   state = new CityState();
 
   private elapsed = 0;
+  private nextSpawnAt = 0.75;
+  private spawnedZombies = 0;
   private playerInputs = new Map<string, PlayerInput & { expiresAt: number }>();
   private spawnIndexes = new Map<string, number>();
   private nextShotAt = new Map<string, number>();
   private nextZombieAttackAt = new Map<string, number>();
+  private routes = new Map<number, Int16Array>();
 
   onCreate() {
-    this.resetZombies();
+    this.state.mapVersion = CITY_LAYOUT_VERSION;
     this.resetWeaponPickups();
     this.setSimulationInterval(() => this.simulate(0.05), 50);
   }
@@ -184,10 +179,10 @@ export class CityRoom extends Room {
   };
 
   private simulate(delta: number) {
-    this.elapsed += delta;
     if (!this.state.started || this.state.gameOver) {
       return;
     }
+    this.elapsed += delta;
 
     for (const [sessionId, player] of this.state.players.entries()) {
       const input = this.playerInputs.get(sessionId);
@@ -211,18 +206,31 @@ export class CityRoom extends Room {
     }
 
     this.updateZombies(delta);
-    if (this.state.zombies.size === 0) {
-      this.finishRun("cleared");
-    } else if (
+    if (
       [...this.state.players.values()].every(
         (player) => player.characterIndex < 0 || !player.alive,
       )
     ) {
       this.finishRun("overrun");
+      return;
     }
+    this.spawnZombie();
+  }
+
+  private spawnZombie() {
+    if (this.elapsed < this.nextSpawnAt || this.state.zombies.size >= 28) return;
+    const gate = ZOMBIE_GATES[this.spawnedZombies % ZOMBIE_GATES.length];
+    const zombie = new ZombieState();
+    // Start just beyond the wall face so the actor clears its collision radius.
+    zombie.x = gate.x + 0.5 + gate.dx * 0.69;
+    zombie.y = gate.y + 0.5 + gate.dy * 0.69;
+    this.state.zombies.set(`zombie-${++this.spawnedZombies}`, zombie);
+    this.nextSpawnAt = this.elapsed + Math.max(1.6, 3.6 - this.elapsed / 90);
   }
 
   private updateZombies(delta: number) {
+    // Retain fields while a targeted survivor stays in the same tile.
+    const activeRoutes = new Map<number, Int16Array>();
     for (const [zombieId, zombie] of this.state.zombies.entries()) {
       let nearest:
         | { player: InstanceType<typeof PlayerState>; distance: number }
@@ -242,22 +250,31 @@ export class CityRoom extends Room {
         continue;
       }
 
-      const dx = nearest.player.x - zombie.x;
-      const dy = nearest.player.y - zombie.y;
-      if (nearest.distance > 0.8) {
-        const step = (0.58 * delta) / nearest.distance;
-        const moveX = dx * step;
-        const moveY = dy * step;
-        moveInCity(zombie, moveX, moveY);
-      } else if (hasLineOfSight(zombie, nearest.player)) {
+      const target = nearest.player;
+      const visible = hasLineOfSight(zombie, target);
+      if (nearest.distance <= 0.8 && visible) {
         const nextAttack = this.nextZombieAttackAt.get(zombieId) ?? 0;
         if (this.elapsed >= nextAttack) {
-          nearest.player.health = Math.max(0, nearest.player.health - 5);
-          nearest.player.alive = nearest.player.health > 0;
+          target.health = Math.max(0, target.health - 5);
+          target.alive = target.health > 0;
           this.nextZombieAttackAt.set(zombieId, this.elapsed + 1);
         }
+        continue;
       }
+
+      let waypoint = { x: target.x, y: target.y };
+      if (!visible) {
+        const cell = cityCell(target);
+        const route = activeRoutes.get(cell) ?? this.routes.get(cell) ?? distancesFrom(target);
+        activeRoutes.set(cell, route);
+        waypoint = chaseWaypoint(zombie, target, route);
+      }
+      const dx = waypoint.x - zombie.x;
+      const dy = waypoint.y - zombie.y;
+      const step = Math.min(1, (0.8 * delta) / (Math.hypot(dx, dy) || 1));
+      moveInCity(zombie, dx * step, dy * step);
     }
+    this.routes = activeRoutes;
   }
 
   private fireFor(client: Client) {
@@ -312,6 +329,8 @@ export class CityRoom extends Room {
 
   private restartRun() {
     this.elapsed = 0;
+    this.nextSpawnAt = 0.75;
+    this.spawnedZombies = 0;
     this.nextZombieAttackAt.clear();
     this.nextShotAt.clear();
     this.state.gameOver = false;
@@ -327,25 +346,13 @@ export class CityRoom extends Room {
       player.weaponType = "pistol";
       this.playerInputs.delete(sessionId);
     }
-    this.resetZombies();
+    this.state.zombies.clear();
     this.resetWeaponPickups();
   }
 
   private finishRun(result: "cleared" | "overrun") {
     this.state.gameOver = true;
     this.state.result = result;
-  }
-
-  private resetZombies() {
-    this.state.zombies.clear();
-    this.nextZombieAttackAt.clear();
-    ZOMBIE_SPAWNS.forEach((spawn, index) => {
-      const zombie = new ZombieState();
-      zombie.x = spawn.x;
-      zombie.y = spawn.y;
-      zombie.health = 2;
-      this.state.zombies.set(`zombie-${index + 1}`, zombie);
-    });
   }
 
   private resetWeaponPickups() {
