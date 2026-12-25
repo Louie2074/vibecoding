@@ -12,15 +12,18 @@ to Aiden’s getaway van.
 - **Aiden Regan** waits with the van and gets Graham and Meghan out.
 
 Rifle, SMG, and lightsaber pickups are on the streets. The lightsaber is a
-short-range melee weapon.
+short-range melee weapon. Graham can carry two weapons at once. Press **Shift**
+to switch between them. If both slots are full, picking up another weapon drops
+the equipped weapon on the street so it can be picked back up.
 
 ## Play
 
 Use **WASD** to move and the **trackpad or mouse** to look. Press **Space** to
-jump, **left-click** to fire, and press **E** to interact. Starting a run captures the pointer. Click the game to
+jump, **left-click** to fire, press **E** to interact, and press **Shift** to
+switch weapons. Starting a run captures the pointer. Click the game to
 recapture it after releasing it. Press **Esc** to release it.
 On a phone, including mobile Chrome, drag the Move and Turn pads and use the
-Fire, Jump, and action buttons. Rotate to landscape for a wider view. The
+Fire, Jump, Switch, and action buttons. Rotate to landscape for a wider view. The
 minimap marks nearby objectives and supplies. The sound setting is saved in
 your browser.
 

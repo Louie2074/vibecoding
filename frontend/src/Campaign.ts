@@ -22,7 +22,10 @@ type Pickup = Point & { weaponType: string };
 type Projectile = Point & { dx: number; dy: number };
 
 export class Campaign {
-  readonly graham = { x: 2.5, y: 7.5, angle: 0, pitch: 0, airTime: 0, health: 100, weaponType: "pistol", kills: 0, points: 0 };
+  readonly graham = {
+    x: 2.5, y: 7.5, angle: 0, pitch: 0, airTime: 0, health: 100,
+    weaponType: "pistol", weapons: ["pistol"] as string[], equippedSlot: 0, kills: 0, points: 0,
+  };
   readonly zombies = new Map<string, Zombie>();
   readonly projectiles: Projectile[] = [];
   readonly weaponPickups = new Map<string, Pickup>([
@@ -39,6 +42,7 @@ export class Campaign {
   private spawned = 0;
   private nextShotAt = 0;
   private nextBossShotAt = 0;
+  private nextDrop = 0;
   private receivedAid = new Set<Ally>();
   private route?: { cell: number; distances: Int16Array };
 
@@ -159,6 +163,12 @@ export class Campaign {
     return { hit: true, weaponType: player.weaponType };
   }
 
+  switchWeapon() {
+    if (this.finished || this.graham.weapons.length < 2) return;
+    this.graham.equippedSlot = this.graham.equippedSlot === 0 ? 1 : 0;
+    this.graham.weaponType = this.graham.weapons[this.graham.equippedSlot];
+  }
+
   get interaction() {
     if (this.finished) return;
     if (this.stage === "rescue" && this.canReach(MEGHAN, MEGHAN.rescueRadius)) {
@@ -179,6 +189,7 @@ export class Campaign {
     let nearest: [string, Pickup] | undefined;
     let distance = PICKUP_RADIUS;
     for (const pickup of this.weaponPickups) {
+      if (this.graham.weapons.includes(pickup[1].weaponType)) continue;
       if (this.canReach(pickup[1], distance)) {
         nearest = pickup;
         distance = this.distanceTo(pickup[1]);
@@ -186,11 +197,30 @@ export class Campaign {
     }
     if (nearest) {
       const [id, pickup] = nearest;
-      return { label: `Pick up ${pickup.weaponType}`, perform: () => {
-        this.graham.weaponType = pickup.weaponType;
-        this.weaponPickups.delete(id);
-      } };
+      return { label: `Pick up ${pickup.weaponType}`, perform: () => this.takeWeapon(id, pickup) };
     }
+  }
+
+  private takeWeapon(id: string, pickup: Pickup) {
+    const player = this.graham;
+    if (player.weapons.includes(pickup.weaponType)) return;
+    this.weaponPickups.delete(id);
+    if (player.weapons.length < 2) {
+      player.weapons.push(pickup.weaponType);
+      player.equippedSlot = player.weapons.length - 1;
+    } else {
+      this.dropWeapon(player.weapons[player.equippedSlot]);
+      player.weapons[player.equippedSlot] = pickup.weaponType;
+    }
+    player.weaponType = pickup.weaponType;
+  }
+
+  private dropWeapon(weaponType: string) {
+    this.weaponPickups.set(`dropped-${++this.nextDrop}`, {
+      weaponType,
+      x: this.graham.x,
+      y: this.graham.y,
+    });
   }
 
   private talkTo(id: Ally) {
@@ -201,7 +231,7 @@ export class Campaign {
     this.receivedAid.add(id);
     switch (id) {
       case "ben":
-        this.graham.weaponType = "shotgun";
+        this.takeWeapon("ben-shotgun", { weaponType: "shotgun", x: ALLIES.ben.x, y: ALLIES.ben.y });
         this.dispatch = "Ben: Take my shotgun. Keep moving when they close in.";
         break;
       case "doug":

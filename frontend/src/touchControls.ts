@@ -5,6 +5,7 @@ type Actions = {
   pickup: () => void;
   fire: () => void;
   jump: () => void;
+  switchWeapon: () => void;
 };
 
 const CENTER: Vector = { x: 0, y: 0 };
@@ -71,6 +72,7 @@ export class TouchControls {
   private readonly phases = [...this.root.querySelectorAll<HTMLElement>("[data-phase-panel]")];
   private readonly status = this.root.querySelector<HTMLElement>("[data-combat-status]")!;
   private readonly pickup = this.root.querySelector<HTMLButtonElement>("[data-pickup]")!;
+  private readonly switchButton = this.root.querySelector<HTMLButtonElement>("[data-switch]")!;
   private readonly fireButton = this.root.querySelector<HTMLButtonElement>("[data-fire]")!;
   private readonly jumpButton = this.root.querySelector<HTMLButtonElement>("[data-jump]")!;
   private readonly events = new AbortController();
@@ -84,6 +86,7 @@ export class TouchControls {
     this.turn = new Stick(this.root.querySelector<HTMLElement>("[data-turn]")!, signal);
     this.root.querySelector("[data-retry]")!.addEventListener("click", actions.start, { signal });
     this.pickup.addEventListener("click", actions.pickup, { signal });
+    this.switchButton.addEventListener("click", actions.switchWeapon, { signal });
     this.jumpButton.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || this.jumpButton.disabled) return;
       actions.jump();
@@ -127,12 +130,13 @@ export class TouchControls {
     for (const panel of this.phases) panel.hidden = panel.dataset.phasePanel !== phase;
   }
 
-  updateCombat(text: string, alive: boolean, action?: string) {
+  updateCombat(text: string, alive: boolean, action?: string, canSwitch = false) {
     const status = alive ? text : "Graham is down.";
     if (this.status.textContent !== status) this.status.textContent = status;
     const label = action ?? "Pick up";
     if (this.pickup.textContent !== label) this.pickup.textContent = label;
     this.pickup.disabled = !alive || !action;
+    this.switchButton.disabled = !alive || !canSwitch;
     if (!alive) this.reset();
     this.fireButton.disabled = !alive;
     this.jumpButton.disabled = !alive;

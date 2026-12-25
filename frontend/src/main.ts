@@ -17,6 +17,7 @@ import {
   KEY_E,
   KEY_R,
   KEY_S,
+  KEY_SHIFT,
   KEY_SPACE,
   KEY_W,
   Keyboard,
@@ -219,6 +220,10 @@ class Game {
     }
   }
 
+  switchWeapon() {
+    if (this.mode === "playing") this.campaign.switchWeapon();
+  }
+
   private bindInput() {
     const canvas = this.app.graphicsDevice.canvas;
     const keyboard = this.app.keyboard!;
@@ -235,6 +240,7 @@ class Game {
       }
       if (this.mode === "finished" && event.key === KEY_R) this.startGame();
       if (this.mode === "playing" && event.key === KEY_E) this.interact();
+      if (this.mode === "playing" && event.key === KEY_SHIFT && !event.event.repeat) this.campaign.switchWeapon();
     });
     document.addEventListener("mousemove", event => {
       if (this.mode !== "playing" || this.touchLayout) return;
@@ -464,14 +470,22 @@ class Game {
     }[stage];
     const alive = graham.health > 0;
     if (this.touchLayout) {
-      this.touch.updateCombat(`${graham.weaponType.toUpperCase()} · ${graham.health} HP · ${graham.points} PTS\n${objective}\n${dispatch}`, alive, action);
+      const holsteredWeapon = graham.weapons.find((_, index) => index !== graham.equippedSlot);
+      const loadout = holsteredWeapon
+        ? `${graham.weaponType.toUpperCase()} / ${holsteredWeapon.toUpperCase()}`
+        : graham.weaponType.toUpperCase();
+      this.touch.updateCombat(`${loadout} · ${graham.health} HP · ${graham.points} PTS\n${objective}\n${dispatch}`, alive, action, graham.weapons.length > 1);
     }
+    const holstered = graham.weapons.find((_, index) => index !== graham.equippedSlot);
     this.hud.render({
       health: graham.health, alive, fighter: "GRAHAM", weapon: graham.weaponType,
+      holstered: holstered ?? "",
       weaponColor: weaponStats(graham.weaponType).color, points: graham.points, kills: graham.kills,
       objective, dispatch,
       boss: boss ? `EPSTEIN   /   ${boss.health} HP` : "", bossRatio: (boss?.health ?? 0) / EPSTEIN.health,
-      prompt: action && !this.touchLayout ? `[ E ]   ${action.toUpperCase()}` : "",
+      prompt: action && !this.touchLayout
+        ? `[ E ]   ${action.toUpperCase()}${graham.weapons.length > 1 ? "    [ SHIFT ]   SWITCH" : ""}`
+        : graham.weapons.length > 1 && !this.touchLayout ? "[ SHIFT ]   SWITCH WEAPON" : "",
     });
   }
 
@@ -529,6 +543,7 @@ const touch = new TouchControls({
   pickup: () => game.interact(),
   fire: () => game.fire(),
   jump: () => game.jump(),
+  switchWeapon: () => game.switchWeapon(),
 });
 game = new Game(
   app,

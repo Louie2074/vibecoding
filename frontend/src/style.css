@@ -111,6 +111,7 @@ html, body {
 .hud-weapon { right: 24px; border-top: 3px solid #e5eee3; }
 .hud-panel [data-fighter], .hud-weapon > p:first-child { color: #b4c6c9; font-size: 11px; }
 .hud-panel [data-health], .hud-weapon [data-weapon] { font-size: 26px; }
+.hud-panel [data-holstered] { color: #b4c6c9; font-size: 11px; letter-spacing: 0.04em; }
 .hud-panel [data-score] { color: #eabe78; font-size: 12px; }
 
 .hud-bar {
@@ -351,7 +352,7 @@ html, body {
   }
 
   .touch-actions {
-    grid-template-columns: 1.2fr 0.8fr 1fr;
+    grid-template-columns: 1.2fr 0.9fr 0.8fr 1fr;
   }
 
   .touch-status {
