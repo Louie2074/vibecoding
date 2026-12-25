@@ -157,11 +157,9 @@ class Game {
     }
     dialog.showModal();
   }
-  private cycle(direction = 1) {
-    if (this.mode !== "playing") return;
-    const kit = this.campaign.kit,
-      names = [...kit.weapons.keys()];
-    kit.select(names[(names.indexOf(kit.player.weaponType) + direction + names.length) % names.length]);
+  private sprintPressed = 0;
+  cycle(direction = 1) {
+    if (this.mode === "playing") this.campaign.switchWeapon(direction);
   }
   private setup(openMenu: () => void) {
     el("loading").remove();
@@ -200,7 +198,7 @@ class Game {
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) this.pause();
     });
-    el("cycle").onclick = () => this.cycle();
+
     el("reload").onclick = () => this.campaign.reload();
     el("aim").onclick = () => (this.aim = !this.aim);
     el("run").onclick = () => (this.sprint = !this.sprint);
@@ -259,6 +257,8 @@ class Game {
     this.campaign = new Campaign(
       (el("mode") as HTMLSelectElement).value as Mode,
       (el("level") as HTMLSelectElement).value as Difficulty,
+      undefined,
+      (el("slots") as HTMLSelectElement).value === "2 slots",
     );
     this.camera.camera!.fov = cfg.fov;
     this.recoil = 0;
@@ -371,11 +371,14 @@ class Game {
           if (key === "Interact") this.interact();
           if (key === "Reload") this.campaign.reload();
           if (key === "Swap") this.cycle();
-          if (key === "Sprint") this.sprint = cfg.toggleSprint ? !this.sprint : true;
+          if (key === "Sprint") {
+            this.sprintPressed = performance.now();
+            this.sprint = cfg.toggleSprint ? !this.sprint : true;
+          }
           if (key === "Aim") this.aim = cfg.toggleAim ? !this.aim : true;
         }
         if (/^Digit[1-5]$/.test(e.code)) {
-          const name = [...this.campaign.kit.weapons.keys()][Number(e.key) - 1];
+          const name = this.campaign.graham.weapons[Number(e.code.slice(-1)) - 1];
           if (name) this.campaign.kit.select(name);
         }
       },
@@ -387,7 +390,10 @@ class Game {
         for (const key of this.held)
           if (profile.bindings[key] === e.code) {
             this.held.delete(key);
-            if (key === "Sprint" && !cfg.toggleSprint) this.sprint = false;
+            if (key === "Sprint" && !cfg.toggleSprint) {
+              this.sprint = false;
+              if (e.code === "ShiftLeft" && performance.now() - this.sprintPressed < 180) this.cycle();
+            }
             if (key === "Aim" && !cfg.toggleAim) this.aim = false;
           }
       },
@@ -800,6 +806,7 @@ class Game {
         `${graham.weaponType.toUpperCase()} · ${graham.health} HP · ${graham.points} PTS\n${objective}\n${dispatch}`,
         alive,
         action,
+        graham.weapons.length > 1,
       );
     }
     this.hud.render({
@@ -807,6 +814,8 @@ class Game {
       alive,
       fighter: "GRAHAM",
       weapon: graham.weaponType,
+      holstered:
+        graham.weapons.length > 1 ? graham.weapons[(graham.equippedSlot + 1) % graham.weapons.length] : "",
       weaponColor: weaponStats(graham.weaponType).color,
       points: graham.points,
       kills: graham.kills,
@@ -880,6 +889,7 @@ const touch = new TouchControls({
   pickup: () => game.interact(),
   fire: () => game.fire(),
   jump: () => game.jump(),
+  switchWeapon: () => game.cycle(),
 });
 game = new Game(
   app,

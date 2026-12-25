@@ -239,3 +239,42 @@ test("rate limits, sprint recovery, ammo and perk caps survive repeated input", 
   k.reload();
   assert.ok(Math.abs(k.duration - 0.84) < 1e-6);
 });
+
+test("full and two-slot loadouts retain ammo without farming street drops", () => {
+  for (const limited of [true, false]) {
+    const c = new Campaign("Campaign", "Standard", 42, limited);
+    Object.assign(c.graham, ALLIES.ben);
+    c.interaction.perform();
+    tick(c, 14);
+    c.fire();
+    const shellCount = c.kit.current.mag;
+    const { x, y } = c.weaponPickups.get("rifle");
+    Object.assign(c.graham, { x, y });
+    c.interaction.perform();
+    assert.equal(c.graham.weapons.length, limited ? 2 : 3);
+    if (limited) {
+      assert.equal(c.interaction.label, "Pick up shotgun");
+      c.interaction.perform();
+    } else c.switchWeapon(-1);
+    assert.equal(c.kit.current.mag, shellCount);
+    assert.equal(c.kit.current.reserve, 18);
+  }
+});
+
+test("two empty slots recover a pistol without leaving a duplicate pickup", () => {
+  const c = new Campaign("Campaign", "Standard", 77, true);
+  Object.assign(c.graham, ALLIES.ben);
+  c.interaction.perform();
+  c.switchWeapon();
+  const { x, y } = c.weaponPickups.get("rifle");
+  Object.assign(c.graham, { x, y });
+  c.interaction.perform();
+  assert.equal(c.weaponPickups.has("dropped-pistol"), true);
+  for (const gun of c.kit.weapons.values()) gun.mag = gun.reserve = 0;
+  c.fire();
+  assert.equal(c.graham.weaponType, "pistol");
+  assert.equal(c.weaponPickups.has("dropped-pistol"), false);
+  assert.equal(c.graham.weapons.length, 2);
+  assert.equal(c.kit.weapons.size, 2);
+  assert.equal(c.kit.current.reserve, Infinity);
+});

@@ -78,7 +78,12 @@ export function save() {
   } catch {}
 }
 export function record(run: Campaign) {
-  const label = run.mode + " " + run.difficulty + (run.mode === "Daily" ? " " + (run.seed - 100000000) : "");
+  const label =
+    run.mode +
+    " " +
+    run.difficulty +
+    (run.twoSlots ? " · 2 slots" : "") +
+    (run.mode === "Daily" ? " " + (run.seed - 100000000) : "");
   const best = (profile.records[label] = Math.max(profile.records[label] ?? 0, run.graham.points));
   const earned = [
     run.stage === "cleared" ? "Rescuer" : "",

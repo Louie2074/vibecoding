@@ -28,17 +28,20 @@ export class Kit {
   armor = 0;
   private rest = 0;
   private tired = false;
-  constructor(readonly player: { weaponType: string }) {
+  constructor(readonly player: { weaponType: string; weapons: string[]; equippedSlot: number }) {
     this.give("pistol");
   }
   get current() {
     return this.weapons.get(this.player.weaponType)!;
   }
-  give(name: string) {
+  give(name: string, saved?: { mag: number; reserve: number }) {
     const [mag, reserve] = ammo[name],
       old = this.weapons.get(name);
     if (old) old.reserve += reserve * (this.perks.has("stock") ? 2 : 1);
-    else this.weapons.set(name, { mag, reserve });
+    else {
+      if (!this.player.weapons.includes(name)) this.player.weapons.push(name);
+      this.weapons.set(name, saved ?? { mag, reserve });
+    }
     this.select(name);
   }
   select(name: string) {
@@ -46,6 +49,7 @@ export class Kit {
     this.reloadTime = 0;
     this.switching = this.perks.has("swap") ? 0.1 : 0.2;
     this.player.weaponType = name;
+    this.player.equippedSlot = this.player.weapons.indexOf(name);
   }
   reload() {
     const [, , time] = ammo[this.player.weaponType];

@@ -39,6 +39,8 @@ export class Campaign {
     airTime: 0,
     health: 100,
     weaponType: "pistol",
+    weapons: ["pistol"],
+    equippedSlot: 0,
     kills: 0,
     points: 0,
   };
@@ -100,6 +102,7 @@ export class Campaign {
     readonly mode: Mode = "Campaign",
     readonly difficulty: Difficulty = "Story",
     readonly seed = seedFor(mode),
+    readonly twoSlots = difficulty === "Story" && mode === "Campaign",
   ) {
     this.randomState = seed;
     this.undeadRemaining = this.endless ? this.quota : this.rules.groups.reduce((a, b) => a + b, 0);
@@ -381,7 +384,15 @@ export class Campaign {
   }
 
   fire() {
-    if (!this.frozen && !this.kit.current.mag && !this.kit.current.reserve) this.kit.select("pistol");
+    if (!this.frozen && !this.kit.current.mag && !this.kit.current.reserve) {
+      if (this.kit.weapons.has("pistol")) this.kit.select("pistol");
+      else if ([...this.kit.weapons.values()].some((g) => g.mag || g.reserve)) this.switchWeapon();
+      else {
+        this.weaponPickups.delete("dropped-pistol");
+        this.takeWeapon("pistol");
+        this.dispatch = "Both weapons empty. Emergency pistol recovered.";
+      }
+    }
     if (this.frozen || this.elapsed + 1e-6 < this.nextShotAt || !this.kit.consume()) return;
     const p = this.graham,
       name = p.weaponType,
@@ -473,6 +484,24 @@ export class Campaign {
     }
     return { hit: !!targets.size, kill, critical, weaponType: name };
   }
+  private droppedAmmo = new Map<string, { mag: number; reserve: number }>();
+  switchWeapon(direction = 1) {
+    if (this.frozen) return;
+    const { weapons, equippedSlot } = this.graham;
+    this.kit.select(weapons[(equippedSlot + direction + weapons.length) % weapons.length]);
+  }
+  private takeWeapon(name: string) {
+    const p = this.graham;
+    if (this.twoSlots && !this.kit.weapons.has(name) && p.weapons.length === 2) {
+      const old = p.weaponType;
+      this.droppedAmmo.set(old, this.kit.current);
+      this.kit.weapons.delete(old);
+      this.weaponPickups.set("dropped-" + old, { x: p.x, y: p.y, weaponType: old });
+      p.weapons[p.equippedSlot] = name;
+    }
+    this.kit.give(name, this.droppedAmmo.get(name));
+    this.droppedAmmo.delete(name);
+  }
   get interaction() {
     if (this.frozen) return;
     if (this.stage === "rescue" && this.canReach(MEGHAN, MEGHAN.rescueRadius)) {
@@ -535,7 +564,8 @@ export class Campaign {
       return {
         label: `Pick up ${pickup.weaponType}`,
         perform: () => {
-          this.kit.give(pickup.weaponType);
+          if (!this.weaponPickups.has(id)) return;
+          this.takeWeapon(pickup.weaponType);
           this.weaponPickups.delete(id);
         },
       };
@@ -557,7 +587,7 @@ export class Campaign {
     this.receivedAid.add(id);
     switch (id) {
       case "ben":
-        this.kit.give("shotgun");
+        this.takeWeapon("shotgun");
         this.dispatch = "Ben: Take my shotgun. Keep moving when they close in.";
         break;
       case "doug":

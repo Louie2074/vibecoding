@@ -980,3 +980,22 @@ dialog button:focus-visible {
     gap: 2px;
   }
 }
+
+.selectors select {
+  padding-inline: 4px;
+  font-size: 13px;
+}
+#slots {
+  flex: 0.78;
+}
+#tools button:disabled {
+  opacity: 0.58;
+}
+.touch-mode [data-holstered] {
+  font-size: 10px !important;
+}
+@media (max-width: 360px) {
+  .selectors select {
+    font-size: 11px;
+  }
+}

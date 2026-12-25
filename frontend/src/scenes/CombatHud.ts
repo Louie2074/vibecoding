@@ -3,6 +3,7 @@ type HudState = {
   alive: boolean;
   fighter: string;
   weapon: string;
+  holstered: string;
   weaponColor: number;
   points: number;
   kills: number;
@@ -22,7 +23,7 @@ export function combatHudLayout(width: number, height: number, touch: boolean) {
     const left = compact ? 12 : 24;
     const top = compact ? (width < 500 ? 92 : 64) : 76;
     const panelW = compact ? Math.min(168, Math.floor((width - 36) / 2)) : 190;
-    const panelH = compact ? 62 : 66;
+    const panelH = compact ? 74 : 78;
     const gap = compact ? 8 : 12;
     const minimapW = compact ? 92 : 160;
     const minimapH = compact ? 74 : 130;
@@ -130,6 +131,9 @@ export class CombatHud {
     this.root.querySelector("[data-health]")!.textContent = `${state.health} HP`;
     this.root.querySelector("[data-fighter]")!.textContent = state.fighter;
     this.root.querySelector("[data-weapon]")!.textContent = state.weapon.toUpperCase();
+    this.root.querySelector("[data-holstered]")!.textContent = state.holstered
+      ? `HOLSTER  ${state.holstered.toUpperCase()}`
+      : "HOLSTER  EMPTY";
     this.root.querySelector("[data-score]")!.textContent = `${state.points} PTS   /   ${state.kills} CLEARED`;
     this.root.querySelector("[data-objective]")!.textContent = state.objective;
     this.root.querySelector("[data-dispatch]")!.textContent = state.dispatch;

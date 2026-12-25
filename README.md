@@ -25,12 +25,18 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 | --- | --- | --- |
 | Move and look | WASD and mouse | Move and Turn pads |
 | Shoot and aim | Left click and right click or F | Fire and Aim |
-| Sprint and jump | Shift and Space | Run and Jump |
+| Sprint and jump | Hold Shift and press Space to jump | Run and Jump |
 | Reload | R | Load |
-| Switch weapons | Q, wheel or 1–5 in acquisition order | Swap |
+| Switch weapons | Q, tap Shift, wheel or 1–5 by slot | Switch |
 | Interact | E | Context action |
 | Pause | Esc | Pause |
 | Retry after defeat | R | Retry |
+
+Choose **All guns** to retain every weapon or **2 slots** to trade the
+equipped weapon for a third pickup. The discarded gun stays where it fell
+with its remaining ammunition. Records are separate for each loadout.
+The Shift tap shortcut applies with the default hold-to-sprint binding.
+Use Q or the wheel when sprint is toggled.
 
 Starting and resuming request mouse capture. Esc, focus loss and losing capture
 pause a run. In a restricted browser, move the cursor over the game for free aim.

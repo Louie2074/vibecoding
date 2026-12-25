@@ -26,8 +26,10 @@ in the campaign module, separate from PlayCanvas rendering and desktop or touch
 input. Use the shared city geometry for movement, wall collision, line of sight,
 and rendering. Keep story beats and interaction prompts consistent on desktop
 and mobile. The campaign must stay playable in mobile Chrome: start from the
-briefing, move and turn with the on-screen pads, fire, jump, interact, and
-retry, with health and weapon status still readable beside the touch controls.
+briefing, move and turn with the on-screen pads, fire, jump, switch weapons,
+interact, and retry, with health and weapon status still readable beside the
+touch controls. Graham carries two weapons. Shift or the Switch button swaps
+them. A third pickup drops the equipped weapon onto the street.
 
 ## How to build and run
 
@@ -91,7 +93,9 @@ Mission flow:
 
 1. Graham starts on the entry street with a pistol.
 2. Ben gives the shotgun. Doug heals. Louis can mark Meghan.
-3. Rifle, SMG, and lightsaber pickups sit on open streets.
+3. Rifle, SMG, and lightsaber pickups sit on open streets. Graham holds two
+   weapons, switches with Shift, and drops the equipped weapon when a third
+   pickup fills the loadout.
 4. Clearing 14 zombies starts the Epstein fight. Epstein has 48 HP and fires
    projectiles that stop on walls.
 5. After Epstein falls, rescue Meghan, then meet Aiden at the van.

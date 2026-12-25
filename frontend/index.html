@@ -34,7 +34,7 @@
             <span class="hud-bar"><span data-health-bar></span></span>
           </div>
           <div class="hud-panel hud-weapon" data-weapon-panel>
-            <p>EQUIPPED</p>
+            <p data-holstered>EQUIPPED</p>
             <p data-weapon>PISTOL</p>
             <p data-score></p>
           </div>
@@ -82,8 +82,8 @@
       <button id="return-menu">Main menu</button>
       <div id="loading">Loading the city… <button onclick="location.reload()">Retry</button></div>
       <div id="tools">
-        <button id="pause">Pause</button><button id="cycle">Swap</button><button id="reload">Load</button
-        ><button id="aim">Aim</button><button id="run">Run</button>
+        <button id="pause">Pause</button><button id="cycle" data-switch>Switch</button
+        ><button id="reload">Load</button><button id="aim">Aim</button><button id="run">Run</button>
       </div>
       <dialog id="break">
         <p class="briefing-kicker">AFTER THE SIRENS</p>
@@ -120,6 +120,10 @@
               <option selected>Standard</option>
               <option>Nightmare</option>
             </select>
+            <select id="slots" aria-label="Carrying capacity">
+              <option>All guns</option>
+              <option>2 slots</option>
+            </select>
           </div>
           <small id="description">18 enemies · mixed threats · two upgrades</small>
           <button id="launch" autofocus>Start campaign <span>→</span></button>
@@ -148,9 +152,10 @@
           <p>
             Move with WASD. Click Start campaign with your mouse to use desktop controls. Move the mouse to aim and
             left-click to fire. Click the game to recapture the mouse after Esc. Space jumps, E interacts and Esc
-            pauses. Shift sprints, right mouse aims, R reloads, Q or wheel cycles weapons. Number keys select
-            collected weapons in order. Rebind keys in Settings. Gold + marks supplies and R marks radar. Survival
-            and Daily feature endless waves and bosses every fifth wave. Press R after a run to retry.
+            pauses. Tap Shift to switch or hold to sprint, right mouse aims, R reloads, Q or wheel cycles weapons.
+            Number keys select collected weapons in order. In 2 slots mode a third weapon drops the equipped one
+            with its remaining ammo. Rebind keys in Settings. Gold + marks supplies and R marks radar. Survival and
+            Daily feature endless waves and bosses every fifth wave. Press R after a run to retry.
           </p>
           <h3>Touch</h3>
           <p>
