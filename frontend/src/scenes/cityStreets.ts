@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { CITY_MAP, ZOMBIE_GATES } from "../../../shared/cityMap";
 import type { Pose } from "./smoothPose";
+import { jumpHeight } from "../../../shared/movement";
 
 const ASPHALT = 0x666d71;
 const PAVING = 0xa9a49a;
@@ -40,7 +41,7 @@ export function drawStreet(
 
   // Project short pavement spans onto the ground, then draw walls over them.
   const stride = 8;
-  const eye = height * 0.41;
+  const eye = height * 0.82 * (0.5 + jumpHeight(camera.airTime));
   const cos = Math.cos(camera.angle);
   const sin = Math.sin(camera.angle);
   const spread = Math.tan(fov / 2);

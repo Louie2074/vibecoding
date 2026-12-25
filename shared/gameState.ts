@@ -13,6 +13,7 @@ export const PlayerState = schema(
     weaponType: t.string().default("pistol"),
     inputAck: t.number().default(0),
     points: t.number().default(0),
+    airTime: t.number().default(0),
   },
   "PlayerState",
 );

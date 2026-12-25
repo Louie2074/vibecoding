@@ -5,9 +5,11 @@ import { CITY_LAYOUT_VERSION, CITY_MAP, hasLineOfSight, mapForVersion, raycast, 
 import { PICKUP_RADIUS, weaponStats } from "../../../shared/weapons";
 import { PAUL } from "../../../shared/enemies";
 import { MEGHAN } from "../../../shared/campaign";
+import { jumpHeight } from "../../../shared/movement";
 import { shortestAngle, smoothPose, type Pose } from "./smoothPose";
 import { WeaponViewmodel } from "./WeaponViewmodel";
 import { WeaponAudio } from "./WeaponAudio";
+import { CombatHud } from "./CombatHud";
 import { drawCityMinimap, drawStreet, MINIMAP_SCALE } from "./cityStreets";
 import { MovementPrediction } from "./MovementPrediction";
 import { TouchControls } from "../touchControls";
@@ -16,6 +18,10 @@ const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
 const FOV = Math.PI / 2.8;
 const HORIZON = VIEW_HEIGHT / 2;
+function airOffset(camera: Pose, depth: number, targetAirTime?: number) {
+  return (jumpHeight(camera.airTime) - jumpHeight(targetAirTime)) *
+    Math.min(VIEW_HEIGHT * 1.5, VIEW_HEIGHT * 0.82 / Math.max(0.14, depth));
+}
 const WALL_COLUMNS = 320;
 const COLUMN_WIDTH = VIEW_WIDTH / WALL_COLUMNS;
 const CITY_WIDTH = CITY_MAP[0].length;
@@ -130,17 +136,14 @@ export class GameScene extends Phaser.Scene {
   private minimapMarkers!: Phaser.GameObjects.Graphics;
   private menuContainer!: Phaser.GameObjects.Container;
   private connectionLabel!: Phaser.GameObjects.Text;
-  private hudLabel!: Phaser.GameObjects.Text;
-  private objectiveLabel!: Phaser.GameObjects.Text;
-  private bossLabel!: Phaser.GameObjects.Text;
-  private bossMeter!: Phaser.GameObjects.Graphics;
-  private lastBossHealth?: number;
-  private resultLabel!: Phaser.GameObjects.Text;
+  private combatHud!: CombatHud;
   private startButton!: Phaser.GameObjects.Rectangle;
   private startButtonLabel!: Phaser.GameObjects.Text;
   private selectedCardBorders: Phaser.GameObjects.Rectangle[] = [];
   private cardStatusLabels: Phaser.GameObjects.Text[] = [];
   private keys = new Set<string>();
+  private jumpRequested = false;
+  private pointerFiring = false;
   private selectedCharacter = -1;
   private mode: "menu" | "playing" | "finished" = "menu";
   private room?: Room<any, CityState>;
@@ -185,6 +188,7 @@ export class GameScene extends Phaser.Scene {
       start: () => this.startGame(),
       pickup: () => this.interact(),
       fire: () => this.fire(),
+      jump: () => this.jump(),
     });
 
     this.connectionLabel = this.add
@@ -199,46 +203,17 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(10);
 
-    this.hudLabel = this.add
-      .text(26, 22, "", {
-        color: "#f4f1e8",
-        fontFamily: "system-ui, sans-serif",
-        fontSize: "15px",
-        fontStyle: "bold",
-        letterSpacing: 1,
-        stroke: "#182432",
-        strokeThickness: 4,
-      })
-      .setDepth(10)
-      .setVisible(false);
-
-    this.objectiveLabel = this.add.text(26, 46, "", {
-      color: "#e8f5d5", fontFamily: "system-ui, sans-serif", fontSize: "14px",
-      fontStyle: "bold", stroke: "#182432", strokeThickness: 4,
-    }).setDepth(10).setVisible(false);
-    this.bossMeter = this.add.graphics().setDepth(10).setVisible(false);
-    this.bossLabel = this.add.text(VIEW_WIDTH / 2, 57, "", {
-      color: "#ffe8ee", fontFamily: "system-ui, sans-serif", fontSize: "18px",
-      fontStyle: "bold", stroke: "#321b2b", strokeThickness: 4,
-    }).setOrigin(0.5).setDepth(10).setVisible(false);
-
-    this.resultLabel = this.add
-      .text(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, "", {
-        color: "#f4f1e8",
-        fontFamily: "system-ui, sans-serif",
-        fontSize: "30px",
-        fontStyle: "bold",
-        align: "center",
-        stroke: "#10151a",
-        strokeThickness: 5,
-      })
-      .setOrigin(0.5)
-      .setDepth(12)
-      .setVisible(false);
+    this.combatHud = new CombatHud(this, VIEW_WIDTH, VIEW_HEIGHT);
 
     this.input.keyboard?.on("keydown", (event: KeyboardEvent) => {
       if (this.briefing.open) return;
       const key = event.key.toLowerCase();
+      if (this.mode === "playing" && key === " ") {
+        if (event.target instanceof HTMLButtonElement) return;
+        event.preventDefault();
+        if (!event.repeat) this.jump();
+        return;
+      }
       this.keys.add(key);
       if (this.mode === "playing" && !event.repeat && this.isMovementKey(key)) {
         this.sendInput();
@@ -275,16 +250,19 @@ export class GameScene extends Phaser.Scene {
     const onVisibility = () => { if (document.hidden) this.clearInput(); };
     const onTouchLayout = () => {
       this.clearInput();
-      this.connectionLabel.setVisible(this.mode === "menu" || !this.touchLayout.matches);
     };
     document.addEventListener("visibilitychange", onVisibility);
     this.touchLayout.addEventListener("change", onTouchLayout);
 
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if (this.mode === "playing" && !pointer.wasTouch) {
+      if (this.mode === "playing" && !pointer.wasTouch && pointer.button === 0) {
+        this.pointerFiring = true;
         this.fire();
       }
     });
+    const releaseFire = () => { this.pointerFiring = false; };
+    this.input.on("pointerup", releaseFire);
+    this.input.on("pointerupoutside", releaseFire);
 
     if (!this.briefing.open) this.briefing.showModal();
     void this.connectToCity();
@@ -309,11 +287,12 @@ export class GameScene extends Phaser.Scene {
     if (player.inputAck !== undefined && player.alive) {
       const { pose, commands } = this.movement.advance(this.readInput(), delta, mapForVersion(this.room.state.mapVersion));
       if (commands.length) this.room.send("move", commands);
+      if (commands.some(({ jump }) => jump)) this.jumpRequested = false;
       this.cameraPose = pose ?? player;
     } else {
       this.cameraPose = smoothPose(this.cameraPose, player, delta);
     }
-    if (this.keys.has(" ") || this.touch.firing) this.fire();
+    if (this.keys.has("f") || this.pointerFiring || this.touch.firing) this.fire();
     this.renderWorld(this.cameraPose, delta);
     this.viewmodel.draw(player.weaponType ?? "pistol", this.shotFlash, player.alive);
     if (this.minimap.visible) this.updateMinimap(this.cameraPose);
@@ -327,57 +306,51 @@ export class GameScene extends Phaser.Scene {
 
   private drawMenu() {
     this.worldGraphics.clear();
-    this.worldGraphics.fillStyle(0x111820, 1);
-    this.worldGraphics.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
-    this.worldGraphics.fillStyle(0x17232c, 1);
-    this.worldGraphics.fillRect(0, 0, VIEW_WIDTH, 320);
-    this.worldGraphics.fillStyle(0x25282a, 1);
-    this.worldGraphics.fillRect(0, 320, VIEW_WIDTH, VIEW_HEIGHT - 320);
-
-    for (let index = 0; index < 9; index += 1) {
-      const x = index * 124 - 20;
-      const height = 105 + ((index * 37) % 95);
-      this.worldGraphics.fillStyle(0x1e2a31, 1);
-      this.worldGraphics.fillRect(x, 320 - height, 100, height);
-      for (let row = 0; row < 3; row += 1) {
-        this.worldGraphics.fillStyle(0x3a4546, 0.55);
-        this.worldGraphics.fillRect(x + 16, 342 - height + row * 28, 11, 14);
-        this.worldGraphics.fillRect(x + 55, 342 - height + row * 28, 11, 14);
-      }
+    const g = this.worldGraphics;
+    g.fillStyle(0x111923).fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    g.lineStyle(1, 0x3c6070, 0.3);
+    for (let y = 0; y < VIEW_HEIGHT; y += 30) g.lineBetween(0, y, VIEW_WIDTH, y);
+    for (let x = 0; x < VIEW_WIDTH; x += 30) g.lineBetween(x, 0, x, VIEW_HEIGHT);
+    g.lineStyle(2, 0x83b2b6, 0.26);
+    for (const radius of [41, 64, 86]) {
+      g.strokeCircle(825, 91, radius);
     }
+    g.lineBetween(729, 91, 921, 91).lineBetween(825, 0, 825, 179);
+    g.fillStyle(0x0d141e, 0.93).fillRect(0, 154, VIEW_WIDTH, 217);
+    g.fillStyle(0xeabe78).fillRect(63, 27, 58, 3);
 
     this.menuContainer = this.add.container(0, 0).setDepth(5);
     this.menuContainer.add(
       this.add
-        .text(VIEW_WIDTH / 2, 48, "AFTER THE SIRENS", {
+        .text(62, 76, "AFTER THE SIRENS", {
           color: "#f4f1e8",
           fontFamily: "system-ui, sans-serif",
-          fontSize: "37px",
+          fontSize: "53px",
           fontStyle: "bold",
-          letterSpacing: 4,
+          letterSpacing: 1,
         })
-        .setOrigin(0.5),
+        .setOrigin(0, 0.5),
     );
     this.menuContainer.add(
       this.add
-        .text(VIEW_WIDTH / 2, 91, "CITY SURVIVAL · FIRST-PERSON PROTOTYPE", {
+        .text(64, 119, "OPERATION 01   /   MEGHAN EXTRACTION", {
           color: "#b4c2be",
           fontFamily: "system-ui, sans-serif",
           fontSize: "13px",
           letterSpacing: 2,
         })
-        .setOrigin(0.5),
+        .setOrigin(0, 0.5),
     );
     this.menuContainer.add(
       this.add
-        .text(VIEW_WIDTH / 2, 143, "CHOOSE YOUR SURVIVOR", {
+        .text(72, 158, "SELECT OPERATOR", {
           color: "#e9b879",
           fontFamily: "system-ui, sans-serif",
           fontSize: "15px",
           fontStyle: "bold",
           letterSpacing: 2,
         })
-        .setOrigin(0.5),
+        .setOrigin(0, 0.5),
     );
 
     const cardWidth = 190;
@@ -418,15 +391,18 @@ export class GameScene extends Phaser.Scene {
         .setOrigin(0.5);
       this.cardStatusLabels.push(subtitle);
 
-      this.menuContainer.add([border, portrait, label, subtitle]);
+      const position = this.add.text(x + 12, 188, `0${index + 1}`, {
+        color: "#8cddc9", fontFamily: "monospace", fontSize: "13px",
+      });
+      this.menuContainer.add([border, portrait, label, subtitle, position]);
     });
 
     this.startButton = this.add
-      .rectangle(VIEW_WIDTH / 2, 398, 214, 44, 0xc18a50, 1)
+      .rectangle(VIEW_WIDTH / 2, 407, 254, 47, 0xc18a50, 1)
       .setInteractive({ useHandCursor: true });
     this.startButton.on("pointerdown", () => this.startGame());
     this.startButtonLabel = this.add
-      .text(VIEW_WIDTH / 2, 398, "ENTER THE CITY", {
+      .text(VIEW_WIDTH / 2, 407, "DEPLOY", {
         color: "#111820",
         fontFamily: "system-ui, sans-serif",
         fontSize: "14px",
@@ -443,7 +419,7 @@ export class GameScene extends Phaser.Scene {
           448,
           this.touchLayout.matches
             ? "TOUCH CONTROLS · ROTATE FOR A WIDER VIEW"
-            : "W / S MOVE     A / D STRAFE     ← / → TURN     CLICK / SPACE FIRE",
+            : "WASD MOVE    ← / → TURN    SPACE JUMP    CLICK / F FIRE    E INTERACT",
           {
             color: "#d3d8d1",
             fontFamily: "system-ui, sans-serif",
@@ -600,7 +576,7 @@ export class GameScene extends Phaser.Scene {
     const canStart = this.selectedCharacter >= 0 && Boolean(room);
     this.startButton.setFillStyle(canStart ? 0xc18a50 : 0x53605d, 1);
     this.startButtonLabel.setText(
-      canStart ? "JOIN THE CITY" : room ? "CHOOSE A SURVIVOR" : "CONNECTING…",
+      canStart ? "DEPLOY INTO CITY" : room ? "SELECT OPERATOR" : "CONNECTING…",
     );
     this.touch.updateLobby(this.roomStatus, states, Boolean(room));
   }
@@ -629,6 +605,8 @@ export class GameScene extends Phaser.Scene {
 
   private clearInput() {
     this.keys.clear();
+    this.jumpRequested = false;
+    this.pointerFiring = false;
     this.touch.reset();
     if (this.mode === "playing") this.sendInput();
   }
@@ -645,6 +623,7 @@ export class GameScene extends Phaser.Scene {
       forward: combine("w", "s", touch.forward),
       strafe: combine("d", "a", touch.strafe),
       turn: combine("arrowright", "arrowleft", touch.turn),
+      jump: this.jumpRequested,
     };
   }
 
@@ -654,6 +633,13 @@ export class GameScene extends Phaser.Scene {
 
   private getLocalPlayer() {
     return this.room?.state.players.get(this.room.sessionId);
+  }
+
+  private jump() {
+    const player = this.getLocalPlayer();
+    if (this.mode === "playing" && player?.alive && player.airTime !== undefined) {
+      this.jumpRequested = true;
+    }
   }
 
   private fire() {
@@ -709,9 +695,10 @@ export class GameScene extends Phaser.Scene {
 
   private renderWorld(camera: Pose, delta: number) {
     const previous = this.renderedScenery;
-    if (!previous || previous.x !== camera.x || previous.y !== camera.y || previous.angle !== camera.angle) {
+    if (!previous || previous.x !== camera.x || previous.y !== camera.y ||
+        previous.angle !== camera.angle || previous.airTime !== camera.airTime) {
       this.renderScenery(camera);
-      this.renderedScenery = { x: camera.x, y: camera.y, angle: camera.angle };
+      this.renderedScenery = { ...camera };
     }
     this.worldGraphics.clear();
     this.drawWeaponPickups(camera);
@@ -723,6 +710,7 @@ export class GameScene extends Phaser.Scene {
   private renderScenery(camera: Pose) {
     const graphics = this.scenery;
     const horizon = HORIZON;
+    const eye = 0.5 + jumpHeight(camera.airTime);
     const version = this.room?.state.mapVersion;
     const expanded = version === CITY_LAYOUT_VERSION;
     const map = mapForVersion(version);
@@ -752,7 +740,7 @@ export class GameScene extends Phaser.Scene {
         (VIEW_HEIGHT * 0.82) / correctedDistance,
       );
       const height = groundHeight * (tile === "4" ? 2.15 : tile === "3" ? 1.68 : tile === "2" ? 1.4 : 0.58);
-      const top = horizon + groundHeight / 2 - height;
+      const top = horizon + groundHeight * eye - height;
       const shade = Math.max(0.72, 1 - distance / 87);
       const base =
         tile === "2"
@@ -847,7 +835,7 @@ export class GameScene extends Phaser.Scene {
     const column = Math.floor(x / COLUMN_WIDTH);
     if (this.depthBuffer[column] < distance * Math.cos(angle) - 0.08) return;
     const size = Math.min(250, 325 / distance);
-    const ground = HORIZON + size * 0.5;
+    const ground = HORIZON + size * 0.5 + airOffset(camera, distance * Math.cos(angle));
     const shoulder = ground - size * 0.69;
     const width = size * 0.26;
     const g = this.worldGraphics;
@@ -902,8 +890,9 @@ export class GameScene extends Phaser.Scene {
 
       const groundSize = Math.min(300, 350 / distance);
       const size = groundSize * (boss ? 1.32 : 1);
+      const ground = horizon + groundSize * 0.48 + airOffset(camera, distance * Math.cos(angle));
       const top =
-        horizon + groundSize * 0.48 - size + Math.sin(performance.now() / 250 + zombie.x) * size * 0.015;
+        ground - size + Math.sin(performance.now() / 250 + zombie.x) * size * 0.015;
       const bodyWidth = size * 0.34;
       const bodyHeight = size * 0.48;
       const bodyTop = top + size * 0.28;
@@ -912,7 +901,7 @@ export class GameScene extends Phaser.Scene {
       graphics.fillStyle(0x070b0d, 0.38);
       graphics.fillEllipse(
         screenX,
-        horizon + groundSize * 0.48,
+        ground,
         bodyWidth * 1.3,
         size * 0.1,
       );
@@ -1013,10 +1002,11 @@ export class GameScene extends Phaser.Scene {
 
       const character = CHARACTERS[survivor.characterIndex];
       const size = Math.min(230, 260 / distance);
-      const top = horizon - size * 0.48;
+      const depth = distance * Math.cos(angle);
+      const top = horizon - size * 0.48 + airOffset(camera, depth, pose.airTime);
       const torsoWidth = size * 0.4;
       graphics.fillStyle(0x070b0d, 0.36);
-      graphics.fillEllipse(screenX, horizon + size * 0.42, torsoWidth * 1.5, size * 0.1);
+      graphics.fillEllipse(screenX, horizon + size * 0.42 + airOffset(camera, depth), torsoWidth * 1.5, size * 0.1);
       graphics.fillStyle(character.suit, 1);
       graphics.fillRect(
         screenX - torsoWidth / 2,
@@ -1074,7 +1064,7 @@ export class GameScene extends Phaser.Scene {
       );
       if (this.depthBuffer[column] < distance * Math.cos(angle) - 0.12) continue;
       const scale = Math.min(1.3, 1.4 / distance);
-      const y = HORIZON + Math.min(150, 190 / distance);
+      const y = HORIZON + Math.min(150, 190 / distance) + airOffset(camera, distance * Math.cos(angle));
       graphics.fillStyle(0x111619, 0.9);
       graphics.fillRoundedRect(
         screenX - 25 * scale,
@@ -1096,22 +1086,25 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawCrosshair() {
-    const graphics = this.worldGraphics;
-    const color = this.hitFlash > 0 ? 0xff7766 : this.shotFlash > 0 ? 0xf2ac62 : 0xe5eee3;
-    graphics.lineStyle(2, color, 0.92);
-    graphics.beginPath();
-    graphics.moveTo(VIEW_WIDTH / 2 - 9, VIEW_HEIGHT / 2);
-    graphics.lineTo(VIEW_WIDTH / 2 - 3, VIEW_HEIGHT / 2);
-    graphics.moveTo(VIEW_WIDTH / 2 + 3, VIEW_HEIGHT / 2);
-    graphics.lineTo(VIEW_WIDTH / 2 + 9, VIEW_HEIGHT / 2);
-    graphics.moveTo(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 9);
-    graphics.lineTo(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 3);
-    graphics.moveTo(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 3);
-    graphics.lineTo(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 + 9);
-    graphics.strokePath();
+    const g = this.worldGraphics;
+    const x = VIEW_WIDTH / 2;
+    const y = HORIZON;
+    const gap = 4 + (this.shotFlash > 0 ? 3 : 0);
+    const drawTicks = () => {
+      g.lineBetween(x - gap - 7, y, x - gap, y);
+      g.lineBetween(x + gap, y, x + gap + 7, y);
+      g.lineBetween(x, y - gap - 7, x, y - gap);
+      g.lineBetween(x, y + gap, x, y + gap + 7);
+    };
+    g.lineStyle(4, 0x101923, 0.92);
+    drawTicks();
+    g.lineStyle(2, 0xe5eee3, 0.98);
+    drawTicks();
     if (this.hitFlash > 0) {
-      graphics.lineStyle(2, color, 1);
-      graphics.strokeCircle(VIEW_WIDTH / 2, HORIZON, 14);
+      g.lineStyle(2, 0xff7766, 1);
+      for (const dx of [-1, 1]) {
+        for (const dy of [-1, 1]) g.lineBetween(x + dx * 5, y + dy * 5, x + dx * 10, y + dy * 10);
+      }
     }
   }
 
@@ -1123,61 +1116,38 @@ export class GameScene extends Phaser.Scene {
     const pickup = this.getNearbyPickup();
     const canRescue = this.canRescueHere();
     const campaign = this.room.state.undeadRemaining !== undefined;
-    this.resultLabel.setVisible(!player.alive);
-    if (!player.alive) this.resultLabel.setText("YOU’RE DOWN");
-    this.connectionLabel.setText(
-      !player.alive ? "DOWN · YOUR CREW CAN STILL FINISH THE RUN" :
-        canRescue ? "PRESS E TO RESCUE MEGHAN" :
-        pickup ? `PRESS E TO PICK UP ${pickup.weaponType.toUpperCase()}` :
-          "WASD MOVE  ·  ← → TURN  ·  CLICK / SPACE FIRE  ·  E PICK UP",
-    );
     const character = CHARACTERS[this.selectedCharacter];
     const boss = this.room.state.zombies.get(PAUL.id);
     const points = player.points ?? 0;
-    this.updateBossMeter(boss?.health);
-    const objective = !campaign ? "" : this.isRescueReady()
-      ? "REACH MEGHAN · GREEN MARKER"
-      : `HORDE ${this.room.state.undeadRemaining} LEFT · ${this.room.state.paulDefeated ? "PAUL DEFEATED" : "DEFEAT PAUL"}`;
-    this.objectiveLabel.setText(objective).setVisible(campaign);
+    const weapon = player.weaponType ?? "pistol";
+    const action = canRescue ? "Rescue Meghan" : pickup ? `Pick up ${pickup.weaponType}` : undefined;
+    const objective = !campaign ? "CLEAR THE CITY" : this.isRescueReady()
+      ? "REACH MEGHAN  /  GREEN MARKER"
+      : `${this.room.state.undeadRemaining} UNDEAD LEFT  /  ${this.room.state.paulDefeated ? "PAUL DOWN" : "DEFEAT PAUL"}`;
     if (this.touchLayout.matches) {
       const bossStatus = boss ? ` · ${PAUL.name.toUpperCase()} ${boss.health}/${PAUL.health} HP` : "";
       this.touch.updateCombat(
-        `${(player.weaponType ?? "pistol").toUpperCase()} · ${player.health} HP · ${points} PTS${bossStatus}\n${objective}`,
-        player.alive, canRescue ? "Rescue Meghan" : pickup ? `Pick up ${pickup.weaponType}` : undefined,
+        `${weapon.toUpperCase()} · ${player.health} HP · ${points} PTS${bossStatus}\n${objective}`,
+        player.alive, action,
       );
     }
-    this.hudLabel.setText(
-      `${character.label}    ${(player.weaponType ?? "pistol").toUpperCase()}    ${player.health} HP    ${points} PTS    ${player.kills} CLEARED    CREW ${this.room.state.players.size}/4    ZOMBIES ${this.room.state.zombies.size}`,
-    );
-  }
-
-  private updateBossMeter(health?: number) {
-    if (health === this.lastBossHealth) return;
-    this.lastBossHealth = health;
-    this.bossLabel.setVisible(health !== undefined);
-    this.bossMeter.clear().setVisible(health !== undefined);
-    if (health === undefined) return;
-    this.bossLabel.setText(`${PAUL.name.toUpperCase()} · BOSS   ${health}/${PAUL.health} HP`);
-    const x = VIEW_WIDTH / 2 - 112;
-    this.bossMeter.fillStyle(0x352335).fillRoundedRect(x, 73, 224, 10, 5);
-    this.bossMeter.fillStyle(0xfb688a).fillRoundedRect(x + 2, 75, 220 * health / PAUL.health, 6, 3);
+    this.combatHud.render({
+      health: player.health, alive: player.alive, fighter: character.label,
+      weapon, weaponColor: weaponStats(weapon).color, points, kills: player.kills,
+      crew: `CREW ${this.room.state.players.size}/4`, objective,
+      boss: boss ? `PAUL   /   ${boss.health} HP` : "", bossRatio: (boss?.health ?? 0) / PAUL.health,
+      prompt: action && !this.touchLayout.matches ? `[ E ]   ${action.toUpperCase()}` : "",
+    });
   }
 
   private finishGame(won: boolean) {
     this.mode = "finished";
+    this.clearInput();
     this.touch.setPhase("finished");
     const kills = this.getLocalPlayer()?.kills ?? 0;
     const points = this.getLocalPlayer()?.points ?? 0;
-    this.updateBossMeter();
-    this.objectiveLabel.setVisible(false);
     const prompt = this.touchLayout.matches ? "TAP RETRY BELOW" : won ? "PRESS R TO REPLAY" : "PRESS R TO RETRY";
-    this.resultLabel
-      .setText(
-        won
-          ? `MEGHAN RESCUED\n${points} POINTS · ${kills} CLEARED\n${prompt}`
-          : `YOU WERE OVERRUN\n${points} POINTS · ${kills} CLEARED\n${prompt}`,
-      )
-      .setVisible(true);
+    this.combatHud.finish(won, points, kills, prompt);
   }
 
   private async connectToCity() {
@@ -1223,10 +1193,7 @@ export class GameScene extends Phaser.Scene {
         this.minimap.setVisible(false);
         this.connectionLabel.setOrigin(0.5).setX(VIEW_WIDTH / 2).setVisible(true);
         this.menuContainer.setVisible(true);
-        this.hudLabel.setVisible(false);
-        this.objectiveLabel.setVisible(false);
-        this.updateBossMeter();
-        this.resultLabel.setVisible(false);
+        this.combatHud.hide();
         this.roomStatus = "DISCONNECTED · RELOAD TO REJOIN";
         this.connectionLabel?.setText(this.roomStatus);
         this.refreshCharacterCards();
@@ -1263,6 +1230,7 @@ export class GameScene extends Phaser.Scene {
       this.shotReadyAt = 0;
       this.shotFlash = 0;
       this.hitFlash = 0;
+      this.jumpRequested = false;
       this.inputElapsed = 0;
       this.cameraPose = undefined;
       this.movement = new MovementPrediction();
@@ -1271,10 +1239,9 @@ export class GameScene extends Phaser.Scene {
       this.actorPoses = new WeakMap();
       this.viewmodel.setVisible(true);
       this.minimap.setVisible(this.room.state.mapVersion === CITY_LAYOUT_VERSION);
-      this.connectionLabel.setOrigin(0, 0.5).setX(26).setVisible(!this.touchLayout.matches);
+      this.connectionLabel.setVisible(false);
       this.menuContainer.setVisible(false);
-      this.hudLabel.setVisible(true);
-      this.resultLabel.setVisible(false);
+      this.combatHud.start();
     }
 
     if (this.mode === "playing" && player?.inputAck !== undefined && player.alive) {

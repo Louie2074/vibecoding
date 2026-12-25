@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CITY_MAP } from "../../shared/cityMap.ts";
-import { applyMovement, MOVEMENT_STEP } from "../../shared/movement.ts";
+import { applyMovement, jumpHeight, MOVEMENT_STEP } from "../../shared/movement.ts";
 import { MovementPrediction } from "../src/scenes/MovementPrediction.ts";
 
 const start = { x: 2.5, y: 7.5, angle: 0, inputAck: 0 };
@@ -31,4 +31,25 @@ test("prediction applies the same building collision as the server", () => {
   movement.reconcile({ x: 2.81, y: 3.5, angle: 0, inputAck: 0 }, CITY_MAP);
   const { pose } = movement.advance({ forward: 1, strafe: 0, turn: 0 }, MOVEMENT_STEP, CITY_MAP);
   assert.equal(pose.x, 2.81);
+});
+
+test("predicts a stationary jump and lands without waiting for new input", () => {
+  const prediction = new MovementPrediction();
+  const server = { ...start, airTime: 0 };
+  prediction.reconcile(server, CITY_MAP);
+  const idle = { forward: 0, strafe: 0, turn: 0 };
+  let { pose, commands } = prediction.advance({ ...idle, jump: true }, MOVEMENT_STEP, CITY_MAP);
+  assert.ok(jumpHeight(pose.airTime) > 0);
+  assert.equal(commands.filter((input) => input.jump).length, 1);
+  for (let tick = 0; tick < 45; tick++) {
+    for (const input of commands) {
+      applyMovement(server, input, MOVEMENT_STEP, CITY_MAP);
+      server.inputAck = input.sequence;
+    }
+    prediction.reconcile(server, CITY_MAP);
+    ({ pose, commands } = prediction.advance(idle, MOVEMENT_STEP, CITY_MAP));
+  }
+  assert.equal(pose.airTime, 0);
+  assert.equal(server.airTime, 0);
+  assert.equal(pose.x, start.x);
 });

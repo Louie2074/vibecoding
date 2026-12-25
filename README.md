@@ -10,7 +10,7 @@ The chosen game concept is a multiplayer FPS about four protagonists fighting
 zombies in a city: Graham, Ben, Doug, and Louis. The avatars are drawn from a
 local reference photo; the photo itself is not stored in this repository.
 The Phaser prototype uses a raycast/2.5D first-person view:
-W/S move, A/D strafe, arrow keys turn, and click or Space fires. The 32 × 28
+WASD moves, arrow keys turn, Space jumps, click or F fires, and E interacts. The 32 × 28
 city has several streets and alleys. The minimap marks teammates, weapon
 pickups, orange zombie entrances, and Meghan’s location in green.
 
@@ -24,7 +24,7 @@ The four weapons use CC0 Kenney arcade sound effects on server-confirmed
 shots. Use **Sound on/off** to mute them. The setting is saved on this browser.
 
 On phones, open the same URL in the browser. Use the **Move** and **Turn**
-touch pads and the **Fire** and **Pick up** buttons. Portrait puts the controls
+touch pads and the **Fire**, **Jump**, and **Pick up** buttons. Portrait puts the controls
 below the view; landscape overlays them along the sides.
 Weapon pickups are shared map objects: a shotgun, rifle, or SMG can be taken
 once by the first nearby player who presses **E**. The equipped weapon is shown

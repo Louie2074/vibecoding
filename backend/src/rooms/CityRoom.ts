@@ -39,6 +39,7 @@ export class CityRoom extends Room {
   private spawnedZombies = 0;
   private playerInputs = new Map<string, PlayerInput & { expiresAt: number }>();
   private movementQueues = new Map<string, MovementCommand[]>();
+  private lastAirCommandAt = new Map<string, number>();
   private pendingFire = new Map<string, { client: Client; sequence: number }>();
   private spawnIndexes = new Map<string, number>();
   private nextShotAt = new Map<string, number>();
@@ -67,6 +68,7 @@ export class CityRoom extends Room {
     this.state.players.delete(client.sessionId);
     this.playerInputs.delete(client.sessionId);
     this.movementQueues.delete(client.sessionId);
+    this.lastAirCommandAt.delete(client.sessionId);
     this.pendingFire.delete(client.sessionId);
     this.spawnIndexes.delete(client.sessionId);
     this.nextShotAt.delete(client.sessionId);
@@ -161,6 +163,7 @@ export class CityRoom extends Room {
           forward: clampInput(command?.forward),
           strafe: clampInput(command?.strafe),
           turn: clampInput(command?.turn),
+          jump: command?.jump === true,
         });
         latest = sequence;
       }
@@ -232,6 +235,8 @@ export class CityRoom extends Room {
 
     for (const [sessionId, player] of this.state.players.entries()) {
       if (!player.alive || player.characterIndex < 0) {
+        player.airTime = 0;
+        this.lastAirCommandAt.delete(sessionId);
         this.movementQueues.get(sessionId)?.splice(0);
         this.pendingFire.delete(sessionId);
         continue;
@@ -242,6 +247,11 @@ export class CityRoom extends Room {
         if (command) {
           applyMovement(player, command, delta);
           player.inputAck = command.sequence;
+          if (player.airTime > 0) this.lastAirCommandAt.set(sessionId, this.elapsed);
+          else this.lastAirCommandAt.delete(sessionId);
+        } else if (player.airTime > 0 && this.elapsed - (this.lastAirCommandAt.get(sessionId) ?? 0) > 0.18) {
+          // A paused tab must not leave its survivor suspended indefinitely.
+          player.airTime = Math.max(0, player.airTime - delta);
         }
         const shot = this.pendingFire.get(sessionId);
         if (shot && shot.sequence <= player.inputAck) {
@@ -411,6 +421,7 @@ export class CityRoom extends Room {
     this.nextZombieAttackAt.clear();
     this.nextShotAt.clear();
     this.movementQueues.clear();
+    this.lastAirCommandAt.clear();
     this.pendingFire.clear();
     this.state.gameOver = false;
     this.state.result = "";
@@ -419,6 +430,7 @@ export class CityRoom extends Room {
       player.x = spawn.x;
       player.y = spawn.y;
       player.angle = 0;
+      player.airTime = 0;
       player.health = 100;
       player.kills = 0;
       player.points = 0;

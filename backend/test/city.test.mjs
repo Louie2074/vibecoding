@@ -86,6 +86,12 @@ test("multiplayer campaign shares claims, movement, scores, and Meghan's rescue"
   a.send("move", [turn, turn, { ...turn, sequence: 2 }]);
   await waitFor(() => b.state.players.get(a.sessionId).inputAck === 2, "movement acknowledgement");
   assert.ok(Math.abs(b.state.players.get(a.sessionId).angle - startAngle - 2 * 2.25 / 60) < 1e-5);
+  a.send("move", [{ sequence: 3, forward: 0, strafe: 0, turn: 0, jump: true }]);
+  await waitFor(() => b.state.players.get(a.sessionId).airTime > 0.4, "jump is visible to teammate");
+  a.send("move", [{ sequence: 4, forward: 0, strafe: 0, turn: 0, jump: true }]);
+  await waitFor(() => b.state.players.get(a.sessionId).inputAck === 4, "airborne input acknowledged");
+  assert.ok(b.state.players.get(a.sessionId).airTime < 0.63, "no midair second jump");
+  await waitFor(() => b.state.players.get(a.sessionId).airTime === 0, "stationary survivor lands");
   const expectGateSpawn = async (index) => {
     const id = `zombie-${index + 1}`;
     await waitFor(() => a.state.zombies.has(id) && b.state.zombies.has(id), `shared spawn ${id}`);
@@ -160,6 +166,10 @@ test("multiplayer campaign shares claims, movement, scores, and Meghan's rescue"
   ));
 
   // Use a clear lane so the two clients can verify all four hits are required.
+  city.spawnedZombies = HORDE_SIZE;
+  for (const id of city.state.zombies.keys()) {
+    if (id !== PAUL.id) city.state.zombies.delete(id);
+  }
   Object.assign(boss, { x: 5.5, y: 1.5 });
   player.weaponType = "shotgun";
   for (const hp of [9, 6, 3]) {
@@ -183,7 +193,6 @@ test("multiplayer campaign shares claims, movement, scores, and Meghan's rescue"
   assert.equal(b.state.gameOver, false, "the horde must still be cleared");
 
   // Skip to the last enemy without waiting out every gate spawn.
-  city.spawnedZombies = HORDE_SIZE;
   city.state.undeadRemaining = 1;
   city.state.zombies.clear();
   const last = new ZombieState();

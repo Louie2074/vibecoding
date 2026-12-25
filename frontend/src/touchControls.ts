@@ -6,6 +6,7 @@ type Actions = {
   start: () => void;
   pickup: () => void;
   fire: () => void;
+  jump: () => void;
 };
 
 const CENTER: Vector = { x: 0, y: 0 };
@@ -71,6 +72,7 @@ export class TouchControls {
   private readonly start = this.root.querySelector<HTMLButtonElement>("[data-start]")!;
   private readonly pickup = this.root.querySelector<HTMLButtonElement>("[data-pickup]")!;
   private readonly fireButton = this.root.querySelector<HTMLButtonElement>("[data-fire]")!;
+  private readonly jumpButton = this.root.querySelector<HTMLButtonElement>("[data-jump]")!;
   private readonly events = new AbortController();
   private readonly move: Stick;
   private readonly turn: Stick;
@@ -97,6 +99,7 @@ export class TouchControls {
     this.start.addEventListener("click", actions.start, { signal });
     this.root.querySelector("[data-retry]")!.addEventListener("click", actions.start, { signal });
     this.pickup.addEventListener("click", actions.pickup, { signal });
+    this.jumpButton.addEventListener("click", actions.jump, { signal });
     this.fireButton.addEventListener("pointerdown", (event) => {
       if (this.firingPointer !== undefined || event.button !== 0) return;
       this.firingPointer = event.pointerId;
@@ -147,6 +150,7 @@ export class TouchControls {
     this.pickup.disabled = !alive || !action;
     if (!alive) this.reset();
     this.fireButton.disabled = !alive;
+    this.jumpButton.disabled = !alive;
   }
 
   reset() {
