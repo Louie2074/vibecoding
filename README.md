@@ -16,7 +16,8 @@ to Aiden’s getaway van.
 Use **WASD** to move and the **trackpad or mouse** to look. Press **Space** to
 jump, **left-click** to fire, and press **E** to interact. Click the game to
 capture the pointer for continuous aiming. Press **Esc** to release it.
-On a phone, use the move and turn pads and the on-screen action buttons. The
+On a phone, including mobile Chrome, drag the Move and Turn pads and use the
+Fire, Jump, and action buttons. Rotate to landscape for a wider view. The
 minimap marks nearby objectives and supplies. The sound setting is saved in
 your browser.
 

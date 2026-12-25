@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { combatHudLayout } from "../src/scenes/CombatHud.ts";
+
+test("desktop combat HUD keeps health and weapons along the bottom edge", () => {
+  const layout = combatHudLayout(960, 540, false);
+  assert.equal(layout.healthPanel.y, 454);
+  assert.equal(layout.weaponPanel.y, 454);
+  assert.ok(layout.healthPanel.y + layout.healthPanel.h > 500);
+});
+
+test("touch combat HUD lifts health and weapons above the landscape stick zone", () => {
+  const layout = combatHudLayout(960, 540, true);
+  assert.ok(layout.healthPanel.y < 160);
+  assert.ok(layout.weaponPanel.y < 160);
+  assert.ok(layout.healthPanel.y + layout.healthPanel.h < 220);
+  assert.ok(layout.weaponPanel.x + layout.weaponPanel.w < 800);
+  assert.ok(layout.dispatch.y > layout.healthPanel.y + layout.healthPanel.h);
+});

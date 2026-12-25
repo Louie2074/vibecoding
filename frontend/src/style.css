@@ -285,6 +285,10 @@ html, body, #game-shell, #game {
       gap: 8px;
     }
 
+    .touch-actions button {
+      min-width: 72px;
+    }
+
     .touch-result {
       position: absolute;
       left: 50%;

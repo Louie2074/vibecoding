@@ -195,6 +195,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.combatHud = new CombatHud(this, VIEW_WIDTH, VIEW_HEIGHT);
+    this.combatHud.setTouchLayout(this.touchLayout.matches);
 
     this.input.keyboard?.on("keydown", (event: KeyboardEvent) => {
       if (this.briefing.open) return;
@@ -234,6 +235,7 @@ export class GameScene extends Phaser.Scene {
     const onVisibility = () => { if (document.hidden) this.clearInput(); };
     const onTouchLayout = () => {
       this.clearInput();
+      this.combatHud.setTouchLayout(this.touchLayout.matches);
     };
     document.addEventListener("visibilitychange", onVisibility);
     this.touchLayout.addEventListener("change", onTouchLayout);

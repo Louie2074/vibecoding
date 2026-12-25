@@ -26,7 +26,9 @@ Run the campaign entirely in the browser. Keep simulation and mission rules
 in the campaign module, separate from Phaser rendering and desktop or touch
 input. Use the shared city geometry for movement, wall collision, line of sight,
 and rendering. Keep story beats and interaction prompts consistent on desktop
-and mobile.
+and mobile. The campaign must stay playable in mobile Chrome: start from the
+briefing, move and turn with the on-screen pads, fire, jump, interact, and
+retry, with health and weapon status still readable beside the touch controls.
 
 ## Reference assets
 
