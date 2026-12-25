@@ -1,0 +1,25 @@
+{
+  "name": "After the Sirens",
+  "short_name": "Sirens",
+  "description": "A single-player zombie FPS. Rescue Meghan from Epstein's zombie army.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "theme_color": "#10121a",
+  "background_color": "#10121a",
+  "icons": [
+    {
+      "src": "/src/assets/characters/graham.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/src/assets/characters/graham.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

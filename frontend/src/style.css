@@ -12,7 +12,18 @@
   box-sizing: border-box;
 }
 
-html, body, #game-shell, #game {
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#game-shell, #game {
   margin: 0;
   width: 100%;
   height: 100%;
@@ -21,6 +32,8 @@ html, body, #game-shell, #game {
 #game-shell {
   position: relative;
   height: 100dvh;
+  height: 100svh;
+  overflow: hidden;
 }
 
 #game {
