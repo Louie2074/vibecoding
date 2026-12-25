@@ -7,9 +7,12 @@ import { shouldResumeAudio } from "../audioUnlock";
 import { loadAsset } from "../game/assets";
 
 const GAIN = { pistol: 0.78, shotgun: 0.82, rifle: 0.76, smg: 0.62, lightsaber: 0.7 } as const;
+const EFFECTS = { growl: 0.58, impact: 0.21, radio: 0.36 } as const;
 const MUTE_KEY = "after-the-sirens:mute";
 
 export class WeaponAudio {
+  private unlocked = false;
+  private musicLevel = 0.14;
   private muted = false;
   private readonly abort = new AbortController();
   private readonly source: Entity;
@@ -34,6 +37,7 @@ export class WeaponAudio {
     };
     const toggle = () => {
       apply(!this.muted);
+      this.syncMusic();
       try {
         localStorage.setItem(MUTE_KEY, String(this.muted));
       } catch {
@@ -52,6 +56,8 @@ export class WeaponAudio {
       if (event.detail === 0) toggle();
     }, { signal });
     const resume = () => {
+      this.unlocked = true;
+      this.syncMusic();
       const context = this.app.soundManager?.context;
       if (context && shouldResumeAudio(context.state)) void this.app.soundManager?.resume();
     };
@@ -59,9 +65,44 @@ export class WeaponAudio {
       document.addEventListener(event, resume, { capture: true, passive: true, signal });
     }
     this.source = new Entity("weapon-audio");
-    this.source.addComponent("sound");
+    this.source.addComponent("sound", { positional: false });
     this.app.root.addChild(this.source);
+    document.addEventListener("visibilitychange", () => this.syncMusic(), { signal });
+    for (const name of ["streets", "growl", "radio", "impact"] as const) {
+      void loadAsset(app, `${import.meta.env.BASE_URL}audio/${name}.mp3`, "audio").then(asset => {
+        if (signal.aborted) return;
+        this.source.sound?.addSlot(name, {
+          asset: asset.id, loop: name === "streets",
+          volume: name === "streets" ? this.musicLevel : EFFECTS[name],
+        });
+        this.syncMusic();
+      }).catch(error => console.warn("Audio unavailable", name, error));
+    }
     void this.load();
+  }
+
+  setMusic(scene: "menu" | "playing" | "boss" | "finished") {
+    this.musicLevel = { menu: 0.14, playing: 0.21, boss: 0.31, finished: 0.09 }[scene];
+    this.syncMusic();
+  }
+
+  private syncMusic() {
+    const track = this.source.sound?.slot("streets");
+    if (!track) return;
+    track.volume = this.musicLevel;
+    if (this.muted || document.hidden) {
+      if (track.isPlaying) track.pause();
+    } else if (this.unlocked && !track.isPlaying) {
+      if (track.isPaused) track.resume();
+      else track.play();
+    }
+  }
+
+  effect(name: keyof typeof EFFECTS, pitch = 1) {
+    const slot = this.source.sound?.slot(name);
+    if (!slot || this.muted || document.hidden) return;
+    slot.pitch = pitch;
+    slot.play();
   }
 
   playShot(type?: string) {

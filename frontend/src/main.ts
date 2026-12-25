@@ -127,6 +127,7 @@ class Game {
     };
     menu.querySelectorAll<HTMLButtonElement>("[data-page]").forEach(button => {
       button.onclick = () => {
+        this.audio.effect("radio");
         if (!home.hidden) previous = button;
         show(button.dataset.page!);
       };
@@ -141,6 +142,7 @@ class Game {
     };
     const openMenu = () => {
       this.mode = "menu";
+      this.audio.setMusic("menu");
       this.touch.setPhase("menu");
       document.querySelector<HTMLElement>("#hud")!.hidden = true;
       previous = launch;
@@ -155,6 +157,8 @@ class Game {
     if (this.mode === "playing" || this.briefing.open) return;
     this.campaign = new Campaign();
     this.mode = "playing";
+    this.audio.setMusic("playing");
+    this.audio.effect("radio");
     this.clearInput();
     this.touch.setPhase("playing");
     this.stepTime = 0;
@@ -176,15 +180,28 @@ class Game {
 
   fire() {
     if (this.mode !== "playing") return;
+    const stage = this.campaign.stage;
     const shot = this.campaign.fire();
     if (!shot) return;
     this.shotFlash = shot.weaponType === "lightsaber" ? 0.12 : 0.09;
-    if (shot.hit) this.hitFlash = 0.16;
+    if (shot.hit) {
+      this.hitFlash = 0.16;
+      this.audio.effect("impact");
+    }
+    if (stage !== this.campaign.stage) {
+      const boss = this.campaign.stage === "boss";
+      this.audio.setMusic(boss ? "boss" : "playing");
+      this.audio.effect(boss ? "growl" : "radio", boss ? 0.7 : 1);
+    }
     this.audio.playShot(shot.weaponType);
   }
 
   interact() {
-    if (this.mode === "playing") this.campaign.interaction?.perform();
+    if (this.mode !== "playing") return;
+    const action = this.campaign.interaction;
+    if (!action) return;
+    action.perform();
+    this.audio.effect("radio");
   }
 
   private bindInput() {
@@ -270,12 +287,17 @@ class Game {
     this.hitFlash = Math.max(0, this.hitFlash - delta);
     this.hurtFlash = Math.max(0, this.hurtFlash - delta);
     this.stepTime += delta;
+    const enemies = this.campaign.zombies.size;
     while (this.stepTime >= MOVEMENT_STEP) {
       this.campaign.advance(this.readInput());
       this.jumpRequested = false;
       this.stepTime -= MOVEMENT_STEP;
     }
-    if (this.campaign.graham.health < this.lastHealth) this.hurtFlash = 0.32;
+    if (!enemies && this.campaign.zombies.size) this.audio.effect("growl");
+    if (this.campaign.graham.health < this.lastHealth) {
+      this.hurtFlash = 0.32;
+      this.audio.effect("impact", 0.65);
+    }
     this.lastHealth = this.campaign.graham.health;
     if (this.pointerFiring || this.touch.firing) this.fire();
     if (this.touchLayout.matches) {
@@ -413,6 +435,8 @@ class Game {
 
   private finishGame(won: boolean) {
     this.mode = "finished";
+    this.audio.setMusic("finished");
+    this.audio.effect(won ? "radio" : "growl", won ? 1.3 : 0.6);
     if (document.pointerLockElement) document.exitPointerLock();
     this.clearInput();
     this.touch.setPhase("finished");
