@@ -25,7 +25,7 @@ test("the expanded city keeps mission points and zombie gates on open streets", 
 });
 
 test("Graham uses ally support, clears the streets, rescues Meghan, and extracts with Aiden", () => {
-  const run = new Campaign();
+  const run = new Campaign("Campaign","Story",42);
   assert.match(run.dispatch, /Sam Elstad/);
   assert.equal(run.interaction, undefined);
   for (const ally of Object.values(ALLIES)) assert.equal(tileAt(ally.x, ally.y), "0");
@@ -72,7 +72,7 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
     if (boss && distance(boss) < 5 && hasLineOfSight(run.graham, boss)) shootAt(boss);
   }
   assert.equal(run.stage, "rescue");
-  assert.equal(run.graham.points, HORDE_SIZE * 10 + EPSTEIN.points);
+  assert.equal(run.stats.base, HORDE_SIZE * 10 + EPSTEIN.points);
 
   approach(run, ALLIES.aiden);
   assert.equal(run.interaction, undefined);
@@ -96,7 +96,7 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
 });
 
 test("movement, loss, and a fresh campaign are local to Graham", () => {
-  const run = new Campaign();
+  const run = new Campaign("Campaign","Story",42);
   for (let i = 0; i < 60; i++) run.advance({ ...idle, forward: 1, jump: i === 0 });
   assert.ok(run.graham.x > 4);
   assert.equal(run.graham.airTime, 0);
@@ -112,7 +112,7 @@ test("movement, loss, and a fresh campaign are local to Graham", () => {
 });
 
 test("shots follow vertical aim", () => {
-  const run = new Campaign();
+  const run = new Campaign("Campaign","Story",42);
   const zombie = { x: 6.5, y: 7.5, health: 2, nextAttackAt: 0 };
   run.zombies.set("test-zombie", zombie);
   run.graham.pitch = 0.3;
@@ -127,7 +127,7 @@ test("shots follow vertical aim", () => {
 });
 
 test("shots hit the body when the aim is off the chest center", () => {
-  const run = new Campaign();
+  const run = new Campaign("Campaign","Story",42);
   const zombie = { x: 6.5, y: 7.5, health: 2, nextAttackAt: 0 };
   run.zombies.set("test-zombie", zombie);
   run.graham.angle = 0.16;
@@ -137,7 +137,7 @@ test("shots hit the body when the aim is off the chest center", () => {
 
 test("Epstein has more health and launches projectiles at Graham", () => {
   assert.ok(EPSTEIN.health >= 36);
-  const run = new Campaign();
+  const run = new Campaign("Campaign","Story",42);
   run.stage = "boss";
   run.zombies.set(EPSTEIN.id, { x: 8.5, y: 7.5, health: EPSTEIN.health, nextAttackAt: 0 });
   tick(run, 1);
@@ -171,7 +171,7 @@ test("Epstein projectiles stop on walls and miss Graham if he steps aside", () =
 });
 
 test("Graham can pick up a lightsaber and melee nearby enemies", () => {
-  const run = new Campaign();
+  const run = new Campaign("Campaign","Story",42);
   const pickup = run.weaponPickups.get("lightsaber");
   assert.ok(pickup);
   assert.equal(tileAt(pickup.x, pickup.y), "0");
@@ -180,6 +180,7 @@ test("Graham can pick up a lightsaber and melee nearby enemies", () => {
   run.interaction.perform();
   assert.equal(run.graham.weaponType, "lightsaber");
   assert.equal(run.weaponPickups.has("lightsaber"), false);
+  tick(run, 13); // Draw the newly equipped weapon.
 
   const near = { x: run.graham.x + 1.6, y: run.graham.y, health: 2, nextAttackAt: 0 };
   run.zombies.set("near-zombie", near);
@@ -196,15 +197,15 @@ test("Graham can pick up a lightsaber and melee nearby enemies", () => {
 });
 
 test("shots hit the head and miss well beside the body", () => {
-  const run = new Campaign();
+  const run = new Campaign("Campaign","Story",42);
   const zombie = { x: 6.5, y: 7.5, health: 3, nextAttackAt: 0 };
   run.zombies.set("test-zombie", zombie);
   run.graham.pitch = 0.08;
   assert.equal(run.fire().hit, true);
-  assert.equal(zombie.health, 2);
+  assert.equal(zombie.health, 1);
   tick(run, 16);
   run.graham.pitch = 0;
   run.graham.angle = 0.28;
   assert.equal(run.fire().hit, false);
-  assert.equal(zombie.health, 2);
+  assert.equal(zombie.health, 1);
 });

@@ -1,8 +1,4 @@
-import {
-  Entity,
-  type AppBase,
-  type Asset,
-} from "playcanvas";
+import { Entity, type AppBase, type Asset } from "playcanvas";
 import { shouldResumeAudio } from "../audioUnlock";
 import { loadAsset } from "../game/assets";
 
@@ -48,13 +44,21 @@ export class WeaponAudio {
     apply(saved);
     button.hidden = false;
     const { signal } = this.abort;
-    button.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      toggle();
-    }, { signal });
-    button.addEventListener("click", (event) => {
-      if (event.detail === 0) toggle();
-    }, { signal });
+    button.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.button !== 0) return;
+        toggle();
+      },
+      { signal },
+    );
+    button.addEventListener(
+      "click",
+      (event) => {
+        if (event.detail === 0) toggle();
+      },
+      { signal },
+    );
     const resume = () => {
       this.unlocked = true;
       this.syncMusic();
@@ -69,28 +73,68 @@ export class WeaponAudio {
     this.app.root.addChild(this.source);
     document.addEventListener("visibilitychange", () => this.syncMusic(), { signal });
     for (const name of ["streets", "growl", "radio", "impact"] as const) {
-      void loadAsset(app, `${import.meta.env.BASE_URL}audio/${name}.mp3`, "audio").then(asset => {
-        if (signal.aborted) return;
-        this.source.sound?.addSlot(name, {
-          asset: asset.id, loop: name === "streets",
-          volume: name === "streets" ? this.musicLevel : EFFECTS[name],
-        });
-        this.syncMusic();
-      }).catch(error => console.warn("Audio unavailable", name, error));
+      void loadAsset(app, `${import.meta.env.BASE_URL}audio/${name}.mp3`, "audio")
+        .then((asset) => {
+          if (signal.aborted) return;
+          this.source.sound?.addSlot(name, {
+            asset: asset.id,
+            loop: name === "streets",
+            volume: name === "streets" ? this.musicLevel : EFFECTS[name],
+          });
+          this.syncMusic();
+        })
+        .catch((error) => console.warn("Audio unavailable", name, error));
     }
-    void this.load();
+    void this.load().catch((error) => console.warn("Weapon audio unavailable", error));
   }
 
+  private paused = false;
+  private musicGain = 1;
+  private effectsGain = 1;
+  pause(value: boolean) {
+    this.paused = value;
+    this.syncMusic();
+  }
+  mix(music: number, effects: number) {
+    this.musicGain = music / 100;
+    this.effectsGain = effects / 100;
+    this.syncMusic();
+  }
+  cue(name: string) {
+    if (name === "danger") return this.effect("growl", 1.3);
+    if (name === "reward") return this.effect("radio");
+    const ctx = this.app.soundManager?.context;
+    if (!ctx || !this.effectsGain || this.muted || this.paused || document.hidden) return;
+    const osc = ctx.createOscillator(),
+      gain = ctx.createGain();
+    const start = ctx.currentTime;
+    osc.type = name === "reload" ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(name === "reload" ? 1400 : name === "step" ? 105 : 160, start);
+    osc.frequency.exponentialRampToValueAtTime(45, start + 0.09);
+    gain.gain.setValueAtTime(this.effectsGain * (name === "land" ? 0.14 : 0.055), start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(start + 0.12);
+  }
+  private target = 0.14;
+  fade(delta: number) {
+    if (Math.abs(this.target - this.musicLevel) < 0.001) return;
+    this.musicLevel += (this.target - this.musicLevel) * delta * 3;
+    const track = this.source.sound?.slot("streets");
+    if (track) track.volume = this.musicLevel * this.musicGain;
+  }
   setMusic(scene: "menu" | "playing" | "boss" | "finished") {
-    this.musicLevel = { menu: 0.14, playing: 0.21, boss: 0.31, finished: 0.09 }[scene];
+    this.target = { menu: 0.14, playing: 0.21, boss: 0.31, finished: 0.09 }[scene];
     this.syncMusic();
   }
 
   private syncMusic() {
     const track = this.source.sound?.slot("streets");
     if (!track) return;
-    track.volume = this.musicLevel;
-    if (this.muted || document.hidden) {
+    track.volume = this.musicLevel * this.musicGain;
+    if (this.paused || this.muted || document.hidden) {
       if (track.isPlaying) track.pause();
     } else if (this.unlocked && !track.isPlaying) {
       if (track.isPaused) track.resume();
@@ -101,17 +145,19 @@ export class WeaponAudio {
   effect(name: keyof typeof EFFECTS, pitch = 1) {
     const slot = this.source.sound?.slot(name);
     if (!slot || this.muted || document.hidden) return;
+    slot.volume = EFFECTS[name] * this.effectsGain;
     slot.pitch = pitch;
     slot.play();
   }
 
   playShot(type?: string) {
-    const weapon = type && Object.hasOwn(GAIN, type) ? type as keyof typeof GAIN : "pistol";
+    const weapon = type && Object.hasOwn(GAIN, type) ? (type as keyof typeof GAIN) : "pistol";
     const asset = this.assets.get(weapon);
     if (this.muted || !asset || !this.source.sound) return;
     if (!this.source.sound.slot(weapon)) {
       this.source.sound.addSlot(weapon, { asset: asset.id, volume: GAIN[weapon], overlap: true });
     }
+    this.source.sound.slot(weapon)!.volume = GAIN[weapon] * this.effectsGain;
     this.source.sound.play(weapon);
   }
 
@@ -120,9 +166,11 @@ export class WeaponAudio {
   }
 
   private async load() {
-    await Promise.all(Object.keys(GAIN).map(async (weapon) => {
-      const asset = await loadAsset(this.app, `${import.meta.env.BASE_URL}audio/guns/${weapon}.mp3`, "audio");
-      this.assets.set(weapon, asset);
-    }));
+    await Promise.all(
+      Object.keys(GAIN).map(async (weapon) => {
+        const asset = await loadAsset(this.app, `${import.meta.env.BASE_URL}audio/guns/${weapon}.mp3`, "audio");
+        this.assets.set(weapon, asset);
+      }),
+    );
   }
 }

@@ -23,7 +23,7 @@ export const CHARACTER_IDS = [
 
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
-const ZOMBIE_SCALE: Record<string, number> = {
+export const ZOMBIE_SCALE: Record<string, number> = {
   "zombie-a": 0.56,
   "zombie-b": 0.5,
   "zombie-c": 0.55,

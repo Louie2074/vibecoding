@@ -1,3 +1,7 @@
+import { profile, record, save } from "./profile";
+import { el, options as buildOptions } from "./options";
+import { perks } from "./kit";
+import { monsters, sites, presets, type Difficulty, type Mode } from "./rules";
 import {
   AnimComponentSystem,
   AppBase,
@@ -12,14 +16,6 @@ import {
   Entity,
   FILLMODE_NONE,
   FOG_LINEAR,
-  KEY_A,
-  KEY_D,
-  KEY_E,
-  KEY_R,
-  KEY_S,
-  KEY_SPACE,
-  KEY_W,
-  Keyboard,
   LightComponentSystem,
   RenderComponentSystem,
   RESOLUTION_AUTO,
@@ -38,16 +34,27 @@ import { CombatHud } from "./scenes/CombatHud";
 import { WeaponAudio } from "./scenes/WeaponAudio";
 import { shortestAngle, smoothPose } from "./scenes/smoothPose";
 import { acceptsMouseCombat, TouchControls } from "./touchControls";
-import { createBossShot, createPerson, createPickup, createSaberPickup, groundedY, loadCharacters, zombieId, type CharacterId } from "./game/actors";
+import {
+  ZOMBIE_SCALE,
+  createBossShot,
+  createPerson,
+  createPickup,
+  createSaberPickup,
+  groundedY,
+  loadCharacters,
+  zombieId,
+  type CharacterId,
+} from "./game/actors";
 import { buildCity } from "./game/city";
 import { Minimap } from "./game/minimap";
 import { loadViewmodels, Viewmodel } from "./game/viewmodel";
 import samUrl from "./assets/characters/sam.png";
 import "./style.css";
 
+const cfg = profile.settings;
 const LOOK_SENSITIVITY = 0.003;
 const MAX_PITCH = 0.42;
-const MOUSE_PITCH_LIMIT = 85 * Math.PI / 180;
+const MOUSE_PITCH_LIMIT = (85 * Math.PI) / 180;
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -60,7 +67,6 @@ async function createApp(canvas: HTMLCanvasElement) {
   });
   const options = new AppOptions();
   options.graphicsDevice = device;
-  options.keyboard = new Keyboard(window);
   options.soundManager = new SoundManager();
   options.componentSystems = [
     RenderComponentSystem,
@@ -79,7 +85,7 @@ async function createApp(canvas: HTMLCanvasElement) {
 
 class Game {
   private campaign = new Campaign();
-  private mode: "menu" | "playing" | "finished" = "menu";
+  private mode: "menu" | "playing" | "paused" | "finished" = "menu";
   private jumpRequested = false;
   private pointerFiring = false;
   private stepTime = 0;
@@ -108,6 +114,97 @@ class Game {
     private readonly viewmodel: Viewmodel,
   ) {}
 
+  private held = new Set<string>();
+  private sprint = false;
+  private aim = false;
+  private captured = false;
+  private recoil = 0;
+  private pause() {
+    if (this.mode !== "playing" || this.campaign.frozen) return;
+    this.freeze();
+    (el("break") as HTMLDialogElement).showModal();
+  }
+  private freeze() {
+    this.mode = "paused";
+    this.campaign.paused = true;
+    this.stepTime = 0;
+    this.clearInput();
+    this.audio.pause(true);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  private resume() {
+    this.campaign.paused = false;
+    this.mode = "playing";
+    this.clearInput();
+    this.audio.pause(false);
+    void this.captureMouse();
+  }
+  private upgrade() {
+    this.freeze();
+    const dialog = el("upgrade") as HTMLDialogElement;
+    dialog.oncancel = (e) => e.preventDefault();
+    const list = el("offers");
+    list.replaceChildren();
+    for (const p of [...this.campaign.offers, undefined]) {
+      const b = document.createElement("button");
+      b.textContent = p ? perks[p] : "Skip";
+      b.onclick = () => {
+        this.campaign.choose(p);
+        dialog.close();
+        this.resume();
+      };
+      list.append(b);
+    }
+    dialog.showModal();
+  }
+  private cycle(direction = 1) {
+    if (this.mode !== "playing") return;
+    const kit = this.campaign.kit,
+      names = [...kit.weapons.keys()];
+    kit.select(names[(names.indexOf(kit.player.weaponType) + direction + names.length) % names.length]);
+  }
+  private setup(openMenu: () => void) {
+    el("loading").remove();
+    const mode = el("mode") as HTMLSelectElement,
+      level = el("level") as HTMLSelectElement;
+    mode.onchange = level.onchange = () => {
+      const n = level.selectedIndex;
+      el("description").textContent =
+        (mode.value === "Campaign"
+          ? presets[level.value as Difficulty].groups.reduce((sum, x) => sum + x, 0) + " enemies"
+          : mode.value === "Daily"
+            ? "UTC daily · endless"
+            : "Endless waves") +
+        " · " +
+        ["Lighter hits", "Mixed threats", "Less healing"][n];
+      el("launch").textContent = "Start " + mode.value.toLowerCase() + " →";
+    };
+    const dialog = el("break") as HTMLDialogElement;
+    el("pause-mute").onclick = () => el("menu-audio").click();
+    el("pause").onclick = () => this.pause();
+    dialog.oncancel = (e) => e.preventDefault();
+    el("resume").onclick = () => {
+      dialog.close();
+      this.resume();
+    };
+    for (const name of ["leave", "restart"])
+      el(name).onclick = () => {
+        if (!confirm("Abandon this run?")) return;
+        dialog.close();
+        this.audio.pause(false);
+        this.mode = "finished";
+        if (name === "leave") openMenu();
+        else this.startGame();
+      };
+    window.addEventListener("blur", () => this.pause());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) this.pause();
+    });
+    el("cycle").onclick = () => this.cycle();
+    el("reload").onclick = () => this.campaign.reload();
+    el("aim").onclick = () => (this.aim = !this.aim);
+    el("run").onclick = () => (this.sprint = !this.sprint);
+  }
   start() {
     this.bindInput();
     this.app.on("update", (dt: number) => this.update(dt));
@@ -123,14 +220,14 @@ class Game {
       focus.focus({ preventScroll: true });
       menu.scrollTop = 0;
     };
-    menu.querySelectorAll<HTMLButtonElement>("[data-page]").forEach(button => {
+    menu.querySelectorAll<HTMLButtonElement>("[data-page]").forEach((button) => {
       button.onclick = () => {
         this.audio.effect("radio");
         if (!home.hidden) previous = button;
         show(button.dataset.page!);
       };
     });
-    menu.oncancel = event => {
+    menu.oncancel = (event) => {
       event.preventDefault();
       if (home.hidden) show(home.id);
     };
@@ -140,6 +237,11 @@ class Game {
     };
     const openMenu = () => {
       this.mode = "menu";
+      this.viewmodel.setVisible(false);
+      for (const entity of [...this.people.values(), ...this.pickups.values(), ...this.bossShots])
+        entity.enabled = false;
+      this.campaign = new Campaign();
+      this.camera.camera!.fov = cfg.fov;
       this.audio.setMusic("menu");
       this.touch.setPhase("menu");
       document.querySelector<HTMLElement>("#hud")!.hidden = true;
@@ -148,18 +250,28 @@ class Game {
       show(home.id);
     };
     document.querySelector<HTMLButtonElement>("#return-menu")!.onclick = openMenu;
+    this.setup(openMenu);
     openMenu();
   }
 
   startGame() {
     if (this.mode === "playing" || this.briefing.open) return;
-    this.campaign = new Campaign();
+    this.campaign = new Campaign(
+      (el("mode") as HTMLSelectElement).value as Mode,
+      (el("level") as HTMLSelectElement).value as Difficulty,
+    );
+    this.camera.camera!.fov = cfg.fov;
+    this.recoil = 0;
+    this.freeAim = false;
+    this.captured = false;
+
     this.mode = "playing";
     void this.captureMouse();
     this.audio.setMusic("playing");
     this.audio.effect("radio");
     this.clearInput();
     this.touch.setPhase("playing");
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     this.stepTime = 0;
     this.shotFlash = 0;
     this.hitFlash = 0;
@@ -167,6 +279,9 @@ class Game {
     this.lastHealth = this.campaign.graham.health;
     this.hurt.hidden = true;
     this.hud.start();
+    this.updateHud();
+    document.querySelector(".hud-mission .hud-kicker")!.textContent =
+      this.campaign.mode.toUpperCase() + " / " + this.campaign.difficulty.toUpperCase();
     this.minimap.setVisible(true);
     this.viewmodel.setVisible(true);
     this.crosshair.hidden = false;
@@ -180,12 +295,19 @@ class Game {
   fire() {
     if (this.mode !== "playing") return;
     const stage = this.campaign.stage;
+    const player = this.campaign.graham;
+    const pitch = player.pitch;
+    player.pitch += this.recoil;
     const shot = this.campaign.fire();
+    player.pitch = pitch;
     if (!shot) return;
+    this.sprint = false;
+    this.recoil = cfg.reduced ? 0 : Math.min(0.05, this.recoil + (this.campaign.kit.aim ? 0.008 : 0.018));
+    this.crosshair.dataset.marker = shot.kill ? "×" : shot.critical ? "!" : "";
     this.shotFlash = shot.weaponType === "lightsaber" ? 0.12 : 0.09;
     if (shot.hit) {
       this.hitFlash = 0.16;
-      this.audio.effect("impact");
+      this.audio.effect("impact", shot.kill ? 0.8 : shot.critical ? 1.45 : 1);
     }
     if (stage !== this.campaign.stage) {
       const boss = this.campaign.stage === "boss";
@@ -221,53 +343,139 @@ class Game {
 
   private bindInput() {
     const canvas = this.app.graphicsDevice.canvas;
-    const keyboard = this.app.keyboard!;
 
     const abort = new AbortController();
     const { signal } = abort;
-    keyboard.on("keydown", (event) => {
-      if (event.event.key === "Escape") this.freeAim = false;
-      if (this.briefing.open) return;
-      if (this.mode === "playing" && event.key === KEY_SPACE) {
-        if (event.event.target instanceof HTMLButtonElement) return;
-        event.event.preventDefault();
-        this.jump();
-      }
-      if (this.mode === "finished" && event.key === KEY_R) this.startGame();
-      if (this.mode === "playing" && event.key === KEY_E) this.interact();
-    });
-    document.addEventListener("mousemove", event => {
-      if (this.mode !== "playing" || this.touchLayout) return;
-      if (document.pointerLockElement !== canvas && !(this.freeAim && event.target === canvas)) return;
-      const player = this.campaign.graham;
-      player.angle = shortestAngle(player.angle + event.movementX * LOOK_SENSITIVITY);
-      player.pitch = clamp(player.pitch - event.movementY * LOOK_SENSITIVITY,
-        -MOUSE_PITCH_LIMIT, MOUSE_PITCH_LIMIT);
-    }, { signal });
-    canvas.addEventListener("pointerdown", event => {
-      if (this.mode !== "playing" || event.button !== 0 ||
-          !acceptsMouseCombat(this.touchLayout, event.pointerType)) return;
-      if (document.pointerLockElement !== canvas) {
-        void this.captureMouse();
-        if (!this.freeAim) return;
-      }
-      this.pointerFiring = true;
-      this.fire();
-    }, { signal });
-    document.addEventListener("pointerlockerror", () => {
-      this.freeAim = true;
-    }, { signal });
-    window.addEventListener("pointerup", () => {
-      this.pointerFiring = false;
-    }, { signal });
-    window.addEventListener("pointercancel", () => {
-      this.pointerFiring = false;
-    }, { signal });
-    document.addEventListener("pointerlockchange", () => {
-      this.freeAim = false;
-      if (!document.pointerLockElement) this.clearInput();
-      else if (this.mode !== "playing" || this.touchLayout) document.exitPointerLock();
-    }, { signal });
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.repeat || this.briefing.open || this.mode === "paused" || e.target instanceof HTMLSelectElement)
+          return;
+        if (this.mode === "finished" && e.code === "KeyR") {
+          this.startGame();
+          return;
+        }
+        if (this.mode !== "playing") return;
+        if (e.code === "Escape") {
+          e.preventDefault();
+          this.pause();
+          return;
+        }
+        if (e.target instanceof HTMLButtonElement && e.code === "Space" && e.target.matches(":focus-visible"))
+          return;
+        const key = Object.keys(profile.bindings).find((k) => profile.bindings[k] === e.code);
+        if (key) {
+          e.preventDefault();
+          this.held.add(key);
+          if (key === "Jump") this.jump();
+          if (key === "Interact") this.interact();
+          if (key === "Reload") this.campaign.reload();
+          if (key === "Swap") this.cycle();
+          if (key === "Sprint") this.sprint = cfg.toggleSprint ? !this.sprint : true;
+          if (key === "Aim") this.aim = cfg.toggleAim ? !this.aim : true;
+        }
+        if (/^Digit[1-5]$/.test(e.code)) {
+          const name = [...this.campaign.kit.weapons.keys()][Number(e.key) - 1];
+          if (name) this.campaign.kit.select(name);
+        }
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "keyup",
+      (e) => {
+        for (const key of this.held)
+          if (profile.bindings[key] === e.code) {
+            this.held.delete(key);
+            if (key === "Sprint" && !cfg.toggleSprint) this.sprint = false;
+            if (key === "Aim" && !cfg.toggleAim) this.aim = false;
+          }
+      },
+      { signal },
+    );
+    canvas.addEventListener("wheel", (e) => this.cycle(Math.sign(e.deltaY)), { signal });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
+    document.addEventListener(
+      "mousemove",
+      (event) => {
+        if (this.mode !== "playing" || this.touchLayout) return;
+        if (document.pointerLockElement !== canvas && !(this.freeAim && event.target === canvas)) return;
+        const player = this.campaign.graham;
+        player.angle = shortestAngle(
+          player.angle + ((event.movementX * LOOK_SENSITIVITY * cfg.sensitivity) / 100) * (this.aim ? 0.55 : 1),
+        );
+        player.pitch = clamp(
+          player.pitch -
+            ((event.movementY * LOOK_SENSITIVITY * cfg.sensitivity) / 100) *
+              (cfg.invert ? -1 : 1) *
+              (this.aim ? 0.55 : 1),
+          -MOUSE_PITCH_LIMIT,
+          MOUSE_PITCH_LIMIT,
+        );
+      },
+      { signal },
+    );
+    canvas.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (this.mode === "playing" && !this.touchLayout && event.pointerType === "mouse" && event.button === 2) {
+          this.aim = cfg.toggleAim ? !this.aim : true;
+          return;
+        }
+        if (
+          this.mode !== "playing" ||
+          event.button !== 0 ||
+          !acceptsMouseCombat(this.touchLayout, event.pointerType)
+        )
+          return;
+        if (document.pointerLockElement !== canvas) {
+          const wasFree = this.freeAim;
+          void this.captureMouse();
+          if (!wasFree) return;
+        }
+        this.pointerFiring = true;
+        this.fire();
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "pointerlockerror",
+      () => {
+        this.freeAim = true;
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "pointerup",
+      (e) => {
+        if (e.button === 2) {
+          if (!cfg.toggleAim) this.aim = false;
+          return;
+        }
+        this.pointerFiring = false;
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "pointercancel",
+      () => {
+        this.pointerFiring = false;
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "pointerlockchange",
+      () => {
+        this.freeAim = false;
+        if (!document.pointerLockElement) {
+          if (this.captured && !this.touchLayout) this.pause();
+          this.captured = false;
+          this.clearInput();
+        } else if (this.mode !== "playing" || this.touchLayout) document.exitPointerLock();
+        else this.captured = true;
+      },
+      { signal },
+    );
     const setLayout = (touch: boolean) => {
       this.clearInput();
       this.touchLayout = touch;
@@ -275,25 +483,56 @@ class Game {
       if (touch && document.pointerLockElement) document.exitPointerLock();
       this.hud.setTouchLayout(touch);
     };
-    setLayout(this.touchLayout);
+    const apply = () => {
+      setLayout(cfg.controls === "Auto" ? this.touchLayout : cfg.controls === "Touch");
+      this.audio.mix(cfg.music, cfg.effects);
+      sun.light!.castShadows = cfg.quality !== "Low";
+      sun.light!.shadowResolution = cfg.quality === "High" ? 2048 : 1024;
+      this.app.graphicsDevice.maxPixelRatio =
+        cfg.quality === "High" ? Math.min(2, devicePixelRatio) : cfg.quality === "Low" ? 0.7 : 1;
+      this.app.resizeCanvas();
+    };
+    buildOptions(apply);
+    apply();
     // A touchscreen laptop can report a coarse primary pointer even with a mouse.
-    document.addEventListener("pointerdown", event => {
-      const touch = event.pointerType === "touch";
-      if ((!touch && event.pointerType !== "mouse") || touch === this.touchLayout) return;
-      setLayout(touch);
-      if (!touch && this.mode === "playing" && event.target instanceof Element &&
-          event.target.closest("#touch-ui")) {
-        event.stopPropagation();
-        void this.captureMouse();
-      }
-    }, { capture: true, signal });
-    document.addEventListener("pointermove", event => {
-      if (this.mode === "playing" && this.touchLayout && event.pointerType === "mouse" &&
-          (event.movementX || event.movementY)) setLayout(false);
-    }, { signal });
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (cfg.controls !== "Auto") return;
+        const touch = event.pointerType === "touch";
+        if ((!touch && event.pointerType !== "mouse") || touch === this.touchLayout) return;
+        setLayout(touch);
+        if (
+          !touch &&
+          this.mode === "playing" &&
+          event.target instanceof Element &&
+          event.target.closest("#touch-ui")
+        ) {
+          event.stopPropagation();
+          void this.captureMouse();
+        }
+      },
+      { capture: true, signal },
+    );
+    document.addEventListener(
+      "pointermove",
+      (event) => {
+        if (
+          cfg.controls === "Auto" &&
+          this.mode === "playing" &&
+          this.touchLayout &&
+          event.pointerType === "mouse" &&
+          (event.movementX || event.movementY)
+        )
+          setLayout(false);
+      },
+      { signal },
+    );
   }
 
   private clearInput() {
+    this.held.clear();
+    this.sprint = this.aim = false;
     this.jumpRequested = false;
     this.pointerFiring = false;
     this.touch.reset();
@@ -301,13 +540,15 @@ class Game {
 
   private readInput() {
     const touch = this.touch.input;
-    const keyboard = this.app.keyboard!;
-    const combine = (positive: number, negative: number, analog: number) =>
-      clamp(Number(keyboard.isPressed(positive)) - Number(keyboard.isPressed(negative)) + analog, -1, 1);
+
+    const combine = (positive: string, negative: string, analog: number) =>
+      clamp(Number(this.held.has(positive)) - Number(this.held.has(negative)) + analog, -1, 1);
     return {
-      forward: combine(KEY_W, KEY_S, touch.forward),
-      strafe: combine(KEY_D, KEY_A, touch.strafe),
+      forward: combine("Forward", "Back", touch.forward),
+      strafe: combine("Right", "Left", touch.strafe),
       turn: touch.turn,
+      sprint: this.sprint,
+      aim: this.aim,
       jump: this.jumpRequested,
     };
   }
@@ -316,10 +557,14 @@ class Game {
     const host = document.querySelector("#game")!;
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
-    if (this.app.graphicsDevice.canvas.clientWidth !== width || this.app.graphicsDevice.canvas.clientHeight !== height) {
+    if (
+      this.app.graphicsDevice.canvas.clientWidth !== width ||
+      this.app.graphicsDevice.canvas.clientHeight !== height
+    ) {
       this.app.resizeCanvas(width, height);
     }
     this.hud.layout(width, height);
+    this.audio.fade(Math.min(0.05, deltaMs));
     if (this.mode !== "playing") {
       this.placeCamera(this.campaign.graham);
       return;
@@ -335,16 +580,27 @@ class Game {
       this.jumpRequested = false;
       this.stepTime -= MOVEMENT_STEP;
     }
+    for (const cue of this.campaign.events.splice(0)) this.audio.cue(cue);
+    this.recoil = Math.max(0, this.recoil - delta * 0.16);
+    this.camera.camera!.fov = cfg.fov * (this.aim ? 0.77 : 1);
     if (!enemies && this.campaign.zombies.size) this.audio.effect("growl");
     if (this.campaign.graham.health < this.lastHealth) {
-      this.hurtFlash = 0.32;
+      this.hurtFlash = cfg.reduced ? 0.09 : 0.32;
       this.audio.effect("impact", 0.65);
     }
     this.lastHealth = this.campaign.graham.health;
     if (this.pointerFiring || this.touch.firing) this.fire();
+    if (this.campaign.offers.length) {
+      this.upgrade();
+      return;
+    }
     if (this.touchLayout) {
       const look = this.touch.input.look;
-      this.campaign.graham.pitch = clamp((this.campaign.graham.pitch ?? 0) + look * delta * 2.2, -MAX_PITCH, MAX_PITCH);
+      this.campaign.graham.pitch = clamp(
+        (this.campaign.graham.pitch ?? 0) + (look * delta * 2.2 * (cfg.invert ? -1 : 1) * cfg.sensitivity) / 100,
+        -MAX_PITCH,
+        MAX_PITCH,
+      );
     }
     this.placeCamera(this.campaign.graham);
     this.syncActors(delta);
@@ -357,7 +613,7 @@ class Game {
   private placeCamera(player: Campaign["graham"]) {
     const eye = EYE_HEIGHT + jumpHeight(player.airTime);
     this.camera.setPosition(player.x, eye, player.y);
-    const pitch = player.pitch ?? 0;
+    const pitch = (player.pitch ?? 0) + this.recoil;
     const lookX = player.x + Math.cos(player.angle) * Math.cos(pitch);
     const lookY = eye + Math.sin(pitch);
     const lookZ = player.y + Math.sin(player.angle) * Math.cos(pitch);
@@ -387,8 +643,19 @@ class Game {
   private syncActors(delta: number) {
     for (const entity of this.people.values()) entity.enabled = false;
     for (const [id, ally] of Object.entries(ALLIES) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
+      if (this.campaign.mode !== "Campaign" && (id === "aiden" || id === "louis")) continue;
       const entity = this.person(id, id);
       this.placePerson(entity, ally.x, ally.y);
+    }
+    for (const [name, point] of Object.entries(sites)) {
+      let marker = this.pickups.get(name);
+      if (!marker) {
+        marker = createBossShot(this.app);
+        this.pickups.set(name, marker);
+      }
+      marker.setPosition(point.x, 0.7, point.y);
+      marker.setLocalScale(0.55, 1.4, 0.55);
+      marker.enabled = name === "locker" ? !this.campaign.locker : this.campaign.relay < 6;
     }
     if (this.campaign.meghanLocated) {
       const extracting = this.campaign.stage === "extract";
@@ -396,12 +663,33 @@ class Game {
       const meghan = this.person("meghan", "meghan");
       this.placePerson(meghan, location.x, location.y);
     }
+    for (const [id, entity] of this.people)
+      if (id.startsWith("zombie-") && !this.campaign.zombies.has(id)) {
+        entity.destroy();
+        this.people.delete(id);
+      }
     for (const [id, zombie] of this.campaign.zombies) {
       const pose = smoothPose(this.zombiePoses.get(zombie), { x: zombie.x, y: zombie.y, angle: 0 }, delta);
       this.zombiePoses.set(zombie, pose);
       const boss = id === EPSTEIN.id;
-      const entity = this.person(id, boss ? "epstein" : zombieId(id));
+      const entity = this.person(
+        id,
+        boss
+          ? "epstein"
+          : zombie.kind === "runner"
+            ? "zombie-a"
+            : zombie.kind === "brute"
+              ? "zombie-b"
+              : zombie.kind === "spitter"
+                ? "zombie-c"
+                : zombieId(id),
+      );
+      const shape = monsters[zombie.kind ?? "walker"];
+      const height = shape.height * (zombie.action ? 0.94 : 1);
+      const scale = ZOMBIE_SCALE[entity.name] ?? 1;
+      if (!boss) entity.setLocalScale(scale * shape.width, scale * height, scale * shape.width);
       this.placePerson(entity, pose.x, pose.y);
+      if (!boss) entity.setPosition(pose.x, groundedY(entity) * height, pose.y);
     }
     for (const [id, pickup] of this.campaign.weaponPickups) {
       let entity = this.pickups.get(id);
@@ -410,11 +698,10 @@ class Game {
           entity = createSaberPickup(this.app);
         } else {
           const color = weaponStats(pickup.weaponType).color;
-          entity = createPickup(this.app, new Color(
-            ((color >> 16) & 255) / 255,
-            ((color >> 8) & 255) / 255,
-            (color & 255) / 255,
-          ));
+          entity = createPickup(
+            this.app,
+            new Color(((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255),
+          );
         }
         this.pickups.set(id, entity);
       }
@@ -423,18 +710,20 @@ class Game {
       entity.rotate(0, 40 * delta, 0);
     }
     for (const [id, entity] of this.pickups) {
-      if (!this.campaign.weaponPickups.has(id)) entity.enabled = false;
+      if (!(id in sites) && !this.campaign.weaponPickups.has(id)) entity.enabled = false;
     }
-    this.campaign.projectiles.forEach((shot, index) => {
+    [...this.campaign.projectiles, ...this.campaign.pools].forEach((shot, index) => {
       let entity = this.bossShots[index];
       if (!entity) {
         entity = createBossShot(this.app);
         this.bossShots[index] = entity;
       }
       entity.enabled = true;
-      entity.setPosition(shot.x, 1.15, shot.y);
+      const pool = "until" in shot;
+      entity.setLocalScale(pool ? 2.3 : 0.42, pool ? 0.06 : 0.42, pool ? 2.3 : 0.42);
+      entity.setPosition(shot.x, pool ? 0.06 : 1.15, shot.y);
     });
-    for (let i = this.campaign.projectiles.length; i < this.bossShots.length; i++) {
+    for (let i = this.campaign.projectiles.length + this.campaign.pools.length; i < this.bossShots.length; i++) {
       this.bossShots[i].enabled = false;
     }
   }
@@ -442,8 +731,12 @@ class Game {
   private drawViewmodel() {
     this.viewmodel.show(this.campaign.graham.weaponType);
     const kick = this.campaign.graham.health > 0 ? this.shotFlash / 0.09 : 0;
-    this.viewmodel.kick(kick);
-    this.flash.hidden = this.shotFlash <= 0 || this.campaign.graham.health <= 0 || this.campaign.graham.weaponType === "lightsaber";
+    this.viewmodel.kick(cfg.reduced ? 0 : kick);
+    this.flash.hidden =
+      cfg.reduced ||
+      this.shotFlash <= 0 ||
+      this.campaign.graham.health <= 0 ||
+      this.campaign.graham.weaponType === "lightsaber";
     this.hurt.hidden = this.hurtFlash <= 0;
     this.hurt.style.opacity = String(Math.min(1, this.hurtFlash / 0.14));
     this.crosshair.classList.toggle("hit", this.hitFlash > 0);
@@ -454,9 +747,48 @@ class Game {
     const { graham, stage, dispatch, zombies, undeadRemaining } = this.campaign;
     const boss = zombies.get(EPSTEIN.id);
     const action = this.campaign.interaction?.label;
+    const c = this.campaign,
+      k = c.kit,
+      gun = k.current;
+    const ammo = Number.isFinite(gun.mag)
+      ? gun.mag + "/" + (Number.isFinite(gun.reserve) ? gun.reserve : "∞")
+      : "MELEE";
+    const info = k.reloadTime ? "RELOAD " + Math.floor((1 - k.reloadTime / k.duration) * 100) + "%" : ammo;
+    const status =
+      info + " · RUN " + Math.round(25 * k.stamina) + "%" + (k.armor ? " · " + k.armor + " ARMOR" : "");
+    if (el("readout").textContent !== status) el("readout").textContent = status;
+    const destination = stage === "rescue" ? MEGHAN : stage === "extract" ? ALLIES.aiden : null;
+    const bearing = destination
+      ? Math.atan2(destination.y - graham.y, destination.x - graham.x) - graham.angle
+      : 0;
+    const waypoint = destination
+      ? ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][((Math.round((bearing * 4) / Math.PI) % 8) + 8) % 8] +
+        " " +
+        (stage === "rescue" ? "Meghan" : "Van") +
+        " · " +
+        Math.ceil(Math.hypot(destination.x - graham.x, destination.y - graham.y)) +
+        " m"
+      : "";
+    const notice =
+      c.warning ||
+      waypoint ||
+      (c.defending
+        ? "RELAY · Stay close " + Math.ceil(6 - c.relay) + "s"
+        : !profile.tutorial && c.time < 7
+          ? "Find Ben ahead · interact for shotgun"
+          : this.freeAim && !this.touchLayout
+            ? "Free aim · Click to capture"
+            : "");
+    if (c.time >= 7 && !profile.tutorial) {
+      profile.tutorial = true;
+      save();
+    }
+    if (el("notice").textContent !== notice) el("notice").textContent = notice;
+    el("aim").classList.toggle("active", this.aim);
+    el("run").classList.toggle("active", this.sprint);
     const objective = {
-      horde: `CLEAR THE STREETS  /  ${undeadRemaining} LEFT`,
-      boss: "DEFEAT JEFFREY EPSTEIN",
+      horde: `WAVE ${this.campaign.wave} / ${undeadRemaining} LEFT`,
+      boss: boss && boss.health <= 24 ? "PHASE 2 · DODGE CHARGES" : "BOSS · DODGE SHOTS",
       rescue: "RESCUE MEGHAN  /  GREEN MARKER",
       extract: "MEET AIDEN AT THE VAN",
       cleared: "EXTRACTED",
@@ -464,14 +796,28 @@ class Game {
     }[stage];
     const alive = graham.health > 0;
     if (this.touchLayout) {
-      this.touch.updateCombat(`${graham.weaponType.toUpperCase()} · ${graham.health} HP · ${graham.points} PTS\n${objective}\n${dispatch}`, alive, action);
+      this.touch.updateCombat(
+        `${graham.weaponType.toUpperCase()} · ${graham.health} HP · ${graham.points} PTS\n${objective}\n${dispatch}`,
+        alive,
+        action,
+      );
     }
     this.hud.render({
-      health: graham.health, alive, fighter: "GRAHAM", weapon: graham.weaponType,
-      weaponColor: weaponStats(graham.weaponType).color, points: graham.points, kills: graham.kills,
-      objective, dispatch,
-      boss: boss ? `EPSTEIN   /   ${boss.health} HP` : "", bossRatio: (boss?.health ?? 0) / EPSTEIN.health,
-      prompt: action && !this.touchLayout ? `[ E ]   ${action.toUpperCase()}` : "",
+      health: graham.health,
+      alive,
+      fighter: "GRAHAM",
+      weapon: graham.weaponType,
+      weaponColor: weaponStats(graham.weaponType).color,
+      points: graham.points,
+      kills: graham.kills,
+      objective,
+      dispatch,
+      boss: boss ? `EPSTEIN   /   ${Math.ceil(boss.health)} HP` : "",
+      bossRatio: (boss?.health ?? 0) / EPSTEIN.health,
+      prompt:
+        action && !this.touchLayout
+          ? `[ ${profile.bindings.Interact.replace("Key", "")} ]   ${action.toUpperCase()}`
+          : "",
     });
   }
 
@@ -487,6 +833,11 @@ class Game {
     this.viewmodel.setVisible(false);
     this.crosshair.hidden = true;
     this.hud.finish(won, points, kills, prompt);
+    document.querySelector(".hud-result .hud-kicker")!.textContent =
+      this.campaign.mode.toUpperCase() + " / DEBRIEF";
+    if (this.campaign.mode !== "Campaign")
+      document.querySelector("[data-result-title]")!.textContent = "WAVE " + this.campaign.wave + " REACHED";
+    document.querySelector("[data-result-details]")!.textContent = record(this.campaign);
   }
 }
 

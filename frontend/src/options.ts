@@ -1,0 +1,106 @@
+import { profile, save, keys, defaults, validKey } from "./profile";
+export const el = (id: string) => document.getElementById(id)!;
+export function options(change: () => void) {
+  const dialog = el("options") as HTMLDialogElement;
+  const render = () => {
+    const list = el("fields");
+    list.replaceChildren();
+    const settings = profile.settings;
+    for (const [key, value] of Object.entries(settings)) {
+      const label = document.createElement("label");
+      label.textContent =
+        (
+          {
+            reduced: "Reduced motion",
+            invert: "Invert Y",
+            toggleAim: "Toggle aim",
+            toggleSprint: "Toggle sprint",
+            fov: "Field of view",
+          } as Record<string, string>
+        )[key] ?? key;
+      const input = typeof value === "string" ? document.createElement("select") : document.createElement("input");
+      if (input instanceof HTMLSelectElement) {
+        for (const item of key === "controls" ? ["Auto", "Mouse", "Touch"] : ["Low", "Medium", "High"])
+          input.add(new Option(item, item, false, item === value));
+      } else if (typeof value === "boolean") {
+        input.type = "checkbox";
+        input.checked = value;
+      } else {
+        input.type = "range";
+        input.min = key === "fov" ? "55" : key === "sensitivity" ? "10" : "0";
+        input.max = key === "fov" ? "95" : key === "sensitivity" ? "250" : "100";
+        input.value = String(value);
+      }
+      const out = document.createElement("small");
+      if (typeof value === "number") out.textContent = String(value);
+      input.oninput = () => {
+        const next =
+          input instanceof HTMLInputElement && input.type === "checkbox"
+            ? input.checked
+            : typeof value === "number"
+              ? Number(input.value)
+              : input.value;
+        if (typeof next === "number") out.textContent = String(next);
+        Object.assign(settings, { [key]: next });
+        change();
+        save();
+      };
+      label.append(input, out);
+      list.append(label);
+    }
+    for (const name of Object.keys(keys)) {
+      const b = document.createElement("button");
+      b.textContent = name + " · " + profile.bindings[name];
+      b.onclick = () => {
+        b.textContent = "Press a key";
+        b.onkeydown = (e) => {
+          if (e.code === "Tab" || e.code === "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (!validKey(e.code)) {
+            b.textContent = "Use letter, arrow, shift or space";
+            return;
+          }
+          const other = Object.keys(keys).find((k) => profile.bindings[k] === e.code);
+          if (other) profile.bindings[other] = profile.bindings[name];
+          profile.bindings[name] = e.code;
+          save();
+          render();
+        };
+      };
+      b.onblur = () => {
+        b.onkeydown = null;
+        b.textContent = name + " · " + profile.bindings[name];
+      };
+      list.append(b);
+    }
+    el("records").textContent =
+      "Local records · " +
+      Object.entries(profile.records)
+        .map(([name, score]) => name + " " + score)
+        .join(" / ") +
+      "\nBadges · " +
+      profile.badges.join(" / ");
+  };
+  el("restore").onclick = () => {
+    Object.assign(profile.settings, defaults);
+    Object.assign(profile.bindings, keys);
+    save();
+    change();
+    render();
+  };
+  el("erase").onclick = () => {
+    if (confirm("Clear local scores, badges and tutorial progress?")) {
+      profile.records = {};
+      profile.badges = [];
+      profile.tutorial = false;
+      save();
+      render();
+    }
+  };
+  for (const b of document.querySelectorAll<HTMLButtonElement>(".options"))
+    b.onclick = () => {
+      render();
+      dialog.showModal();
+    };
+}

@@ -1,3 +1,4 @@
+import { sites } from "../rules";
 import { CITY_MAP, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
 import { MEGHAN } from "../../../shared/campaign";
 import { EPSTEIN } from "../../../shared/enemies";
@@ -17,19 +18,15 @@ export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
 
+  private readonly base = document.createElement("canvas");
   constructor() {
     this.canvas = document.querySelector("#minimap")!;
     this.ctx = this.canvas.getContext("2d")!;
     this.canvas.width = CITY_MAP[0].length * SCALE;
     this.canvas.height = CITY_MAP.length * SCALE;
-  }
-
-  setVisible(visible: boolean) {
-    this.canvas.hidden = !visible;
-  }
-
-  draw(campaign: Campaign) {
-    const { ctx } = this;
+    this.base.width = this.canvas.width;
+    this.base.height = this.canvas.height;
+    const ctx = this.base.getContext("2d")!;
     ctx.fillStyle = "#192332";
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     CITY_MAP.forEach((row, y) => {
@@ -40,8 +37,18 @@ export class Minimap {
     });
     ctx.fillStyle = "#ea8954";
     for (const gate of ZOMBIE_GATES) ctx.fillRect(gate.x * SCALE, gate.y * SCALE, SCALE, SCALE);
+  }
+
+  setVisible(visible: boolean) {
+    this.canvas.hidden = !visible;
+  }
+
+  draw(campaign: Campaign) {
+    const { ctx } = this;
+    ctx.drawImage(this.base, 0, 0);
     ctx.fillStyle = "#68d8db";
     for (const ally of Object.values(ALLIES)) {
+      if (campaign.mode !== "Campaign" && (ally === ALLIES.louis || ally === ALLIES.aiden)) continue;
       ctx.beginPath();
       ctx.arc(ally.x * SCALE, ally.y * SCALE, 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -72,6 +79,20 @@ export class Minimap {
       ctx.arc(MEGHAN.x * SCALE, MEGHAN.y * SCALE, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.fillStyle = "#ffcd64";
+    for (const [name, p] of Object.entries(sites))
+      if (name === "locker" ? !campaign.locker : campaign.relay < 6) {
+        ctx.font = "bold 14px monospace";
+        ctx.fillText(name === "locker" ? "+" : "R", p.x * SCALE - 4, p.y * SCALE + 4);
+      }
+    ctx.fillStyle = "#ff5966";
+    for (const z of campaign.zombies.values())
+      if (
+        campaign.relay >= 6 ||
+        campaign.zombies.size === 1 ||
+        Math.hypot(z.x - campaign.graham.x, z.y - campaign.graham.y) < 6
+      )
+        ctx.fillRect(z.x * SCALE - 2, z.y * SCALE - 2, 4, 4);
     const camera = campaign.graham;
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();

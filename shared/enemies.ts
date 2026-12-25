@@ -6,7 +6,7 @@ export const EPSTEIN = {
   health: 48,
   points: 100,
   shotDamage: 8,
-  shotCooldown: 1.35,
+  shotCooldown: 1.85,
   shotSpeed: 4.8,
   shotRadius: 0.32,
 } as const;

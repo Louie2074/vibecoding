@@ -39,7 +39,12 @@ export function combatHudLayout(width: number, height: number, touch: boolean) {
       dispatch: { x: left + 76, y: top + panelH + 14 },
       boss: { x: width / 2, y: top + panelH + 48 },
       radio: { x: left + 2, y: top + panelH + 8, size: compact ? 28 : 34 },
-      minimap: { x: width - minimapW - (compact ? 10 : 16), y: compact ? 10 : 16, w: minimapW, h: minimapH } satisfies Panel,
+      minimap: {
+        x: width - minimapW - (compact ? 10 : 16),
+        y: compact ? 10 : 16,
+        w: minimapW,
+        h: minimapH,
+      } satisfies Panel,
       mission: { x: left, y: compact ? 10 : 18, w: missionW, h: 52 } satisfies Panel,
     };
   }
@@ -81,7 +86,11 @@ export class CombatHud {
     this.previous = undefined;
   }
 
+  private layoutKey = "";
   layout(width: number, height: number) {
+    const key = width + "-" + height + "-" + this.touch;
+    if (this.layoutKey === key) return;
+    this.layoutKey = key;
     const layout = combatHudLayout(width, height, this.touch);
     const place = (selector: string, panel: Panel) => {
       const element = this.root.querySelector<HTMLElement>(selector);
@@ -112,8 +121,11 @@ export class CombatHud {
   }
 
   render(state: HudState) {
-    if (this.previous && (Object.keys(state) as (keyof HudState)[])
-      .every((key) => this.previous?.[key] === state[key])) return;
+    if (
+      this.previous &&
+      (Object.keys(state) as (keyof HudState)[]).every((key) => this.previous?.[key] === state[key])
+    )
+      return;
     this.previous = state;
     this.root.querySelector("[data-health]")!.textContent = `${state.health} HP`;
     this.root.querySelector("[data-fighter]")!.textContent = state.fighter;
@@ -139,7 +151,8 @@ export class CombatHud {
     result.hidden = false;
     result.querySelector("[data-result-title]")!.textContent = won ? "MEGHAN RESCUED" : "GRAHAM OVERRUN";
     const ending = won ? "Sam: I see the van. You’re both clear." : "The rescue is still ahead.";
-    result.querySelector("[data-result-details]")!.textContent = `${ending}  ${points} POINTS   /   ${kills} CLEARED`;
+    result.querySelector("[data-result-details]")!.textContent =
+      `${ending}  ${points} POINTS   /   ${kills} CLEARED`;
     result.querySelector("[data-result-action]")!.textContent = action;
   }
 }

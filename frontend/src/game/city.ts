@@ -1,10 +1,4 @@
-import {
-  Color,
-  Entity,
-  StandardMaterial,
-  type AppBase,
-  type ContainerResource,
-} from "playcanvas";
+import { Color, Entity, StandardMaterial, type AppBase, type ContainerResource } from "playcanvas";
 import { BUILDINGS, CITY_MAP, PARK, STREETS, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
 import { ALLIES } from "../Campaign";
 import { loadContainer } from "./assets";
@@ -90,7 +84,10 @@ export async function buildCity(app: AppBase) {
   }
 
   const buildingMats = Object.fromEntries(
-    Object.entries(BUILDING_SURFACE).map(([tile, name]) => [tile, surfaceMaterial(surfaces[name as keyof typeof surfaces], 2)]),
+    Object.entries(BUILDING_SURFACE).map(([tile, name]) => [
+      tile,
+      surfaceMaterial(surfaces[name as keyof typeof surfaces], 2),
+    ]),
   ) as Record<string, StandardMaterial>;
 
   for (const [left, top, right, bottom, tile] of BUILDINGS) {
@@ -106,13 +103,28 @@ export async function buildCity(app: AppBase) {
     );
   }
 
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      if (CITY_MAP[y][x] !== "1") continue;
-      box(app, "rim", [x + 0.5, BUILDING_HEIGHT["1"] / 2, y + 0.5], [1, BUILDING_HEIGHT["1"], 1], buildingMats["1"]);
-    }
+  // The solid outer ring has four continuous faces. Avoid one draw per tile.
+  const h = BUILDING_HEIGHT["1"];
+  for (const y of [0.5, HEIGHT - 0.5]) box(app, "rim", [WIDTH / 2, h / 2, y], [WIDTH, h, 1], buildingMats["1"]);
+  for (const x of [0.5, WIDTH - 0.5])
+    box(app, "rim", [x, h / 2, HEIGHT / 2], [1, h, HEIGHT - 2], buildingMats["1"]);
+  // Street bands mark the armory, park and evacuation intersection.
+  for (const [x, y, color] of [
+    [8, 8, 0xffbc52],
+    [16, 16, 0x42d6d0],
+    [16, 34, 0xaff097],
+  ]) {
+    const paint = new StandardMaterial();
+    paint.diffuse = paint.emissive = new Color(
+      (color >> 16) / 255,
+      ((color >> 8) & 255) / 255,
+      (color & 255) / 255,
+    );
+    paint.emissiveIntensity = 0.4;
+    paint.update();
+    for (const offset of [-0.8, -0.4, 0, 0.4, 0.8])
+      box(app, "crosswalk", [x + offset, 0.049, y + 1.35], [0.19, 0.01, 0.78], paint);
   }
-
   const doorMat = new StandardMaterial();
   doorMat.diffuse = new Color(0.18, 0.14, 0.12);
   doorMat.update();

@@ -1,0 +1,71 @@
+import { Campaign, ALLIES } from "../src/Campaign.ts";
+import { MEGHAN } from "../../shared/campaign.ts";
+import { hasLineOfSight } from "../../shared/cityMap.ts";
+import { chaseWaypoint, cityCell, distancesFrom } from "../src/zombieRoutes.ts";
+import { sites } from "../src/rules.ts";
+export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
+  const c = new Campaign(mode, difficulty, seed),
+    p = c.graham;
+  const goals =
+    route === "detour"
+      ? [ALLIES.ben, sites.locker, sites.relay]
+      : route === "rifle"
+        ? [c.weaponPickups.get("rifle")]
+        : route === "shotgun"
+          ? [ALLIES.ben]
+          : [];
+  let map,
+    goal,
+    peak = 0;
+  const weapons = new Set();
+  for (let frame = 0; frame < 60 * limit && !c.finished; frame++) {
+    if (c.offers.length) c.choose(c.offers.includes("armor") ? "armor" : c.offers[0]);
+    const target = goals[0] ?? (c.stage === "rescue" ? MEGHAN : c.stage === "extract" ? ALLIES.aiden : null);
+    let forward = 0;
+    if (target) {
+      if (target !== goal) {
+        goal = target;
+        map = distancesFrom(target);
+      }
+      if (Math.hypot(p.x - target.x, p.y - target.y) < 0.95 && hasLineOfSight(p, target)) {
+        c.interaction?.perform();
+        if (!c.defending) goals.shift();
+      } else {
+        const next =
+          hasLineOfSight(p, target) || cityCell(p) === cityCell(target) ? target : chaseWaypoint(p, target, map);
+        p.angle = Math.atan2(next.y - p.y, next.x - p.x);
+        forward = 0.7;
+      }
+    }
+    c.advance({ forward, strafe: 0, turn: 0 });
+    c.events.length = 0;
+    peak = Math.max(peak, c.zombies.size);
+    if (frame % 5 === 0) {
+      const dist = (z) => Math.hypot(p.x - z.x, p.y - z.y);
+      const z = [...c.zombies.values()].filter((z) => hasLineOfSight(p, z)).sort((a, b) => dist(a) - dist(b))[0];
+      if (z && dist(z) < ({ shotgun: 4.9, rifle: 11.9 }[p.weaponType] ?? 8.9)) {
+        p.angle = Math.atan2(z.y - p.y, z.x - p.x);
+        p.pitch = 0;
+        if (c.fire()) weapons.add(p.weaponType);
+      }
+    }
+    if (mode !== "Campaign" && c.wave >= 7) break;
+  }
+  return {
+    stage: c.stage,
+    wave: c.wave,
+    seconds: c.time,
+    hp: p.health,
+    damage: c.stats.damage,
+    points: p.points,
+    kills: p.kills,
+    peak,
+    side: c.stats.side,
+    weapons: [...weapons],
+  };
+}
+if (process.argv[1]?.endsWith("routes.mjs")) {
+  for (const route of ["pistol", "shotgun", "rifle", "detour"])
+    console.log(route, play("Campaign", "Standard", 42, route));
+  for (const mode of ["Survival", "Daily"]) console.log(mode, play(mode, "Standard", 42, "pistol", 600));
+}

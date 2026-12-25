@@ -16,22 +16,39 @@ short-range melee weapon.
 
 ## Play
 
-Use **WASD** to move and the **trackpad or mouse** to look. Press **Space** to
-jump, **left-click** to fire, and press **E** to interact. Starting a run captures the pointer. Click the game to
-recapture it after releasing it. Press **Esc** to release it.
-On a phone, including mobile Chrome, drag the Move and Turn pads and use the
-Fire, Jump, and action buttons. Rotate to landscape for a wider view. The
-minimap marks nearby objectives and supplies. The sound setting is saved in
-your browser.
+Choose Campaign, Survival or Daily and a difficulty. Standard introduces the special
+enemies over three waves. Story has 14 walkers. Nightmare starts mixing threats
+earlier and has less recovery. Survival and Daily are endless, with an elite every
+fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in this browser.
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Move and look | WASD and mouse | Move and Turn pads |
+| Shoot and aim | Left click and right click or F | Fire and Aim |
+| Sprint and jump | Shift and Space | Run and Jump |
+| Reload | R | Load |
+| Switch weapons | Q, wheel or 1–5 in acquisition order | Swap |
+| Interact | E | Context action |
+| Pause | Esc | Pause |
+| Retry after defeat | R | Retry |
+
+Starting and resuming request mouse capture. Esc, focus loss and losing capture
+pause a run. In a restricted browser, move the cursor over the game for free aim.
+Auto follows actual mouse or touchscreen input. Select Mouse or Touch under
+Settings & records to override it. Select a binding, then press a letter, arrow,
+Shift or Space to reassign it. Conflicting bindings swap. Pause to adjust the
+mix, motion, field of view or quality. Settings and records are saved locally.
 
 **Best mobile experience (PWA):** Open the site in Chrome or Safari, then use
 “Add to Home Screen” / “Install app”. The app launches in standalone mode with a
 preferred landscape orientation so it feels closer to a native game and avoids
 browser chrome interfering with the controls.
 
-Clear the 14 zombies to draw Epstein out. Once he’s defeated, follow the
-green marker to Meghan, then meet Aiden at the van. If Graham goes down, retry
-to start a fresh run.
+Clear the waves to draw out the boss. Dodge shots and sidestep charges.
+Follow the green marker to Meghan and then to the van. On the minimap, a gold
+plus marks a noisy supply locker. R marks the relay. Defend it for six seconds
+to get radar and armor. Each side activity attracts two extra enemies.
+Both are optional. See [Balance notes](BALANCE.md) for tuning and playtest commands.
 
 ## Local development
 

@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no"
+    />
     <meta name="theme-color" content="#10121a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18,7 +21,7 @@
         <canvas id="application"></canvas>
         <div id="hud" hidden>
           <div class="hud-mission">
-            <p class="hud-kicker">OPERATION 01   /   MEGHAN</p>
+            <p class="hud-kicker">OPERATION 01 / MEGHAN</p>
             <p data-objective></p>
           </div>
           <div class="hud-radio">
@@ -40,12 +43,14 @@
             <span class="hud-bar"><span data-boss-bar></span></span>
           </div>
           <p class="hud-prompt" data-prompt></p>
+          <div id="readout"></div>
+          <div id="notice"></div>
           <canvas id="minimap" hidden></canvas>
           <div id="muzzle-flash" hidden></div>
           <div id="hurt-flash" hidden></div>
           <div id="crosshair" hidden></div>
           <div class="hud-result" data-result hidden>
-            <p class="hud-kicker">OPERATION 01   /   DEBRIEF</p>
+            <p class="hud-kicker">OPERATION 01 / DEBRIEF</p>
             <h2 data-result-title></h2>
             <p data-result-details></p>
             <p data-result-action></p>
@@ -75,38 +80,92 @@
       </section>
       <button type="button" id="sound-toggle" aria-label="Mute sound" aria-pressed="false" hidden>Sound on</button>
       <button id="return-menu">Main menu</button>
+      <div id="loading">Loading the city… <button onclick="location.reload()">Retry</button></div>
+      <div id="tools">
+        <button id="pause">Pause</button><button id="cycle">Swap</button><button id="reload">Load</button
+        ><button id="aim">Aim</button><button id="run">Run</button>
+      </div>
+      <dialog id="break">
+        <p class="briefing-kicker">AFTER THE SIRENS</p>
+        <h2>Paused</h2>
+        <button id="resume">Resume</button><button class="options">Settings &amp; records</button
+        ><button id="pause-mute">Toggle sound</button><button id="restart">Restart</button
+        ><button id="leave">Main menu</button>
+      </dialog>
+      <dialog id="upgrade">
+        <p class="briefing-kicker">STREET SECURED</p>
+        <h2>Pick an upgrade</h2>
+        <div id="offers"></div>
+      </dialog>
+      <dialog id="options">
+        <form method="dialog"><button>Done</button></form>
+        <h2>Settings</h2>
+        <div id="fields"></div>
+        <button id="restore">Restore defaults</button>
+        <p id="records"></p>
+        <button id="erase">Clear records</button>
+      </dialog>
       <dialog id="briefing" aria-label="Main menu">
         <div id="menu-home">
           <p class="briefing-kicker">OPERATION 01 &nbsp; / &nbsp; RESCUE MEGHAN</p>
-          <h1>After the<br><span>Sirens</span></h1>
+          <h1>After the<br /><span>Sirens</span></h1>
+          <div class="selectors">
+            <select id="mode" aria-label="Game mode">
+              <option>Campaign</option>
+              <option>Survival</option>
+              <option>Daily</option>
+            </select>
+            <select id="level" aria-label="Difficulty">
+              <option>Story</option>
+              <option selected>Standard</option>
+              <option>Nightmare</option>
+            </select>
+          </div>
+          <small id="description">18 enemies · mixed threats · two upgrades</small>
           <button id="launch" autofocus>Start campaign <span>→</span></button>
           <button data-page="mission">Mission briefing</button>
           <button data-page="controls">How to play</button>
+          <button class="options">Settings &amp; records</button>
           <button id="menu-audio" aria-label="Mute sound"></button>
         </div>
         <div id="mission" hidden>
           <h2>Get Meghan home.</h2>
-          <p>Graham hears his girlfriend’s voice over the radio just before the line cuts out. Jeffrey Epstein has taken Meghan and unleashed a zombie army to keep anyone from reaching her.</p>
-          <p>Sam Elstad picks up the signal. “Graham, Ben’s waiting by the entrance. Doug and Louis are farther in. Clear the streets and Epstein will come out himself.”</p>
+          <p>
+            Graham hears his girlfriend’s voice over the radio just before the line cuts out. Jeffrey Epstein has
+            taken Meghan and unleashed a zombie army to keep anyone from reaching her.
+          </p>
+          <p>
+            Sam Elstad picks up the signal. “Graham, Ben’s waiting by the entrance. Doug and Louis are farther in.
+            Clear the streets and Epstein will come out himself.”
+          </p>
           <p>Aiden Regan is keeping the van running. Find Meghan, then get to Aiden for the ride out.</p>
           <button data-page="menu-home">← Back</button>
         </div>
         <div id="controls" hidden>
           <h2>How to play</h2>
-          <p>Clear 14 zombies, defeat the boss, rescue Meghan and reach the van.</p>
+          <p>Clear the waves, defeat the boss, rescue Meghan and reach the van.</p>
           <h3>Desktop</h3>
-          <p>Move with WASD. Click Start campaign with your mouse to use desktop controls. Move the mouse to aim and left-click to fire. Click the game to recapture the mouse after Esc. Space jumps, E interacts and Esc releases the mouse. Press R after a run to retry.</p>
+          <p>
+            Move with WASD. Click Start campaign with your mouse to use desktop controls. Move the mouse to aim and
+            left-click to fire. Click the game to recapture the mouse after Esc. Space jumps, E interacts and Esc
+            pauses. Shift sprints, right mouse aims, R reloads, Q or wheel cycles weapons. Number keys select
+            collected weapons in order. Rebind keys in Settings. Gold + marks supplies and R marks radar. Survival
+            and Daily feature endless waves and bosses every fifth wave. Press R after a run to retry.
+          </p>
           <h3>Touch</h3>
-          <p>Drag Move and Turn. Tap Fire or Jump and use the action button near allies and weapons. Tap Retry after a run. For the best experience, add the site to your home screen and play in landscape.</p>
+          <p>
+            Drag Move and Turn. Tap Fire or Jump and use the action button near allies and weapons. Tap Retry after
+            a run. For the best experience, add the site to your home screen and play in landscape.
+          </p>
           <button data-page="menu-home">← Back</button>
         </div>
       </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
     <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").catch(() => {});
         });
       }
     </script>
