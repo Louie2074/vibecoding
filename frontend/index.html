@@ -7,14 +7,11 @@
     <title>After the Sirens</title>
   </head>
   <body>
-    <main id="game-shell" data-phase="menu" aria-label="After the Sirens multiplayer game">
+    <main id="game-shell" data-phase="menu" aria-label="After the Sirens single-player game">
       <div id="game" aria-label="Game view"></div>
       <section id="touch-ui" aria-label="Touch controls">
         <div class="touch-lobby" data-phase-panel="menu">
-          <h2>Choose your survivor</h2>
-          <p data-connection role="status">Connecting to the shared city…</p>
-          <div class="touch-crew" data-crew></div>
-          <button type="button" class="touch-primary" data-start disabled>Join the city</button>
+          <button type="button" class="touch-primary" data-start>Start campaign</button>
         </div>
         <div class="touch-combat" data-phase-panel="playing" hidden>
           <p class="touch-status" data-combat-status></p>
@@ -39,17 +36,14 @@
       <button type="button" id="sound-toggle" aria-label="Mute sound" aria-pressed="false" hidden>Sound on</button>
       <dialog id="briefing" aria-labelledby="briefing-title">
         <div class="briefing-copy">
-          <p class="briefing-kicker">AFTER THE SIRENS / MISSION BRIEFING</p>
+          <p class="briefing-kicker">AFTER THE SIRENS / FICTIONAL CAMPAIGN</p>
           <h1 id="briefing-title">Get Meghan home.</h1>
-          <p>When the sirens stopped, Paul had taken Meghan and unleashed the undead on the city.</p>
-          <p>Ben and Graham once stood with Paul. Now they’ve turned against him. They’re heading into the city with Louis and Doug to put an end to what he started.</p>
-          <ol>
-            <li>Clear the horde pouring through the wall gates.</li>
-            <li>Defeat Paul when he enters the city.</li>
-            <li>Follow the green marker to Meghan and get her out.</li>
-          </ol>
+          <p>Graham hears his girlfriend’s voice over the radio just before the line cuts out. Jeffrey Epstein has taken Meghan and unleashed a zombie army to keep anyone from reaching her.</p>
+          <p>Sam Elstad picks up the signal. “Graham, Ben’s waiting by the entrance. Doug and Louis are farther in. Clear the streets and Epstein will come out himself.”</p>
+          <p>Aiden Regan is keeping the van running. Find Meghan, then get to Aiden for the ride out.</p>
+          <p>On desktop, use WASD to move, the trackpad or mouse to look, Space to jump, and click to shoot. Press Esc to release the pointer.</p>
           <form method="dialog">
-            <button type="submit" autofocus>Choose your survivor</button>
+            <button type="submit" value="start" autofocus>Start campaign</button>
           </form>
         </div>
       </dialog>

@@ -136,8 +136,7 @@ html, body, #game-shell, #game {
     opacity: 0.54;
   }
 
-  #touch-ui button:focus-visible,
-  #touch-ui button[aria-pressed="true"] {
+  #touch-ui button:focus-visible {
     outline: 2px solid #ffd08a;
     outline-offset: 2px;
   }
@@ -153,21 +152,14 @@ html, body, #game-shell, #game {
     gap: 12px;
   }
 
-  .touch-lobby h2, .touch-lobby p, .touch-status {
+  .touch-status {
     margin: 0;
   }
 
-  .touch-crew, .touch-combat, .touch-actions {
+  .touch-combat, .touch-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-  }
-
-  .touch-crew button span {
-    display: block;
-    font-size: 12px;
-    font-weight: 500;
-    color: #c2d3e0;
   }
 
   .touch-status, .touch-actions {

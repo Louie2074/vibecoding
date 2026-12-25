@@ -1,4 +1,4 @@
-import { CITY_MAP, tileAt } from "../../../shared/cityMap.js";
+import { CITY_MAP, tileAt } from "../../shared/cityMap.js";
 
 type Point = { x: number; y: number };
 const WIDTH = CITY_MAP[0].length;

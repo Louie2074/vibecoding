@@ -60,7 +60,7 @@ export class WeaponAudio {
     if (sound.mute || !this.scene.cache.audio.exists(key)) return;
     if (sound instanceof Phaser.Sound.WebAudioSoundManager) {
       if (sound.context.state !== "running") return;
-      // An AudioBuffer is reusable, but each confirmed shot needs a new voice.
+      // An AudioBuffer is reusable, but each shot needs a new voice.
       const source = sound.context.createBufferSource();
       source.buffer = this.scene.cache.audio.get(key);
       const gain = sound.context.createGain();

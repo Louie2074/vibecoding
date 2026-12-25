@@ -5,8 +5,7 @@ export function shortestAngle(angle: number) {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
-// Blend server snapshots on each render frame instead of rendering each
-// 20 Hz position as a step. Large corrections are teleports, not movement.
+// Blend simulation poses between render frames and snap across teleports.
 export function smoothPose(
   previous: Pose | undefined,
   target: Pose,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { shortestAngle, smoothPose } from "../src/scenes/smoothPose.ts";
 
-test("holds an authoritative pose without mutating it, then blends across render frames", () => {
+test("holds a simulation pose without mutating it, then blends across render frames", () => {
   const start = { x: 2.5, y: 1.5, angle: 0 };
   const target = Object.freeze({ ...start, x: 2.6175, angle: 0.1125 });
   const first = smoothPose(start, target, 1 / 60);

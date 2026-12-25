@@ -1,23 +1,3 @@
-export const OLD_MAP = [
-  "1111111111111111",
-  "1000000000000001",
-  "1002200000330001",
-  "1002200000330001",
-  "1000000000000001",
-  "1000001100000001",
-  "1000001100000001",
-  "1000000000000001",
-  "1003300000220001",
-  "1003300000220001",
-  "1000000000000001",
-  "1000000110000001",
-  "1000000110000001",
-  "1000000000000001",
-  "1000000000000001",
-  "1111111111111111",
-];
-
-export const CITY_LAYOUT_VERSION = 2;
 const WIDTH = 32;
 const HEIGHT = 28;
 
@@ -48,10 +28,6 @@ export const ZOMBIE_GATES = [
   { x: 27, y: 11, dx: -1, dy: 0 },
   { x: 20, y: 20, dx: -1, dy: 0 },
 ] as const;
-
-export function mapForVersion(version?: number) {
-  return version === CITY_LAYOUT_VERSION ? CITY_MAP : OLD_MAP;
-}
 
 type Point = { x: number; y: number };
 

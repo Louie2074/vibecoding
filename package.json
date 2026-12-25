@@ -6,18 +6,16 @@
     "node": ">=22"
   },
   "workspaces": [
-    "frontend",
-    "backend"
+    "frontend"
   ],
   "scripts": {
-    "dev": "concurrently -k -n frontend,backend \"npm run dev --workspace @multiplayer-game/frontend\" \"npm run dev --workspace @multiplayer-game/backend\"",
+    "dev": "npm run dev --workspace @multiplayer-game/frontend",
     "dev:frontend": "npm run dev --workspace @multiplayer-game/frontend",
-    "dev:backend": "npm run dev --workspace @multiplayer-game/backend",
     "build": "npm run build --workspaces --if-present",
-    "test": "npm run build --workspace @multiplayer-game/backend && node --import tsx --test backend/test/*.test.mjs frontend/test/*.test.mjs",
+    "test": "node --import tsx --test frontend/test/*.test.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "tsx": "^4.23.16"
   }
 }

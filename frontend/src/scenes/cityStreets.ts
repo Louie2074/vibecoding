@@ -32,12 +32,10 @@ function streetColor(x: number, y: number) {
 
 export function drawStreet(
   graphics: Phaser.GameObjects.Graphics,
-  camera: Pose, width: number, height: number, fov: number, expanded: boolean,
+  camera: Pose, width: number, height: number, fov: number, horizon: number,
 ) {
-  const horizon = height / 2;
   graphics.fillStyle(ASPHALT);
-  graphics.fillRect(0, horizon, width, horizon);
-  if (!expanded) return;
+  graphics.fillRect(0, horizon, width, height - horizon);
 
   // Project short pavement spans onto the ground, then draw walls over them.
   const stride = 8;

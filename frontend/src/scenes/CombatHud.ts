@@ -8,7 +8,7 @@ type HudState = {
   weaponColor: number;
   points: number;
   kills: number;
-  crew: string;
+  dispatch: string;
   objective: string;
   boss: string;
   bossRatio: number;
@@ -27,6 +27,7 @@ export class CombatHud {
   private readonly loadout: Phaser.GameObjects.Text;
   private readonly score: Phaser.GameObjects.Text;
   private readonly objective: Phaser.GameObjects.Text;
+  private readonly dispatch: Phaser.GameObjects.Text;
   private readonly boss: Phaser.GameObjects.Text;
   private readonly prompt: Phaser.GameObjects.Text;
   private readonly result: Phaser.GameObjects.Container;
@@ -47,6 +48,9 @@ export class CombatHud {
     this.loadout = text(width - 200, bottom + 21, 24);
     this.score = text(width - 200, bottom + 48, 12, "#eabe78");
     this.objective = text(35, 43, 15);
+    this.dispatch = text(35, 81, 14, "#d5ece6")
+      .setWordWrapWidth(width - 215)
+      .setStroke("#111923", 4);
     this.boss = text(width / 2, 33, 15, "#ffdce4").setOrigin(0.5);
     this.prompt = text(width / 2, height * 0.63, 15)
       .setOrigin(0.5).setStroke("#111923", 5);
@@ -55,7 +59,7 @@ export class CombatHud {
     const ammo = text(width - 40, bottom + 22, 23, "#b4c6c9").setText("∞").setOrigin(1, 0);
     this.layer = scene.add.container(0, 0, [
       this.panels, this.health, this.fighter, this.loadout, this.score, this.objective,
-      this.boss, this.prompt, mission, equipped, ammo,
+      this.boss, this.dispatch, this.prompt, mission, equipped, ammo,
     ]).setDepth(11).setVisible(false);
 
     const backdrop = scene.add.rectangle(width / 2, height / 2, width, height, INK, 0.66);
@@ -65,7 +69,8 @@ export class CombatHud {
     const tag = text(width / 2, height / 2 - 76, 14, "#eabe78")
       .setText("OPERATION 01   /   DEBRIEF").setOrigin(0.5);
     this.resultTitle = text(width / 2, height / 2 - 16, 37).setOrigin(0.5);
-    this.resultDetails = text(width / 2, height / 2 + 33, 19, "#b4c6c9").setOrigin(0.5);
+    this.resultDetails = text(width / 2, height / 2 + 31, 16, "#b4c6c9")
+      .setAlign("center").setLineSpacing(5).setOrigin(0.5);
     this.resultAction = text(width / 2, height / 2 + 79, 14, "#8cddc9").setOrigin(0.5);
     this.result = scene.add.container(0, 0, [
       backdrop, sheet, accent, tag, this.resultTitle, this.resultDetails, this.resultAction,
@@ -78,21 +83,17 @@ export class CombatHud {
     this.result.setVisible(false);
   }
 
-  hide() {
-    this.layer.setVisible(false);
-    this.result.setVisible(false);
-  }
-
   render(state: HudState) {
     if (this.previous && (Object.keys(state) as (keyof HudState)[])
       .every((key) => this.previous?.[key] === state[key])) return;
     this.previous = state;
     this.health.setText(`${state.health} HP`);
-    this.fighter.setText(`${state.fighter}   /   ${state.crew}`);
+    this.fighter.setText(state.fighter);
     this.loadout.setText(state.weapon.toUpperCase());
     this.score.setText(`${state.points} PTS   /   ${state.kills} CLEARED`);
     this.objective.setText(state.objective);
-    this.prompt.setText(state.alive ? state.prompt : "YOU’RE DOWN   /   YOUR CREW CAN STILL FINISH");
+    this.dispatch.setText(state.dispatch);
+    this.prompt.setText(state.alive ? state.prompt : "GRAHAM IS DOWN");
     this.boss.setText(state.boss);
 
     const g = this.panels.clear();
@@ -117,8 +118,9 @@ export class CombatHud {
 
   finish(won: boolean, points: number, kills: number, action: string) {
     this.layer.setVisible(false);
-    this.resultTitle.setText(won ? "MEGHAN RESCUED" : "CREW OVERRUN");
-    this.resultDetails.setText(`${points} POINTS   /   ${kills} CLEARED`);
+    this.resultTitle.setText(won ? "MEGHAN RESCUED" : "GRAHAM OVERRUN");
+    const ending = won ? "Sam: I see the van. You’re both clear." : "The rescue is still ahead.";
+    this.resultDetails.setText(`${ending}\n${points} POINTS   /   ${kills} CLEARED`);
     this.resultAction.setText(action);
     this.result.setVisible(true);
   }

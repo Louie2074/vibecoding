@@ -1,12 +1,10 @@
 import { moveInCity } from "./cityMap.js";
 
 export const MOVEMENT_STEP = 1 / 60;
-export const MAX_PENDING_INPUTS = 24;
 
 export const JUMP_SECONDS = 0.65;
-export type Pose = { x: number; y: number; angle: number; airTime?: number };
+export type Pose = { x: number; y: number; angle: number; pitch?: number; airTime?: number };
 export type PlayerInput = { forward: number; strafe: number; turn: number; jump?: boolean };
-export type MovementCommand = PlayerInput & { sequence: number };
 
 export function jumpHeight(airTime = 0) {
   const phase = airTime / JUMP_SECONDS;

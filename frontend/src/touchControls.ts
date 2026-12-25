@@ -1,8 +1,6 @@
 type Phase = "menu" | "playing" | "finished";
-type CrewState = "available" | "selected" | "taken";
 type Vector = { x: number; y: number };
 type Actions = {
-  select: (index: number) => void;
   start: () => void;
   pickup: () => void;
   fire: () => void;
@@ -67,36 +65,20 @@ export class TouchControls {
   private readonly shell = document.querySelector<HTMLElement>("#game-shell")!;
   private readonly root = this.shell.querySelector<HTMLElement>("#touch-ui")!;
   private readonly phases = [...this.root.querySelectorAll<HTMLElement>("[data-phase-panel]")];
-  private readonly connection = this.root.querySelector<HTMLElement>("[data-connection]")!;
   private readonly status = this.root.querySelector<HTMLElement>("[data-combat-status]")!;
-  private readonly start = this.root.querySelector<HTMLButtonElement>("[data-start]")!;
   private readonly pickup = this.root.querySelector<HTMLButtonElement>("[data-pickup]")!;
   private readonly fireButton = this.root.querySelector<HTMLButtonElement>("[data-fire]")!;
   private readonly jumpButton = this.root.querySelector<HTMLButtonElement>("[data-jump]")!;
   private readonly events = new AbortController();
   private readonly move: Stick;
   private readonly turn: Stick;
-  private readonly crew: { button: HTMLButtonElement; status: HTMLSpanElement }[];
   private firingPointer?: number;
 
-  constructor(labels: string[], actions: Actions) {
+  constructor(actions: Actions) {
     const { signal } = this.events;
     this.move = new Stick(this.root.querySelector<HTMLElement>("[data-move]")!, signal);
     this.turn = new Stick(this.root.querySelector<HTMLElement>("[data-turn]")!, signal, true);
-    const list = this.root.querySelector<HTMLElement>("[data-crew]")!;
-    this.crew = labels.map((label, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.disabled = true;
-      const status = document.createElement("span");
-      button.append(status);
-      button.addEventListener("click", () => actions.select(index), { signal });
-      return { button, status };
-    });
-    list.replaceChildren(...this.crew.map(({ button }) => button));
-
-    this.start.addEventListener("click", actions.start, { signal });
+    this.root.querySelector("[data-start]")!.addEventListener("click", actions.start, { signal });
     this.root.querySelector("[data-retry]")!.addEventListener("click", actions.start, { signal });
     this.pickup.addEventListener("click", actions.pickup, { signal });
     this.jumpButton.addEventListener("click", actions.jump, { signal });
@@ -131,19 +113,8 @@ export class TouchControls {
     for (const panel of this.phases) panel.hidden = panel.dataset.phasePanel !== phase;
   }
 
-  updateLobby(message: string, states: CrewState[], connected: boolean) {
-    if (this.connection.textContent !== message) this.connection.textContent = message;
-    this.start.disabled = !connected || !states.includes("selected");
-    states.forEach((state, index) => {
-      const { button, status } = this.crew[index];
-      button.disabled = !connected || state === "taken";
-      button.setAttribute("aria-pressed", String(state === "selected"));
-      status.textContent = state === "taken" ? "In use" : state === "selected" ? "Selected" : "Available";
-    });
-  }
-
   updateCombat(text: string, alive: boolean, action?: string) {
-    const status = alive ? text : "You’re down. Your crew can still keep going.";
+    const status = alive ? text : "Graham is down.";
     if (this.status.textContent !== status) this.status.textContent = status;
     const label = action ?? "Pick up";
     if (this.pickup.textContent !== label) this.pickup.textContent = label;
