@@ -17,6 +17,10 @@ export function stickVector(x: number, y: number): Vector {
   return { x: x * scale, y: y * scale };
 }
 
+export function acceptsMouseCombat(touchLayout: boolean, target: EventTarget | null, canvas: EventTarget) {
+  return !touchLayout && target === canvas;
+}
+
 class Stick {
   private pointer?: number;
   vector = CENTER;
@@ -77,7 +81,7 @@ export class TouchControls {
   constructor(actions: Actions) {
     const { signal } = this.events;
     this.move = new Stick(this.root.querySelector<HTMLElement>("[data-move]")!, signal);
-    this.turn = new Stick(this.root.querySelector<HTMLElement>("[data-turn]")!, signal, true);
+    this.turn = new Stick(this.root.querySelector<HTMLElement>("[data-turn]")!, signal);
     this.root.querySelector("[data-start]")!.addEventListener("click", actions.start, { signal });
     this.root.querySelector("[data-retry]")!.addEventListener("click", actions.start, { signal });
     this.pickup.addEventListener("click", actions.pickup, { signal });
@@ -106,7 +110,12 @@ export class TouchControls {
   }
 
   get input() {
-    return { forward: -this.move.vector.y, strafe: this.move.vector.x, turn: this.turn.vector.x };
+    return {
+      forward: -this.move.vector.y,
+      strafe: this.move.vector.x,
+      turn: this.turn.vector.x,
+      look: -this.turn.vector.y,
+    };
   }
 
   get firing() {

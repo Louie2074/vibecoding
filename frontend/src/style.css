@@ -199,6 +199,9 @@ html, body, #game-shell, #game {
 #hud[data-touch="true"] .hud-weapon { left: 226px; right: auto; }
 #hud[data-touch="true"] .hud-radio { top: 148px; }
 
+#hud[data-touch="true"] .hud-panel [data-health],
+#hud[data-touch="true"] .hud-weapon [data-weapon] { font-size: 22px; }
+
 #touch-ui, #touch-ui [hidden] {
   display: none;
 }
@@ -265,6 +268,10 @@ html, body, #game-shell, #game {
 .briefing-copy ol {
   padding: 0 0 0 22px;
   color: #e0ceb2;
+}
+
+#briefing {
+  scroll-padding-top: 12px;
 }
 
 #briefing button {

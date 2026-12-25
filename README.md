@@ -60,6 +60,6 @@ npm run build
 - `shared/` contains the city map, movement, mission constants, and weapon stats.
 - `assets/references/` contains the user-supplied source images.
 
-Agent build notes are in [AGENTS.md](AGENTS.md). Agents commit on `main` and
-push straight to `origin/main`. Vercel serves the static build from
-`frontend/dist`.
+Agent build notes are in [AGENTS.md](AGENTS.md). After finishing a change,
+agents commit on `main` and push straight to `origin/main`. Vercel serves the
+static build from `frontend/dist`.

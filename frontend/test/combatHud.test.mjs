@@ -18,6 +18,16 @@ test("touch combat HUD lifts health and weapons above the landscape stick zone",
   assert.ok(layout.dispatch.y > layout.healthPanel.y + layout.healthPanel.h);
 });
 
+test("phone-width touch HUD keeps health, weapon, and minimap on screen", () => {
+  const layout = combatHudLayout(390, 534, true);
+  assert.ok(layout.healthPanel.x >= 0);
+  assert.ok(layout.weaponPanel.x + layout.weaponPanel.w <= 390);
+  assert.ok(layout.healthPanel.x + layout.healthPanel.w <= layout.weaponPanel.x);
+  assert.ok(layout.minimap.x + layout.minimap.w <= 390);
+  assert.ok(layout.mission.x + layout.mission.w <= layout.minimap.x);
+  assert.ok(layout.healthPanel.y >= layout.minimap.y + layout.minimap.h);
+});
+
 test("combat HUD layout scales with a sharper 1920 by 1080 view", () => {
   const layout = combatHudLayout(1920, 1080, false);
   assert.equal(layout.healthPanel.y, 908);

@@ -39,7 +39,7 @@ import { ALLIES, Campaign } from "./Campaign";
 import { CombatHud } from "./scenes/CombatHud";
 import { WeaponAudio } from "./scenes/WeaponAudio";
 import { shortestAngle, smoothPose } from "./scenes/smoothPose";
-import { TouchControls } from "./touchControls";
+import { acceptsMouseCombat, TouchControls } from "./touchControls";
 import { createBossShot, createPerson, createPickup, createSaberPickup, groundedY, loadCharacters, zombieId, type CharacterId } from "./game/actors";
 import { buildCity } from "./game/city";
 import { Minimap } from "./game/minimap";
@@ -117,6 +117,8 @@ class Game {
       if (this.briefing.returnValue === "start") this.startGame();
     }, { once: true });
     this.briefing.showModal();
+    this.briefing.scrollTop = 0;
+    this.briefing.querySelector("button")?.focus({ preventScroll: true });
   }
 
   startGame() {
@@ -172,20 +174,24 @@ class Game {
       if (this.mode === "playing" && event.key === KEY_E) this.interact();
     });
     mouse.on(Mouse.EVENT_MOUSEMOVE, (event) => {
-      if (this.mode !== "playing") return;
+      if (this.mode !== "playing" || !acceptsMouseCombat(this.touchLayout.matches, event.event.target, canvas)) return;
       const player = this.campaign.graham;
       player.angle = shortestAngle(player.angle + event.dx * LOOK_SENSITIVITY);
       player.pitch = clamp(player.pitch - event.dy * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
     });
     mouse.on(Mouse.EVENT_MOUSEDOWN, (event) => {
       if (this.mode !== "playing" || event.button !== MOUSEBUTTON_LEFT) return;
+      if (!acceptsMouseCombat(this.touchLayout.matches, event.event.target, canvas)) return;
       this.pointerFiring = true;
       this.fire();
       if (Mouse.isPointerLocked()) return;
       mouse.enablePointerLock();
     });
-    window.addEventListener("pointerup", (event) => {
-      if (event.pointerType === "mouse") this.pointerFiring = false;
+    window.addEventListener("pointerup", () => {
+      this.pointerFiring = false;
+    }, { signal });
+    window.addEventListener("pointercancel", () => {
+      this.pointerFiring = false;
     }, { signal });
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement !== canvas) this.clearInput();
@@ -224,6 +230,7 @@ class Game {
     if (this.app.graphicsDevice.canvas.clientWidth !== width || this.app.graphicsDevice.canvas.clientHeight !== height) {
       this.app.resizeCanvas(width, height);
     }
+    this.hud.layout(width, height);
     if (this.mode !== "playing") {
       this.placeCamera(this.campaign.graham);
       return;
@@ -241,6 +248,10 @@ class Game {
     if (this.campaign.graham.health < this.lastHealth) this.hurtFlash = 0.32;
     this.lastHealth = this.campaign.graham.health;
     if (this.pointerFiring || this.touch.firing) this.fire();
+    if (this.touchLayout.matches) {
+      const look = this.touch.input.look;
+      this.campaign.graham.pitch = clamp((this.campaign.graham.pitch ?? 0) + look * delta * 2.2, -MAX_PITCH, MAX_PITCH);
+    }
     this.placeCamera(this.campaign.graham);
     this.syncActors(delta);
     this.drawViewmodel();

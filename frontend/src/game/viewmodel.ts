@@ -47,8 +47,22 @@ function material(color: Color, gloss = 0.28) {
   mat.gloss = gloss;
   mat.metalness = 0;
   mat.useMetalness = false;
+  mat.depthTest = false;
   mat.update();
   return mat;
+}
+
+function drawOnTop(root: Entity) {
+  for (const render of root.findComponents("render")) {
+    for (const mesh of render.meshInstances) {
+      const source = mesh.material;
+      if (!(source instanceof StandardMaterial)) continue;
+      const mat = source.clone();
+      mat.depthTest = false;
+      mat.update();
+      mesh.material = mat;
+    }
+  }
 }
 
 function part(
@@ -132,6 +146,7 @@ export class Viewmodel {
       gun.name = `${id}-mesh`;
       gun.setLocalScale(pose.scale, pose.scale, pose.scale);
       holder.addChild(gun);
+      drawOnTop(gun);
       this.root.addChild(holder);
       this.guns.set(id, holder);
 
@@ -148,6 +163,7 @@ export class Viewmodel {
     const blade = createLightsaber();
     blade.setLocalScale(saberPose.scale, saberPose.scale, saberPose.scale);
     saber.addChild(blade);
+    drawOnTop(blade);
     this.root.addChild(saber);
     this.guns.set("lightsaber", saber);
 

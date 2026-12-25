@@ -59,8 +59,9 @@ local environment files, dependencies, and build outputs out of commits.
 
 ## Git
 
-Work on `main`. Commit on `main` and push straight to `origin/main`. Keep every
-change on that branch.
+Work on `main`. After finishing a change, commit it on `main` and push straight
+to `origin/main`. Keep every change on that branch. Do not wait for a separate
+push request.
 
 ## Architecture
 

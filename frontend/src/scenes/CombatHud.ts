@@ -18,18 +18,29 @@ type Panel = { x: number; y: number; w: number; h: number };
 export function combatHudLayout(width: number, height: number, touch: boolean) {
   const s = width / 960;
   if (touch) {
+    const compact = width < 720 || height < 480;
+    const left = compact ? 12 : 24;
+    const top = compact ? (width < 500 ? 92 : 64) : 76;
+    const panelW = compact ? Math.min(168, Math.floor((width - 36) / 2)) : 190;
+    const panelH = compact ? 62 : 66;
+    const gap = compact ? 8 : 12;
+    const minimapW = compact ? 92 : 160;
+    const minimapH = compact ? 74 : 130;
+    const missionW = Math.min(compact ? 210 : 280, width - minimapW - left - 16);
     return {
-      healthPanel: { x: 24 * s, y: 76 * s, w: 190 * s, h: 66 * s } satisfies Panel,
-      weaponPanel: { x: 226 * s, y: 76 * s, w: 190 * s, h: 66 * s } satisfies Panel,
-      health: { x: 34 * s, y: 96 * s },
-      fighter: { x: 35 * s, y: 85 * s },
-      loadout: { x: 236 * s, y: 97 * s },
-      score: { x: 236 * s, y: 124 * s },
-      equipped: { x: 236 * s, y: 85 * s },
-      ammo: { x: 396 * s, y: 98 * s },
-      dispatch: { x: 100 * s, y: 156 * s },
-      boss: { x: width / 2, y: 204 * s },
-      radio: { x: 26 * s, y: 148 * s, size: 34 * s },
+      healthPanel: { x: left, y: top, w: panelW, h: panelH } satisfies Panel,
+      weaponPanel: { x: left + panelW + gap, y: top, w: panelW, h: panelH } satisfies Panel,
+      health: { x: left + 10, y: top + 20 },
+      fighter: { x: left + 11, y: top + 9 },
+      loadout: { x: left + panelW + gap + 10, y: top + 21 },
+      score: { x: left + panelW + gap + 10, y: top + 48 },
+      equipped: { x: left + panelW + gap + 10, y: top + 9 },
+      ammo: { x: left + panelW + gap + panelW - 20, y: top + 22 },
+      dispatch: { x: left + 76, y: top + panelH + 14 },
+      boss: { x: width / 2, y: top + panelH + 48 },
+      radio: { x: left + 2, y: top + panelH + 8, size: compact ? 28 : 34 },
+      minimap: { x: width - minimapW - (compact ? 10 : 16), y: compact ? 10 : 16, w: minimapW, h: minimapH } satisfies Panel,
+      mission: { x: left, y: compact ? 10 : 18, w: missionW, h: 52 } satisfies Panel,
     };
   }
   const bottom = height - 86 * s;
@@ -45,6 +56,8 @@ export function combatHudLayout(width: number, height: number, touch: boolean) {
     dispatch: { x: 100 * s, y: 84 * s },
     boss: { x: width / 2, y: 33 * s },
     radio: { x: 26 * s, y: 76 * s, size: 34 * s },
+    minimap: { x: width - 176 * s, y: 16 * s, w: 160 * s, h: 130 * s } satisfies Panel,
+    mission: { x: 24 * s, y: 18 * s, w: 280 * s, h: 52 * s } satisfies Panel,
   };
 }
 
@@ -66,6 +79,30 @@ export class CombatHud {
     this.touch = touch;
     this.root.dataset.touch = String(touch);
     this.previous = undefined;
+  }
+
+  layout(width: number, height: number) {
+    const layout = combatHudLayout(width, height, this.touch);
+    const place = (selector: string, panel: Panel) => {
+      const element = this.root.querySelector<HTMLElement>(selector);
+      if (!element) return;
+      element.style.left = `${panel.x}px`;
+      element.style.top = `${panel.y}px`;
+      element.style.width = `${panel.w}px`;
+      element.style.right = "auto";
+      element.style.bottom = "auto";
+      if (selector === "#minimap") element.style.height = `${panel.h}px`;
+    };
+    place(".hud-mission", layout.mission);
+    place(".hud-health", layout.healthPanel);
+    place(".hud-weapon", layout.weaponPanel);
+    place("#minimap", layout.minimap);
+    const radio = this.root.querySelector<HTMLElement>(".hud-radio");
+    if (radio) {
+      radio.style.top = `${layout.radio.y}px`;
+      radio.style.left = `${layout.radio.x}px`;
+      radio.style.maxWidth = `${this.touch ? Math.min(340, Math.max(160, width * 0.42)) : Math.max(180, width - layout.radio.x - 220)}px`;
+    }
   }
 
   start() {
