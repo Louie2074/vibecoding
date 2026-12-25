@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "phaser": "^4.3.0"
+    "playcanvas": "^2.25.0"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

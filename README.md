@@ -11,6 +11,9 @@ to Aiden’s getaway van.
 - **Sam Elstad** guides Graham by radio and warns him when Epstein enters.
 - **Aiden Regan** waits with the van and gets Graham and Meghan out.
 
+Rifle, SMG, and lightsaber pickups are on the streets. The lightsaber is a
+short-range melee weapon.
+
 ## Play
 
 Use **WASD** to move and the **trackpad or mouse** to look. Press **Space** to
@@ -35,12 +38,28 @@ npm run dev
 ```
 
 Open the URL printed by Vite, normally [localhost:5173](http://localhost:5173).
-The campaign runs locally in the browser. Run `npm test`, `npm run typecheck`,
-and `npm run build` from the repository root.
+The campaign runs locally in the browser.
 
-- `frontend/` contains the Phaser scene, local campaign simulation, artwork,
-  audio, and touch input.
+From the repository root:
+
+```sh
+npm test
+npm run typecheck
+npm run build
+```
+
+`npm run build` writes the static site to `frontend/dist`.
+
+## Project layout
+
+- `frontend/src/Campaign.ts` runs the mission simulation.
+- `frontend/src/main.ts` starts PlayCanvas, input, HUD, and the held weapon.
+- `frontend/src/game/` builds the city, characters, minimap, and viewmodel.
+- `frontend/src/scenes/` draws the combat HUD and plays weapon audio.
+- `frontend/public/` holds models, textures, and gun audio.
 - `shared/` contains the city map, movement, mission constants, and weapon stats.
 - `assets/references/` contains the user-supplied source images.
 
-Vercel serves the static build from `frontend/dist`.
+Agent build notes are in [AGENTS.md](AGENTS.md). Agents commit on `main` and
+push straight to `origin/main`. Vercel serves the static build from
+`frontend/dist`.

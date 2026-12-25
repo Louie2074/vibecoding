@@ -1,0 +1,87 @@
+import { CITY_MAP, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
+import { MEGHAN } from "../../../shared/campaign";
+import { EPSTEIN } from "../../../shared/enemies";
+import { weaponStats } from "../../../shared/weapons";
+import { ALLIES, type Campaign } from "../Campaign";
+
+const SCALE = 4;
+
+function streetColor(x: number, y: number) {
+  const kind = streetKind(x, y);
+  if (kind === "park") return "#829c6e";
+  if (kind === "paving") return "#a9a49a";
+  return "#666d71";
+}
+
+export class Minimap {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+
+  constructor() {
+    this.canvas = document.querySelector("#minimap")!;
+    this.ctx = this.canvas.getContext("2d")!;
+    this.canvas.width = CITY_MAP[0].length * SCALE;
+    this.canvas.height = CITY_MAP.length * SCALE;
+  }
+
+  setVisible(visible: boolean) {
+    this.canvas.hidden = !visible;
+  }
+
+  draw(campaign: Campaign) {
+    const { ctx } = this;
+    ctx.fillStyle = "#192332";
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    CITY_MAP.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        ctx.fillStyle = row[x] === "0" ? streetColor(x + 0.5, y + 0.5) : "#394858";
+        ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
+      }
+    });
+    ctx.fillStyle = "#ea8954";
+    for (const gate of ZOMBIE_GATES) ctx.fillRect(gate.x * SCALE, gate.y * SCALE, SCALE, SCALE);
+    ctx.fillStyle = "#68d8db";
+    for (const ally of Object.values(ALLIES)) {
+      ctx.beginPath();
+      ctx.arc(ally.x * SCALE, ally.y * SCALE, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const pickup of campaign.weaponPickups.values()) {
+      ctx.fillStyle = `#${weaponStats(pickup.weaponType).color.toString(16).padStart(6, "0")}`;
+      ctx.fillRect(pickup.x * SCALE - 2, pickup.y * SCALE - 2, 4, 4);
+    }
+    const boss = campaign.zombies.get(EPSTEIN.id);
+    if (boss) {
+      ctx.fillStyle = "#fb688a";
+      ctx.beginPath();
+      ctx.arc(boss.x * SCALE, boss.y * SCALE, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#ff7a3a";
+    for (const shot of campaign.projectiles) {
+      ctx.beginPath();
+      ctx.arc(shot.x * SCALE, shot.y * SCALE, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (campaign.stage === "extract") {
+      ctx.fillStyle = "#bdf894";
+      ctx.fillRect(ALLIES.aiden.x * SCALE - 3, ALLIES.aiden.y * SCALE - 3, 6, 6);
+    } else if (campaign.meghanLocated) {
+      ctx.fillStyle = campaign.stage === "rescue" ? "#bdf894" : "#639a71";
+      ctx.beginPath();
+      ctx.arc(MEGHAN.x * SCALE, MEGHAN.y * SCALE, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const camera = campaign.graham;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(camera.x * SCALE, camera.y * SCALE, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(camera.x * SCALE, camera.y * SCALE);
+    ctx.lineTo(camera.x * SCALE + 7 * Math.cos(camera.angle), camera.y * SCALE + 7 * Math.sin(camera.angle));
+    ctx.stroke();
+  }
+}

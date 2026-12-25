@@ -1,17 +1,21 @@
-import Phaser from "phaser";
+import {
+  Entity,
+  type AppBase,
+  type Asset,
+} from "playcanvas";
 import { shouldResumeAudio } from "../audioUnlock";
+import { loadAsset } from "../game/assets";
 
-const GAIN = { pistol: 0.42, shotgun: 0.43, rifle: 0.39, smg: 0.24 } as const;
+const GAIN = { pistol: 0.78, shotgun: 0.82, rifle: 0.76, smg: 0.62, lightsaber: 0.7 } as const;
 const MUTE_KEY = "after-the-sirens:mute";
 
 export class WeaponAudio {
-  static preload(scene: Phaser.Scene) {
-    for (const weapon of Object.keys(GAIN)) {
-      scene.load.audio(`fire-${weapon}`, `${import.meta.env.BASE_URL}audio/kenney/${weapon}.mp3`, { instances: 8 });
-    }
-  }
+  private muted = false;
+  private readonly abort = new AbortController();
+  private readonly source: Entity;
+  private readonly assets = new Map<string, Asset<"audio">>();
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(private readonly app: AppBase) {
     const button = document.querySelector<HTMLButtonElement>("#sound-toggle")!;
     let saved = false;
     try {
@@ -20,23 +24,22 @@ export class WeaponAudio {
       // Sound still works when browser storage is unavailable.
     }
     const apply = (muted: boolean) => {
-      scene.sound.setMute(muted);
+      this.muted = muted;
+      if (this.app.soundManager) this.app.soundManager.volume = muted ? 0 : 1;
       button.setAttribute("aria-pressed", String(muted));
       button.textContent = muted ? "Sound off" : "Sound on";
     };
     const toggle = () => {
-      const muted = !scene.sound.mute;
-      apply(muted);
+      apply(!this.muted);
       try {
-        localStorage.setItem(MUTE_KEY, String(muted));
+        localStorage.setItem(MUTE_KEY, String(this.muted));
       } catch {
         // Keep the preference for this page even when storage is blocked.
       }
     };
     apply(saved);
     button.hidden = false;
-    const gestures = new AbortController();
-    const { signal } = gestures;
+    const { signal } = this.abort;
     button.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       toggle();
@@ -45,50 +48,36 @@ export class WeaponAudio {
       if (event.detail === 0) toggle();
     }, { signal });
     const resume = () => {
-      this.unlock();
+      const context = this.app.soundManager?.context;
+      if (context && shouldResumeAudio(context.state)) void this.app.soundManager?.resume();
     };
     for (const event of ["pointerdown", "touchend", "keydown"]) {
       document.addEventListener(event, resume, { capture: true, passive: true, signal });
     }
-    scene.events.once("shutdown", () => {
-      gestures.abort();
-      button.hidden = true;
-    });
+    this.source = new Entity("weapon-audio");
+    this.source.addComponent("sound");
+    this.app.root.addChild(this.source);
+    void this.load();
   }
 
   playShot(type?: string) {
     const weapon = type && Object.hasOwn(GAIN, type) ? type as keyof typeof GAIN : "pistol";
-    const key = `fire-${weapon}`;
-    const sound = this.scene.sound;
-    if (sound.mute || !this.scene.cache.audio.exists(key)) return;
-    if (sound instanceof Phaser.Sound.WebAudioSoundManager) {
-      const play = () => {
-        if (sound.mute || sound.context.state !== "running") return;
-        // An AudioBuffer is reusable, but each shot needs a new voice.
-        const source = sound.context.createBufferSource();
-        source.buffer = this.scene.cache.audio.get(key);
-        const gain = sound.context.createGain();
-        gain.gain.value = GAIN[weapon];
-        source.connect(gain);
-        gain.connect(sound.masterVolumeNode);
-        source.onended = () => { source.disconnect(); gain.disconnect(); };
-        source.start();
-      };
-      if (sound.context.state === "running") {
-        play();
-        return;
-      }
-      if (!shouldResumeAudio(sound.context.state)) return;
-      void sound.context.resume().then(play).catch(() => {});
-      return;
+    const asset = this.assets.get(weapon);
+    if (this.muted || !asset || !this.source.sound) return;
+    if (!this.source.sound.slot(weapon)) {
+      this.source.sound.addSlot(weapon, { asset: asset.id, volume: GAIN[weapon], overlap: true });
     }
-    if (!sound.locked) sound.play(key, { volume: GAIN[weapon] });
+    this.source.sound.play(weapon);
   }
 
-  private unlock() {
-    const sound = this.scene.sound;
-    if (sound instanceof Phaser.Sound.WebAudioSoundManager && shouldResumeAudio(sound.context.state)) {
-      void sound.context.resume().catch(() => {});
-    }
+  destroy() {
+    this.abort.abort();
+  }
+
+  private async load() {
+    await Promise.all(Object.keys(GAIN).map(async (weapon) => {
+      const asset = await loadAsset(this.app, `${import.meta.env.BASE_URL}audio/guns/${weapon}.mp3`, "audio");
+      this.assets.set(weapon, asset);
+    }));
   }
 }

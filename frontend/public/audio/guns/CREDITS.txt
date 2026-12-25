@@ -1,0 +1,13 @@
+The Free Firearm Sound Library — Prepared SFX Library, CC0 1.0
+Authors: Ben Jaszczak, Brian Nelson, Kevin Heras, and Matthew Nanney
+Source: https://opengameart.org/content/the-free-firearm-sound-library
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+The clips are single near-distance shots cut from the prepared recordings,
+then loudness-normalized and encoded as MP3:
+  pistol.mp3   ← Walther PPQ/X_39P.wav
+  shotgun.mp3  ← Nova/O_21P.wav
+  rifle.mp3    ← AR-15/D_32P.wav
+  smg.mp3      ← Carl Gustav M45/G_31P.wav
+
+lightsaber.mp3 is an original swing whoosh generated for this campaign.

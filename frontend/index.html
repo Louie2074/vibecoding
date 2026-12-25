@@ -8,7 +8,44 @@
   </head>
   <body>
     <main id="game-shell" data-phase="menu" aria-label="After the Sirens single-player game">
-      <div id="game" aria-label="Game view"></div>
+      <div id="game" aria-label="Game view">
+        <canvas id="application"></canvas>
+        <div id="hud" hidden>
+          <div class="hud-mission">
+            <p class="hud-kicker">OPERATION 01   /   MEGHAN</p>
+            <p data-objective></p>
+          </div>
+          <div class="hud-radio">
+            <img data-radio alt="Sam Elstad" />
+            <p data-dispatch></p>
+          </div>
+          <div class="hud-panel hud-health">
+            <p data-fighter>GRAHAM</p>
+            <p data-health>100 HP</p>
+            <span class="hud-bar"><span data-health-bar></span></span>
+          </div>
+          <div class="hud-panel hud-weapon" data-weapon-panel>
+            <p>EQUIPPED</p>
+            <p data-weapon>PISTOL</p>
+            <p data-score></p>
+          </div>
+          <div class="hud-boss" data-boss-panel hidden>
+            <p data-boss></p>
+            <span class="hud-bar"><span data-boss-bar></span></span>
+          </div>
+          <p class="hud-prompt" data-prompt></p>
+          <canvas id="minimap" hidden></canvas>
+          <div id="muzzle-flash" hidden></div>
+          <div id="hurt-flash" hidden></div>
+          <div id="crosshair" hidden></div>
+          <div class="hud-result" data-result hidden>
+            <p class="hud-kicker">OPERATION 01   /   DEBRIEF</p>
+            <h2 data-result-title></h2>
+            <p data-result-details></p>
+            <p data-result-action></p>
+          </div>
+        </div>
+      </div>
       <section id="touch-ui" aria-label="Touch controls">
         <div class="touch-lobby" data-phase-panel="menu">
           <button type="button" class="touch-primary" data-start>Start campaign</button>

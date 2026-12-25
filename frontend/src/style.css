@@ -24,14 +24,180 @@ html, body, #game-shell, #game {
 }
 
 #game {
+  position: relative;
   min-height: 0;
   overflow: hidden;
   touch-action: none;
 }
 
-#game canvas {
+#application {
+  display: block;
+  width: 100%;
+  height: 100%;
   image-rendering: auto;
 }
+
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #f4f7f6;
+  font-weight: 700;
+}
+
+#hud[hidden] { display: none; }
+
+.hud-mission, .hud-panel, .hud-boss, .hud-result, .hud-radio {
+  position: absolute;
+  background: #111923eb;
+}
+
+.hud-mission {
+  top: 18px;
+  left: 24px;
+  padding: 8px 14px 10px 16px;
+  border-left: 3px solid #eabe78;
+}
+
+.hud-kicker { margin: 0; color: #eabe78; font-size: 11px; letter-spacing: 0.08em; }
+.hud-mission p, .hud-panel p, .hud-boss p, .hud-radio p, .hud-result p, .hud-result h2 { margin: 0; }
+.hud-mission [data-objective] { margin-top: 4px; font-size: 15px; }
+
+.hud-radio {
+  top: 76px;
+  left: 24px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: min(640px, calc(100% - 220px));
+  padding: 6px 10px;
+  background: transparent;
+}
+
+.hud-radio img {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  background: #111923;
+}
+
+.hud-radio p {
+  color: #d5ece6;
+  font-size: 14px;
+  text-shadow: 0 0 4px #111923;
+}
+
+.hud-panel {
+  bottom: 20px;
+  width: 190px;
+  min-height: 66px;
+  padding: 8px 12px 12px;
+}
+
+.hud-health { left: 24px; }
+.hud-weapon { right: 24px; border-top: 3px solid #e5eee3; }
+.hud-panel [data-fighter], .hud-weapon > p:first-child { color: #b4c6c9; font-size: 11px; }
+.hud-panel [data-health], .hud-weapon [data-weapon] { font-size: 26px; }
+.hud-panel [data-score] { color: #eabe78; font-size: 12px; }
+
+.hud-bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  background: #3b4a56;
+}
+
+.hud-bar span { display: block; height: 100%; background: #8cddc9; }
+
+.hud-boss {
+  top: 18px;
+  left: 50%;
+  width: 246px;
+  padding: 8px 10px;
+  transform: translateX(-50%);
+  text-align: center;
+  color: #ffdce4;
+}
+
+.hud-boss .hud-bar span { background: #fb688a; }
+
+.hud-prompt {
+  position: absolute;
+  left: 50%;
+  top: 63%;
+  margin: 0;
+  transform: translateX(-50%);
+  text-shadow: 0 0 6px #111923;
+}
+
+#minimap {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 160px;
+  height: 130px;
+  border: 6px solid #192332f0;
+  border-radius: 8px;
+}
+
+#muzzle-flash {
+  position: absolute;
+  right: 28%;
+  bottom: 28%;
+  width: 54px;
+  height: 28px;
+  background: radial-gradient(circle, #ffedb8, #ffb15100 70%);
+}
+
+#hurt-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at center, #ff2a2a00 28%, #d01414b8 100%),
+    #c4101044;
+}
+
+#crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+}
+
+#crosshair::before, #crosshair::after {
+  content: "";
+  position: absolute;
+  background: #e5eee3;
+}
+
+#crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+#crosshair::after { top: 10px; left: 0; width: 22px; height: 2px; }
+#crosshair.hit::before, #crosshair.hit::after { background: #ff7766; }
+
+.hud-result {
+  left: 50%;
+  top: 50%;
+  width: min(460px, calc(100% - 32px));
+  padding: 22px 24px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  border-top: 4px solid #8cddc9;
+}
+
+.hud-result h2 { margin: 12px 0; font-size: 34px; }
+.hud-result [data-result-action] { margin-top: 12px; color: #8cddc9; }
+
+#hud[data-touch="true"] .hud-health,
+#hud[data-touch="true"] .hud-weapon {
+  top: 76px;
+  bottom: auto;
+}
+
+#hud[data-touch="true"] .hud-weapon { left: 226px; right: auto; }
+#hud[data-touch="true"] .hud-radio { top: 148px; }
 
 #touch-ui, #touch-ui [hidden] {
   display: none;

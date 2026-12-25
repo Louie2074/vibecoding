@@ -1,17 +1,28 @@
-const WIDTH = 32;
-const HEIGHT = 28;
+export const CITY_WIDTH = 64;
+export const CITY_HEIGHT = 52;
+
+const BLOCK_COLS = [[2, 6], [10, 15], [19, 24], [28, 33], [37, 42], [46, 51], [55, 62]] as const;
+const BLOCK_ROWS = [[2, 6], [10, 14], [18, 23], [27, 32], [36, 41], [45, 50]] as const;
+const BLOCK_TILES = ["2", "3", "4"] as const;
+
+export const STREETS = {
+  horizontal: [[6, 10], [14, 18], [23, 27], [32, 36], [41, 45]],
+  vertical: [[6, 10], [15, 19], [24, 28], [33, 37], [42, 46], [51, 55]],
+} as const;
+
+export const PARK = { left: 10, top: 18, right: 15, bottom: 23 } as const;
 
 // Coordinates are tile edges; the outer rim encloses a grid of city blocks.
-const BUILDINGS = [
-  [3, 2, 6, 6, "2"], [2, 10, 6, 14, "3"], [2, 18, 6, 23, "4"],
-  [10, 2, 15, 6, "4"], [10, 10, 14, 13, "2"], [11, 19, 15, 22, "3"],
-  [19, 2, 24, 6, "3"], [19, 10, 24, 14, "4"], [20, 18, 24, 23, "2"],
-  [27, 2, 30, 6, "2"], [27, 10, 30, 14, "3"], [27, 19, 30, 23, "4"],
-] as const;
+export const BUILDINGS = BLOCK_ROWS.flatMap((row, rowIndex) =>
+  BLOCK_COLS.flatMap((col, colIndex) => {
+    if (col[0] === PARK.left && row[0] === PARK.top) return [];
+    return [[col[0], row[0], col[1], row[1], BLOCK_TILES[(rowIndex + colIndex) % 3]] as const];
+  }),
+);
 
-export const CITY_MAP = Array.from({ length: HEIGHT }, (_, y) =>
-  Array.from({ length: WIDTH }, (_, x) => {
-    if (!x || !y || x === WIDTH - 1 || y === HEIGHT - 1) return "1";
+export const CITY_MAP = Array.from({ length: CITY_HEIGHT }, (_, y) =>
+  Array.from({ length: CITY_WIDTH }, (_, x) => {
+    if (!x || !y || x === CITY_WIDTH - 1 || y === CITY_HEIGHT - 1) return "1";
     return BUILDINGS.find(([left, top, right, bottom]) =>
       x >= left && x < right && y >= top && y < bottom,
     )?.[4] ?? "0";
@@ -24,12 +35,28 @@ export const ZOMBIE_GATES = [
   { x: 5, y: 4, dx: 1, dy: 0 },
   { x: 19, y: 11, dx: -1, dy: 0 },
   { x: 4, y: 18, dx: 0, dy: -1 },
-  { x: 11, y: 20, dx: -1, dy: 0 },
-  { x: 27, y: 11, dx: -1, dy: 0 },
-  { x: 20, y: 20, dx: -1, dy: 0 },
+  { x: 19, y: 20, dx: -1, dy: 0 },
+  { x: 28, y: 11, dx: -1, dy: 0 },
+  { x: 32, y: 20, dx: 1, dy: 0 },
+  { x: 37, y: 28, dx: -1, dy: 0 },
+  { x: 46, y: 12, dx: -1, dy: 0 },
+  { x: 50, y: 29, dx: 1, dy: 0 },
+  { x: 29, y: 40, dx: 0, dy: 1 },
+  { x: 39, y: 36, dx: 0, dy: -1 },
+  { x: 55, y: 20, dx: -1, dy: 0 },
+  { x: 20, y: 45, dx: 0, dy: -1 },
 ] as const;
 
 type Point = { x: number; y: number };
+
+export function streetKind(x: number, y: number) {
+  const horizontal = STREETS.horizontal.some(([start, end]) => y >= start && y < end);
+  const vertical = STREETS.vertical.some(([start, end]) => x >= start && x < end);
+  if (!horizontal && !vertical) {
+    return x >= PARK.left && x < PARK.right && y >= PARK.top && y < PARK.bottom ? "park" : "paving";
+  }
+  return "asphalt";
+}
 
 export function tileAt(x: number, y: number, map = CITY_MAP) {
   return map[Math.floor(y)]?.[Math.floor(x)] ?? "1";

@@ -1,6 +1,7 @@
 import { moveInCity } from "./cityMap.js";
 
 export const MOVEMENT_STEP = 1 / 60;
+export const EYE_HEIGHT = 1.62;
 
 export const JUMP_SECONDS = 0.65;
 export type Pose = { x: number; y: number; angle: number; pitch?: number; airTime?: number };
@@ -16,9 +17,9 @@ export function applyMovement(pose: Pose, input: PlayerInput, delta: number, map
     const remaining = pose.airTime > 0 ? pose.airTime : input.jump ? JUMP_SECONDS : 0;
     pose.airTime = Math.max(0, remaining - delta);
   }
-  pose.angle += input.turn * delta * 2.25;
+  pose.angle += input.turn * delta * 3.4;
   if (!input.forward && !input.strafe) return;
-  const step = 2.35 * delta / Math.max(1, Math.hypot(input.forward, input.strafe));
+  const step = 5.8 * delta / Math.max(1, Math.hypot(input.forward, input.strafe));
   const cos = Math.cos(pose.angle);
   const sin = Math.sin(pose.angle);
   moveInCity(pose, (cos * input.forward - sin * input.strafe) * step,

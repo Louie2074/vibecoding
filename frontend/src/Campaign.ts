@@ -1,7 +1,7 @@
 import { HORDE_SIZE, MEGHAN } from "../../shared/campaign.js";
-import { hasLineOfSight, moveInCity, ZOMBIE_GATES } from "../../shared/cityMap.js";
+import { hasLineOfSight, moveInCity, tileAt, ZOMBIE_GATES } from "../../shared/cityMap.js";
 import { EPSTEIN, ZOMBIE_POINTS } from "../../shared/enemies.js";
-import { applyMovement, jumpHeight, MOVEMENT_STEP, type PlayerInput } from "../../shared/movement.js";
+import { applyMovement, EYE_HEIGHT, jumpHeight, MOVEMENT_STEP, type PlayerInput } from "../../shared/movement.js";
 import { PICKUP_RADIUS, weaponStats } from "../../shared/weapons.js";
 import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
 import { shortestAngle } from "./scenes/smoothPose.js";
@@ -9,23 +9,26 @@ import { shortestAngle } from "./scenes/smoothPose.js";
 const NPC_RADIUS = 1.35;
 
 export const ALLIES = {
-  ben: { x: 4.5, y: 7.5, name: "Ben" },
-  doug: { x: 8.5, y: 12.5, name: "Doug" },
-  louis: { x: 7.5, y: 14.5, name: "Louis" },
-  aiden: { x: 7.5, y: 17.5, name: "Aiden Regan" },
+  ben: { x: 8.5, y: 7.5, name: "Ben" },
+  doug: { x: 16.5, y: 16.5, name: "Doug" },
+  louis: { x: 25.5, y: 16.5, name: "Louis" },
+  aiden: { x: 16.5, y: 34.5, name: "Aiden Regan" },
 } as const;
 
 type Ally = keyof typeof ALLIES;
 type Point = { x: number; y: number };
 type Zombie = Point & { health: number; nextAttackAt: number };
 type Pickup = Point & { weaponType: string };
+type Projectile = Point & { dx: number; dy: number };
 
 export class Campaign {
   readonly graham = { x: 2.5, y: 7.5, angle: 0, pitch: 0, airTime: 0, health: 100, weaponType: "pistol", kills: 0, points: 0 };
   readonly zombies = new Map<string, Zombie>();
+  readonly projectiles: Projectile[] = [];
   readonly weaponPickups = new Map<string, Pickup>([
-    ["rifle", { weaponType: "rifle", x: 16.5, y: 15.5 }],
-    ["smg", { weaponType: "smg", x: 7.5, y: 12.5 }],
+    ["rifle", { weaponType: "rifle", x: 34.5, y: 25.5 }],
+    ["smg", { weaponType: "smg", x: 16.5, y: 12.5 }],
+    ["lightsaber", { weaponType: "lightsaber", x: 25.5, y: 25.5 }],
   ]);
   stage: "horde" | "boss" | "rescue" | "extract" | "cleared" | "overrun" = "horde";
   undeadRemaining = HORDE_SIZE;
@@ -35,6 +38,7 @@ export class Campaign {
   private nextSpawnAt = 2;
   private spawned = 0;
   private nextShotAt = 0;
+  private nextBossShotAt = 0;
   private receivedAid = new Set<Ally>();
   private route?: { cell: number; distances: Int16Array };
 
@@ -78,6 +82,36 @@ export class Campaign {
       const step = Math.min(1, (boss ? 0.92 : 0.8) * MOVEMENT_STEP / (Math.hypot(dx, dy) || 1));
       moveInCity(zombie, dx * step, dy * step);
     }
+
+    const boss = this.zombies.get(EPSTEIN.id);
+    if (boss && hasLineOfSight(boss, player) && this.elapsed >= this.nextBossShotAt) {
+      const dx = player.x - boss.x;
+      const dy = player.y - boss.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      this.projectiles.push({ x: boss.x, y: boss.y, dx: dx / distance, dy: dy / distance });
+      this.nextBossShotAt = this.elapsed + EPSTEIN.shotCooldown;
+    }
+    this.advanceProjectiles();
+  }
+
+  private advanceProjectiles() {
+    const player = this.graham;
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const shot = this.projectiles[i];
+      shot.x += shot.dx * EPSTEIN.shotSpeed * MOVEMENT_STEP;
+      shot.y += shot.dy * EPSTEIN.shotSpeed * MOVEMENT_STEP;
+      if (tileAt(shot.x, shot.y) !== "0") {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(player.x - shot.x, player.y - shot.y) > EPSTEIN.shotRadius + 0.18) continue;
+      this.projectiles.splice(i, 1);
+      player.health = Math.max(0, player.health - EPSTEIN.shotDamage);
+      if (!player.health) {
+        this.stage = "overrun";
+        return;
+      }
+    }
   }
 
   fire() {
@@ -85,7 +119,7 @@ export class Campaign {
     const player = this.graham;
     const weapon = weaponStats(player.weaponType);
     this.nextShotAt = this.elapsed + weapon.cooldown;
-    const eyeHeight = 0.5 + jumpHeight(player.airTime);
+    const eyeHeight = EYE_HEIGHT + jumpHeight(player.airTime);
     const slope = Math.tan(player.pitch);
     let target: [string, Zombie] | undefined;
     let nearest: number = weapon.range;
@@ -95,8 +129,11 @@ export class Campaign {
       const dy = zombie.y - player.y;
       const distance = Math.hypot(dx, dy);
       const shotHeight = eyeHeight + slope * distance;
-      const targetHeight = id === EPSTEIN.id ? 1.2 : 1;
-      if (shotHeight >= 0 && shotHeight <= targetHeight && distance < nearest && Math.abs(shortestAngle(Math.atan2(dy, dx) - player.angle)) < weapon.spread &&
+      const targetHeight = id === EPSTEIN.id ? 2.35 : 2.05;
+      const bodyRadius = id === EPSTEIN.id ? 0.55 : 0.42;
+      const aim = Math.abs(shortestAngle(Math.atan2(dy, dx) - player.angle));
+      const allowed = weapon.spread + Math.atan(bodyRadius / Math.max(distance, 0.2));
+      if (shotHeight >= -0.05 && shotHeight <= targetHeight && distance < nearest && aim < allowed &&
           hasLineOfSight(player, zombie)) {
         target = entry;
         nearest = distance;
