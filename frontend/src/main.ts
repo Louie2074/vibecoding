@@ -113,12 +113,42 @@ class Game {
   start() {
     this.bindInput();
     this.app.on("update", (dt: number) => this.update(dt));
-    this.briefing.addEventListener("close", () => {
-      if (this.briefing.returnValue === "start") this.startGame();
-    }, { once: true });
-    this.briefing.showModal();
-    this.briefing.scrollTop = 0;
-    this.briefing.querySelector("button")?.focus({ preventScroll: true });
+    const menu = this.briefing;
+    const launch = menu.querySelector<HTMLButtonElement>("#launch")!;
+    const home = menu.querySelector<HTMLElement>("#menu-home")!;
+    let previous = launch;
+    const show = (page: string) => {
+      for (const panel of menu.querySelectorAll<HTMLElement>(":scope > div")) {
+        panel.hidden = panel.id !== page;
+      }
+      const focus = page === home.id ? previous : menu.querySelector<HTMLButtonElement>("#" + page + " button")!;
+      focus.focus({ preventScroll: true });
+      menu.scrollTop = 0;
+    };
+    menu.querySelectorAll<HTMLButtonElement>("[data-page]").forEach(button => {
+      button.onclick = () => {
+        if (!home.hidden) previous = button;
+        show(button.dataset.page!);
+      };
+    });
+    menu.oncancel = event => {
+      event.preventDefault();
+      if (home.hidden) show(home.id);
+    };
+    launch.onclick = () => {
+      menu.close();
+      this.startGame();
+    };
+    const openMenu = () => {
+      this.mode = "menu";
+      this.touch.setPhase("menu");
+      document.querySelector<HTMLElement>("#hud")!.hidden = true;
+      previous = launch;
+      menu.showModal();
+      show(home.id);
+    };
+    document.querySelector<HTMLButtonElement>("#return-menu")!.onclick = openMenu;
+    openMenu();
   }
 
   startGame() {

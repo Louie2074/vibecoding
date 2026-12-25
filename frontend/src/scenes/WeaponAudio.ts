@@ -23,11 +23,14 @@ export class WeaponAudio {
     } catch {
       // Sound still works when browser storage is unavailable.
     }
+    const menuAudio = document.querySelector<HTMLButtonElement>("#menu-audio")!;
     const apply = (muted: boolean) => {
       this.muted = muted;
       if (this.app.soundManager) this.app.soundManager.volume = muted ? 0 : 1;
       button.setAttribute("aria-pressed", String(muted));
       button.textContent = muted ? "Sound off" : "Sound on";
+      menuAudio.textContent = button.textContent;
+      menuAudio.setAttribute("aria-pressed", String(muted));
     };
     const toggle = () => {
       apply(!this.muted);
@@ -37,6 +40,7 @@ export class WeaponAudio {
         // Keep the preference for this page even when storage is blocked.
       }
     };
+    menuAudio.onclick = toggle;
     apply(saved);
     button.hidden = false;
     const { signal } = this.abort;

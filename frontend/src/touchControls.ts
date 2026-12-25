@@ -82,7 +82,6 @@ export class TouchControls {
     const { signal } = this.events;
     this.move = new Stick(this.root.querySelector<HTMLElement>("[data-move]")!, signal);
     this.turn = new Stick(this.root.querySelector<HTMLElement>("[data-turn]")!, signal);
-    this.root.querySelector("[data-start]")!.addEventListener("click", actions.start, { signal });
     this.root.querySelector("[data-retry]")!.addEventListener("click", actions.start, { signal });
     this.pickup.addEventListener("click", actions.pickup, { signal });
     this.jumpButton.addEventListener("pointerdown", (event) => {
