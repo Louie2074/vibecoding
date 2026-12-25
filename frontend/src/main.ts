@@ -89,6 +89,10 @@ class Game {
   private jumpRequested = false;
   private pointerFiring = false;
   private stepTime = 0;
+  private saberAge = 1;
+  private saberDraw = 0;
+  private backhand = false;
+  private connected = false;
   private shotFlash = 0;
   private hitFlash = 0;
   private hurtFlash = 0;
@@ -235,6 +239,8 @@ class Game {
     };
     const openMenu = () => {
       this.mode = "menu";
+      this.audio.saber(false);
+      this.saberDraw = 0;
       this.viewmodel.setVisible(false);
       for (const entity of [...this.people.values(), ...this.pickups.values(), ...this.bossShots])
         entity.enabled = false;
@@ -302,19 +308,26 @@ class Game {
     player.pitch = pitch;
     if (!shot) return;
     this.sprint = false;
-    this.recoil = cfg.reduced ? 0 : Math.min(0.05, this.recoil + (this.campaign.kit.aim ? 0.008 : 0.018));
+    const blade = shot.weaponType === "lightsaber";
+    if (blade) {
+      this.backhand = this.saberAge < 0.82 && !this.backhand;
+      this.saberAge = 0;
+      this.connected = shot.hit;
+      this.audio.effect("slash", this.backhand ? 1.12 : 0.96);
+    }
+    this.recoil = blade || cfg.reduced ? 0 : Math.min(0.05, this.recoil + (this.campaign.kit.aim ? 0.008 : 0.018));
     this.crosshair.dataset.marker = shot.kill ? "×" : shot.critical ? "!" : "";
-    this.shotFlash = shot.weaponType === "lightsaber" ? 0.12 : 0.09;
+    this.shotFlash = blade ? 0 : 0.09;
     if (shot.hit) {
       this.hitFlash = 0.16;
-      this.audio.effect("impact", shot.kill ? 0.8 : shot.critical ? 1.45 : 1);
+      this.audio.effect(blade ? "strike" : "impact", shot.kill ? 0.8 : shot.critical ? 1.45 : 1);
     }
     if (stage !== this.campaign.stage) {
       const boss = this.campaign.stage === "boss";
       this.audio.setMusic(boss ? "boss" : "playing");
       this.audio.effect(boss ? "growl" : "radio", boss ? 0.7 : 1);
     }
-    this.audio.playShot(shot.weaponType);
+    if (!blade) this.audio.playShot(shot.weaponType);
   }
 
   interact() {
@@ -490,6 +503,15 @@ class Game {
       this.hud.setTouchLayout(touch);
     };
     const apply = () => {
+      const keyName = (name: string) =>
+        profile.bindings[name]
+          .replace(/^Key/, "")
+          .replace("ShiftLeft", "Shift")
+          .replace("ShiftRight", "Right Shift")
+          .replace("Arrow", "");
+      for (const key of document.querySelectorAll<HTMLElement>("[data-bind]"))
+        key.textContent = keyName(key.dataset.bind!);
+      el("action-key").textContent = keyName("Interact");
       setLayout(cfg.controls === "Auto" ? this.touchLayout : cfg.controls === "Touch");
       this.audio.mix(cfg.music, cfg.effects);
       sun.light!.castShadows = cfg.quality !== "Low";
@@ -610,7 +632,7 @@ class Game {
     }
     this.placeCamera(this.campaign.graham);
     this.syncActors(delta);
-    this.drawViewmodel();
+    this.drawViewmodel(delta);
     this.minimap.draw(this.campaign);
     this.updateHud();
     if (this.campaign.finished) this.finishGame(this.campaign.stage === "cleared");
@@ -734,10 +756,28 @@ class Game {
     }
   }
 
-  private drawViewmodel() {
+  private drawViewmodel(delta: number) {
+    const blade = this.campaign.graham.weaponType === "lightsaber";
+    this.audio.saber(blade);
+    if (blade) {
+      this.saberDraw += delta;
+      this.saberAge += delta;
+      this.recoil = 0;
+      this.viewmodel.saber(
+        this.saberAge,
+        this.saberDraw,
+        this.backhand,
+        this.connected,
+        cfg.reduced,
+        this.camera.camera!.aspectRatio,
+      );
+    } else {
+      this.saberDraw = 0;
+      this.saberAge = 1;
+    }
     this.viewmodel.show(this.campaign.graham.weaponType);
     const kick = this.campaign.graham.health > 0 ? this.shotFlash / 0.09 : 0;
-    this.viewmodel.kick(cfg.reduced ? 0 : kick);
+    this.viewmodel.kick(blade || cfg.reduced ? 0 : kick);
     this.flash.hidden =
       cfg.reduced ||
       this.shotFlash <= 0 ||
@@ -752,7 +792,19 @@ class Game {
   private updateHud() {
     const { graham, stage, dispatch, zombies, undeadRemaining } = this.campaign;
     const boss = zombies.get(EPSTEIN.id);
-    const action = this.campaign.interaction?.label;
+    const label = this.campaign.interaction?.label;
+    const pickup =
+      label === "Talk to Ben" ? "Get shotgun from Ben" : label?.startsWith("Pick up ") ? label : undefined;
+    const action = pickup
+      ? pickup + (this.campaign.twoSlots && graham.weapons.length === 2 ? " · Drop " + graham.weaponType : "")
+      : label === "Talk to Doug" && graham.health < 100
+        ? "Heal with Doug"
+        : label === "Talk to Louis"
+          ? "Ask Louis to mark Meghan"
+          : label;
+    el("reload-help").hidden = graham.weaponType === "lightsaber";
+    el("swap-help").hidden = graham.weapons.length < 2;
+    el("reload").hidden = graham.weaponType === "lightsaber";
     const c = this.campaign,
       k = c.kit,
       gun = k.current;
@@ -780,12 +832,16 @@ class Game {
       waypoint ||
       (c.defending
         ? "RELAY · Stay close " + Math.ceil(6 - c.relay) + "s"
-        : !profile.tutorial && c.time < 7
-          ? "Find Ben ahead · interact for shotgun"
+        : !profile.tutorial && c.time < 7 && !k.weapons.has("shotgun")
+          ? action
+            ? ""
+            : this.touchLayout
+              ? "Approach Ben · Tap the gold action"
+              : "Approach Ben · Press " + el("action-key").textContent + " for shotgun"
           : this.freeAim && !this.touchLayout
             ? "Free aim · Click to capture"
             : "");
-    if (c.time >= 7 && !profile.tutorial) {
+    if ((c.time >= 7 || k.weapons.has("shotgun")) && !profile.tutorial) {
       profile.tutorial = true;
       save();
     }
@@ -823,10 +879,7 @@ class Game {
       dispatch,
       boss: boss ? `EPSTEIN   /   ${Math.ceil(boss.health)} HP` : "",
       bossRatio: (boss?.health ?? 0) / EPSTEIN.health,
-      prompt:
-        action && !this.touchLayout
-          ? `[ ${profile.bindings.Interact.replace("Key", "")} ]   ${action.toUpperCase()}`
-          : "",
+      prompt: this.touchLayout ? "" : (action ?? ""),
     });
   }
 
@@ -839,6 +892,8 @@ class Game {
     this.touch.setPhase("finished");
     const { kills, points } = this.campaign.graham;
     const prompt = this.touchLayout ? "TAP RETRY BELOW" : won ? "PRESS R TO REPLAY" : "PRESS R TO RETRY";
+    this.audio.saber(false);
+    this.saberDraw = 0;
     this.viewmodel.setVisible(false);
     this.crosshair.hidden = true;
     this.hud.finish(won, points, kills, prompt);
@@ -899,6 +954,6 @@ game = new Game(
   new WeaponAudio(app),
   touch,
   new Minimap(),
-  new Viewmodel(camera, viewmodels),
+  new Viewmodel(app, camera, viewmodels),
 );
 game.start();

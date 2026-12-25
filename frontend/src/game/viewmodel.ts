@@ -1,10 +1,17 @@
 import {
+  BLEND_ADDITIVEALPHA,
+  Mesh,
+  MeshInstance,
+  CULLFACE_NONE,
+  Quat,
+  Vec3,
   Color,
   Entity,
   StandardMaterial,
   type AppBase,
   type ContainerResource,
 } from "playcanvas";
+import { saberPose } from "./saberMotion";
 import { loadContainer } from "./assets";
 
 const WEAPON_IDS = ["pistol", "shotgun", "rifle", "smg"] as const;
@@ -37,7 +44,10 @@ const GRIP: Record<WeaponId, [number, number, number]> = {
 export async function loadViewmodels(app: AppBase) {
   const weapons = await Promise.all(WEAPON_IDS.map((id) => loadContainer(app, `/models/weapons/${id}.glb`)));
   return {
-    weapons: Object.fromEntries(WEAPON_IDS.map((id, index) => [id, weapons[index]])) as Record<GunId, ContainerResource>,
+    weapons: Object.fromEntries(WEAPON_IDS.map((id, index) => [id, weapons[index]])) as Record<
+      GunId,
+      ContainerResource
+    >,
   };
 }
 
@@ -129,14 +139,61 @@ export function createLightsaber() {
 }
 
 export class Viewmodel {
+  private readonly trail = new Entity("blade-ribbon");
+  private readonly ribbon: Mesh;
+  private readonly points = new Float32Array(9 * 6);
+  private readonly armAxis = new Vec3();
+  private readonly armRotation = new Quat();
+  private readonly arm: Entity;
+  private readonly beam: Entity;
+  private readonly glow: Entity;
+
+  saber(age: number, draw: number, reverse: boolean, hit: boolean, reduced: boolean, aspect: number) {
+    const pose = saberPose(age, reverse, reduced);
+    // Keep the grip in frame as the horizontal field narrows in portrait.
+    const width = Math.min(1, aspect * 1.2);
+    const x = pose.x * width,
+      y = pose.y,
+      z = pose.z;
+    const holder = this.guns.get("lightsaber")!;
+    holder.setLocalPosition(x, y, z);
+    holder.setLocalEulerAngles(pose.pitch, 0, pose.roll);
+    const hands = this.hands.get("lightsaber")!;
+    hands.setLocalPosition(x - 0.01, y + 0.012, z + 0.01);
+    const axis = this.armAxis.set(0.215 * width - x, -0.34 - y, -0.19 - z);
+    this.arm.setLocalPosition(axis.x / 2, axis.y / 2, axis.z / 2);
+    this.arm.setLocalScale(0.062, axis.length(), 0.062);
+    this.arm.setLocalRotation(this.armRotation.setFromDirections(Vec3.UP, axis.normalize()));
+
+    const length = 0.9 * Math.max(0.001, Math.min(1, draw / 0.18));
+    const pulse = hit && !reduced ? Math.max(0, 1 - Math.abs(age - 0.085) / 0.09) : 0;
+    this.beam.setLocalScale(0.023, length, 0.023);
+    this.beam.setLocalPosition(0, 0.07 + length / 2, 0);
+    this.glow.setLocalPosition(0, 0.07 + length / 2, 0);
+    const radius = 0.046 + pulse * 0.035;
+    this.glow.setLocalScale(radius, length + 0.008, radius);
+    this.trail.enabled = !reduced && age > 0 && age < 0.22;
+    if (!this.trail.enabled) return;
+    // Join samples of the actual blade path, fading out at the oldest sample.
+    for (let i = 0; i <= 8; i++) {
+      const p = saberPose(age - i * 0.006, reverse, false);
+      this.armRotation.setFromEulerAngles(p.pitch, 0, p.roll).transformVector(Vec3.UP, axis);
+      for (let j = 0; j < 2; j++) {
+        const distance = (j ? 0.97 : 0.09) * WEAPON_POSE.lightsaber.scale;
+        const offset = i * 6 + j * 3;
+        this.points[offset] = p.x * width + axis.x * distance;
+        this.points[offset + 1] = p.y + axis.y * distance;
+        this.points[offset + 2] = p.z + axis.z * distance;
+      }
+    }
+    this.ribbon.setPositions(this.points);
+    this.ribbon.update();
+  }
   readonly root = new Entity("viewmodel");
   private readonly guns = new Map<WeaponId, Entity>();
   private readonly hands = new Map<WeaponId, Entity>();
 
-  constructor(
-    camera: Entity,
-    assets: Awaited<ReturnType<typeof loadViewmodels>>,
-  ) {
+  constructor(app: AppBase, camera: Entity, assets: Awaited<ReturnType<typeof loadViewmodels>>) {
     for (const id of WEAPON_IDS) {
       const holder = new Entity(id);
       const pose = WEAPON_POSE[id];
@@ -163,11 +220,52 @@ export class Viewmodel {
     const blade = createLightsaber();
     blade.setLocalScale(saberPose.scale, saberPose.scale, saberPose.scale);
     saber.addChild(blade);
+    this.beam = blade.findByName("blade") as Entity;
+    const halo = (opacity: number) => {
+      const mesh = this.beam.clone();
+      const mat = new StandardMaterial();
+      mat.useLighting = false;
+      mat.emissive = new Color(0.04, 0.65, 1);
+      mat.opacity = opacity;
+      mat.blendType = BLEND_ADDITIVEALPHA;
+      mat.depthWrite = false;
+      mat.depthTest = false;
+      mat.update();
+      mesh.render!.material = mat;
+      return mesh;
+    };
     drawOnTop(blade);
+    this.glow = halo(0.46);
+    blade.addChild(this.glow);
+    this.ribbon = new Mesh(app.graphicsDevice);
+    const indices: number[] = [],
+      colors: number[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const a = i * 2;
+      if (i < 8) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      for (const opacity of [36, 145]) colors.push(255, 255, 255, Math.round(opacity * (1 - i / 8)));
+    }
+    this.ribbon.setPositions(this.points);
+    this.ribbon.setColors32(new Uint8Array(colors));
+    this.ribbon.setIndices(indices);
+    this.ribbon.update();
+    const trailMat = (this.glow.render!.material as StandardMaterial).clone();
+    trailMat.opacity = 1;
+    trailMat.opacityVertexColor = true;
+    trailMat.opacityVertexColorChannel = "a";
+    trailMat.cull = CULLFACE_NONE;
+    trailMat.update();
+    this.trail.addComponent("render", {
+      meshInstances: [new MeshInstance(this.ribbon, trailMat)],
+      castShadows: false,
+    });
+    this.trail.enabled = false;
+    this.root.addChild(this.trail);
     this.root.addChild(saber);
     this.guns.set("lightsaber", saber);
 
     const saberHands = createHands("saber");
+    this.arm = saberHands.findByName("right-arm") as Entity;
     saberHands.setLocalPosition(...GRIP.lightsaber);
     this.root.addChild(saberHands);
     this.hands.set("lightsaber", saberHands);
@@ -187,7 +285,8 @@ export class Viewmodel {
   }
 
   show(weaponType: string) {
-    const next = this.guns.has(weaponType as WeaponId) ? weaponType as WeaponId : "pistol";
+    if (weaponType !== "lightsaber") this.trail.enabled = false;
+    const next = this.guns.has(weaponType as WeaponId) ? (weaponType as WeaponId) : "pistol";
     for (const [id, gun] of this.guns) gun.enabled = id === next;
     for (const [id, hands] of this.hands) hands.enabled = id === next;
   }

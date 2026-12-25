@@ -56,3 +56,8 @@ The test stops there. Repeat on other seeds before drawing balance conclusions.
 Measure time to first extraction with real players before tuning to the 6–10 minute
 goal. Inspect the health and weapon display at small widths. Try denying pointer
 lock, switching to a mouse on a touchscreen computer and returning after a tab switch.
+
+The saber uses its existing melee damage and cooldown. Its alternating cuts follow
+camera-space poses in `frontend/src/game/saberMotion.ts`. Reduced motion shortens
+the arc and removes the trail. The new ignite, hum, slash and strike MP3s are
+original effects generated with Sound for this game.

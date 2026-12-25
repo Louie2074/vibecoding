@@ -999,3 +999,66 @@ dialog button:focus-visible {
     font-size: 11px;
   }
 }
+
+kbd {
+  display: inline-block;
+  padding: 3px 7px;
+  border: 1px solid #aec0bf;
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: #273c46;
+  color: white;
+  font: 700 13px system-ui;
+}
+.hud-prompt:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  top: 60%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 85%;
+  padding: 9px 16px 9px 10px;
+  border: 1px solid #ffc381;
+  border-radius: 9px;
+  background: #08161bf2;
+  box-shadow: 0 5px 24px #0007;
+  font: 700 clamp(15px, 1.6vw, 20px) system-ui;
+  color: white;
+}
+#action-key {
+  font-size: 18px;
+  min-width: 36px;
+  text-align: center;
+  text-shadow: none;
+}
+#action-key,
+#touch-ui [data-pickup]:enabled {
+  color: #1d1710;
+  background: #ffc174;
+  border-color: #df9344;
+}
+#shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+  padding: 6px 12px;
+  background: #08161be8;
+  border-radius: 6px;
+  font: 600 13px system-ui;
+}
+.touch-mode #shortcuts,
+.touch-mode #pause kbd {
+  display: none;
+}
+@media (max-width: 860px) {
+  #shortcuts span:not(:first-child) {
+    display: none;
+  }
+}
+@media (max-width: 660px) {
+  #shortcuts {
+    display: none;
+  }
+}

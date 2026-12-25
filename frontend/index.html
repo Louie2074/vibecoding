@@ -42,7 +42,7 @@
             <p data-boss></p>
             <span class="hud-bar"><span data-boss-bar></span></span>
           </div>
-          <p class="hud-prompt" data-prompt></p>
+          <div class="hud-prompt" role="status" hidden><kbd id="action-key"></kbd><span data-prompt></span></div>
           <div id="readout"></div>
           <div id="notice"></div>
           <canvas id="minimap" hidden></canvas>
@@ -69,7 +69,7 @@
             <span class="stick-label">Turn</span>
           </div>
           <div class="touch-actions">
-            <button type="button" data-pickup disabled>Pick up</button>
+            <button type="button" data-pickup disabled>Interact</button>
             <button type="button" data-jump>Jump</button>
             <button type="button" class="touch-primary" data-fire>Fire</button>
           </div>
@@ -82,7 +82,12 @@
       <button id="return-menu">Main menu</button>
       <div id="loading">Loading the city… <button onclick="location.reload()">Retry</button></div>
       <div id="tools">
-        <button id="pause">Pause</button><button id="cycle" data-switch>Switch</button
+        <div id="shortcuts">
+          <span><kbd data-bind="Interact"></kbd> Interact</span
+          ><span id="reload-help"><kbd data-bind="Reload"></kbd> Reload</span
+          ><span id="swap-help"><kbd data-bind="Swap"></kbd> Switch</span>
+        </div>
+        <button id="pause"><kbd>Esc</kbd> Pause</button><button id="cycle" data-switch>Switch</button
         ><button id="reload">Load</button><button id="aim">Aim</button><button id="run">Run</button>
       </div>
       <dialog id="break">

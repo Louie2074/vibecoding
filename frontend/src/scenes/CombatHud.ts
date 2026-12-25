@@ -137,7 +137,8 @@ export class CombatHud {
     this.root.querySelector("[data-score]")!.textContent = `${state.points} PTS   /   ${state.kills} CLEARED`;
     this.root.querySelector("[data-objective]")!.textContent = state.objective;
     this.root.querySelector("[data-dispatch]")!.textContent = state.dispatch;
-    this.root.querySelector("[data-prompt]")!.textContent = state.alive ? state.prompt : "GRAHAM IS DOWN";
+    this.root.querySelector<HTMLElement>(".hud-prompt")!.hidden = !state.alive || !state.prompt;
+    this.root.querySelector("[data-prompt]")!.textContent = state.prompt;
     this.root.querySelector("[data-boss]")!.textContent = state.boss;
     (this.root.querySelector("[data-health-bar]") as HTMLElement).style.width = `${state.health}%`;
     (this.root.querySelector("[data-health-bar]") as HTMLElement).style.background =

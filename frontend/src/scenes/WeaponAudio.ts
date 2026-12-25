@@ -2,8 +2,16 @@ import { Entity, type AppBase, type Asset } from "playcanvas";
 import { shouldResumeAudio } from "../audioUnlock";
 import { loadAsset } from "../game/assets";
 
-const GAIN = { pistol: 0.78, shotgun: 0.82, rifle: 0.76, smg: 0.62, lightsaber: 0.7 } as const;
-const EFFECTS = { growl: 0.58, impact: 0.21, radio: 0.36 } as const;
+const GAIN = { pistol: 0.78, shotgun: 0.82, rifle: 0.76, smg: 0.62 } as const;
+const EFFECTS = {
+  ignite: 0.61,
+  slash: 0.64,
+  strike: 0.69,
+  hum: 0.115,
+  growl: 0.58,
+  impact: 0.21,
+  radio: 0.36,
+} as const;
 const MUTE_KEY = "after-the-sirens:mute";
 
 export class WeaponAudio {
@@ -72,13 +80,13 @@ export class WeaponAudio {
     this.source.addComponent("sound", { positional: false });
     this.app.root.addChild(this.source);
     document.addEventListener("visibilitychange", () => this.syncMusic(), { signal });
-    for (const name of ["streets", "growl", "radio", "impact"] as const) {
+    for (const name of ["streets", "ignite", "slash", "strike", "hum", "growl", "radio", "impact"] as const) {
       void loadAsset(app, `${import.meta.env.BASE_URL}audio/${name}.mp3`, "audio")
         .then((asset) => {
           if (signal.aborted) return;
           this.source.sound?.addSlot(name, {
             asset: asset.id,
-            loop: name === "streets",
+            loop: name === "streets" || name === "hum",
             volume: name === "streets" ? this.musicLevel : EFFECTS[name],
           });
           this.syncMusic();
@@ -130,7 +138,24 @@ export class WeaponAudio {
     this.syncMusic();
   }
 
+  private equipped = false;
+  saber(enabled: boolean) {
+    if (enabled === this.equipped) return;
+    this.equipped = enabled;
+    this.syncHum();
+    if (enabled) this.effect("ignite");
+    else for (const name of ["ignite", "slash", "strike"]) this.source.sound?.slot(name)?.stop();
+  }
+  private syncHum() {
+    const hum = this.source.sound?.slot("hum");
+    if (!hum) return;
+    hum.volume = EFFECTS.hum * this.effectsGain;
+    if (!this.equipped || this.muted || this.paused || document.hidden || !this.unlocked) {
+      if (hum.isPlaying) hum.stop();
+    } else if (!hum.isPlaying) hum.play();
+  }
   private syncMusic() {
+    this.syncHum();
     const track = this.source.sound?.slot("streets");
     if (!track) return;
     track.volume = this.musicLevel * this.musicGain;

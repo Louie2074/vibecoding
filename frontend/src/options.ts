@@ -64,6 +64,7 @@ export function options(change: () => void) {
           const other = Object.keys(keys).find((k) => profile.bindings[k] === e.code);
           if (other) profile.bindings[other] = profile.bindings[name];
           profile.bindings[name] = e.code;
+          change();
           save();
           render();
         };

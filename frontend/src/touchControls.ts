@@ -133,7 +133,7 @@ export class TouchControls {
   updateCombat(text: string, alive: boolean, action?: string, canSwitch = false) {
     const status = alive ? text : "Graham is down.";
     if (this.status.textContent !== status) this.status.textContent = status;
-    const label = action ?? "Pick up";
+    const label = action ?? "Interact";
     if (this.pickup.textContent !== label) this.pickup.textContent = label;
     this.pickup.disabled = !alive || !action;
     this.switchButton.disabled = !alive || !canSwitch;
