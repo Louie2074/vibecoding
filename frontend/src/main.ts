@@ -92,7 +92,7 @@ class Game {
   private readonly bossShots: Entity[] = [];
   private readonly zombiePoses = new WeakMap<object, { x: number; y: number; angle: number }>();
   private readonly briefing = document.querySelector<HTMLDialogElement>("#briefing")!;
-  private readonly touchLayout = matchMedia("(pointer: coarse)");
+  private touchLayout = matchMedia("(pointer: coarse)").matches;
   private readonly flash = document.querySelector<HTMLElement>("#muzzle-flash")!;
   private readonly hurt = document.querySelector<HTMLElement>("#hurt-flash")!;
   private readonly crosshair = document.querySelector<HTMLElement>("#crosshair")!;
@@ -203,19 +203,19 @@ class Game {
     this.audio.effect("radio");
   }
 
-  private dragAim = false;
+  private freeAim = false;
 
   private async captureMouse() {
-    if (this.touchLayout.matches || document.pointerLockElement) return;
+    if (this.touchLayout || document.pointerLockElement) return;
     const canvas = this.app.graphicsDevice.canvas as HTMLCanvasElement;
     if (!canvas.requestPointerLock) {
-      this.dragAim = true;
+      this.freeAim = true;
       return;
     }
     try {
       await canvas.requestPointerLock();
     } catch {
-      this.dragAim = true;
+      this.freeAim = true;
     }
   }
 
@@ -226,6 +226,7 @@ class Game {
     const abort = new AbortController();
     const { signal } = abort;
     keyboard.on("keydown", (event) => {
+      if (event.event.key === "Escape") this.freeAim = false;
       if (this.briefing.open) return;
       if (this.mode === "playing" && event.key === KEY_SPACE) {
         if (event.event.target instanceof HTMLButtonElement) return;
@@ -236,8 +237,8 @@ class Game {
       if (this.mode === "playing" && event.key === KEY_E) this.interact();
     });
     document.addEventListener("mousemove", event => {
-      if (this.mode !== "playing" || this.touchLayout.matches) return;
-      if (document.pointerLockElement !== canvas && !(this.dragAim && this.pointerFiring)) return;
+      if (this.mode !== "playing" || this.touchLayout) return;
+      if (document.pointerLockElement !== canvas && !(this.freeAim && event.target === canvas)) return;
       const player = this.campaign.graham;
       player.angle = shortestAngle(player.angle + event.movementX * LOOK_SENSITIVITY);
       player.pitch = clamp(player.pitch - event.movementY * LOOK_SENSITIVITY,
@@ -245,16 +246,16 @@ class Game {
     }, { signal });
     canvas.addEventListener("pointerdown", event => {
       if (this.mode !== "playing" || event.button !== 0 ||
-          !acceptsMouseCombat(this.touchLayout.matches, event.pointerType)) return;
+          !acceptsMouseCombat(this.touchLayout, event.pointerType)) return;
       if (document.pointerLockElement !== canvas) {
         void this.captureMouse();
-        if (!this.dragAim) return;
+        if (!this.freeAim) return;
       }
       this.pointerFiring = true;
       this.fire();
     }, { signal });
     document.addEventListener("pointerlockerror", () => {
-      this.dragAim = true;
+      this.freeAim = true;
     }, { signal });
     window.addEventListener("pointerup", () => {
       this.pointerFiring = false;
@@ -263,17 +264,33 @@ class Game {
       this.pointerFiring = false;
     }, { signal });
     document.addEventListener("pointerlockchange", () => {
-      this.dragAim = false;
+      this.freeAim = false;
       if (!document.pointerLockElement) this.clearInput();
-      else if (this.mode !== "playing" || this.touchLayout.matches) document.exitPointerLock();
+      else if (this.mode !== "playing" || this.touchLayout) document.exitPointerLock();
     }, { signal });
-    const onTouchLayout = () => {
+    const setLayout = (touch: boolean) => {
       this.clearInput();
-      if (this.touchLayout.matches && document.pointerLockElement) document.exitPointerLock();
-      this.hud.setTouchLayout(this.touchLayout.matches);
+      this.touchLayout = touch;
+      document.documentElement.classList.toggle("touch-mode", touch);
+      if (touch && document.pointerLockElement) document.exitPointerLock();
+      this.hud.setTouchLayout(touch);
     };
-    this.touchLayout.addEventListener("change", onTouchLayout, { signal });
-    this.hud.setTouchLayout(this.touchLayout.matches);
+    setLayout(this.touchLayout);
+    // A touchscreen laptop can report a coarse primary pointer even with a mouse.
+    document.addEventListener("pointerdown", event => {
+      const touch = event.pointerType === "touch";
+      if ((!touch && event.pointerType !== "mouse") || touch === this.touchLayout) return;
+      setLayout(touch);
+      if (!touch && this.mode === "playing" && event.target instanceof Element &&
+          event.target.closest("#touch-ui")) {
+        event.stopPropagation();
+        void this.captureMouse();
+      }
+    }, { capture: true, signal });
+    document.addEventListener("pointermove", event => {
+      if (this.mode === "playing" && this.touchLayout && event.pointerType === "mouse" &&
+          (event.movementX || event.movementY)) setLayout(false);
+    }, { signal });
   }
 
   private clearInput() {
@@ -325,7 +342,7 @@ class Game {
     }
     this.lastHealth = this.campaign.graham.health;
     if (this.pointerFiring || this.touch.firing) this.fire();
-    if (this.touchLayout.matches) {
+    if (this.touchLayout) {
       const look = this.touch.input.look;
       this.campaign.graham.pitch = clamp((this.campaign.graham.pitch ?? 0) + look * delta * 2.2, -MAX_PITCH, MAX_PITCH);
     }
@@ -446,7 +463,7 @@ class Game {
       overrun: "GRAHAM IS DOWN",
     }[stage];
     const alive = graham.health > 0;
-    if (this.touchLayout.matches) {
+    if (this.touchLayout) {
       this.touch.updateCombat(`${graham.weaponType.toUpperCase()} · ${graham.health} HP · ${graham.points} PTS\n${objective}\n${dispatch}`, alive, action);
     }
     this.hud.render({
@@ -454,7 +471,7 @@ class Game {
       weaponColor: weaponStats(graham.weaponType).color, points: graham.points, kills: graham.kills,
       objective, dispatch,
       boss: boss ? `EPSTEIN   /   ${boss.health} HP` : "", bossRatio: (boss?.health ?? 0) / EPSTEIN.health,
-      prompt: action && !this.touchLayout.matches ? `[ E ]   ${action.toUpperCase()}` : "",
+      prompt: action && !this.touchLayout ? `[ E ]   ${action.toUpperCase()}` : "",
     });
   }
 
@@ -466,7 +483,7 @@ class Game {
     this.clearInput();
     this.touch.setPhase("finished");
     const { kills, points } = this.campaign.graham;
-    const prompt = this.touchLayout.matches ? "TAP RETRY BELOW" : won ? "PRESS R TO REPLAY" : "PRESS R TO RETRY";
+    const prompt = this.touchLayout ? "TAP RETRY BELOW" : won ? "PRESS R TO REPLAY" : "PRESS R TO RETRY";
     this.viewmodel.setVisible(false);
     this.crosshair.hidden = true;
     this.hud.finish(won, points, kills, prompt);
