@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { shouldResumeAudio } from "../audioUnlock";
 
 const GAIN = { pistol: 0.42, shotgun: 0.43, rifle: 0.39, smg: 0.24 } as const;
 const MUTE_KEY = "after-the-sirens:mute";
@@ -34,21 +35,23 @@ export class WeaponAudio {
     };
     apply(saved);
     button.hidden = false;
-    button.addEventListener("click", toggle);
     const gestures = new AbortController();
+    const { signal } = gestures;
+    button.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      toggle();
+    }, { signal });
+    button.addEventListener("click", (event) => {
+      if (event.detail === 0) toggle();
+    }, { signal });
     const resume = () => {
-      const sound = scene.sound;
-      if (sound instanceof Phaser.Sound.WebAudioSoundManager &&
-          sound.context.state !== "running" && sound.context.state !== "closed") {
-        void sound.context.resume().catch(() => {});
-      }
+      this.unlock();
     };
     for (const event of ["pointerdown", "touchend", "keydown"]) {
-      document.addEventListener(event, resume, { capture: true, passive: true, signal: gestures.signal });
+      document.addEventListener(event, resume, { capture: true, passive: true, signal });
     }
     scene.events.once("shutdown", () => {
       gestures.abort();
-      button.removeEventListener("click", toggle);
       button.hidden = true;
     });
   }
@@ -59,18 +62,33 @@ export class WeaponAudio {
     const sound = this.scene.sound;
     if (sound.mute || !this.scene.cache.audio.exists(key)) return;
     if (sound instanceof Phaser.Sound.WebAudioSoundManager) {
-      if (sound.context.state !== "running") return;
-      // An AudioBuffer is reusable, but each shot needs a new voice.
-      const source = sound.context.createBufferSource();
-      source.buffer = this.scene.cache.audio.get(key);
-      const gain = sound.context.createGain();
-      gain.gain.value = GAIN[weapon];
-      source.connect(gain);
-      gain.connect(sound.masterVolumeNode);
-      source.onended = () => { source.disconnect(); gain.disconnect(); };
-      source.start();
-    } else if (!sound.locked) {
-      sound.play(key, { volume: GAIN[weapon] });
+      const play = () => {
+        if (sound.mute || sound.context.state !== "running") return;
+        // An AudioBuffer is reusable, but each shot needs a new voice.
+        const source = sound.context.createBufferSource();
+        source.buffer = this.scene.cache.audio.get(key);
+        const gain = sound.context.createGain();
+        gain.gain.value = GAIN[weapon];
+        source.connect(gain);
+        gain.connect(sound.masterVolumeNode);
+        source.onended = () => { source.disconnect(); gain.disconnect(); };
+        source.start();
+      };
+      if (sound.context.state === "running") {
+        play();
+        return;
+      }
+      if (!shouldResumeAudio(sound.context.state)) return;
+      void sound.context.resume().then(play).catch(() => {});
+      return;
+    }
+    if (!sound.locked) sound.play(key, { volume: GAIN[weapon] });
+  }
+
+  private unlock() {
+    const sound = this.scene.sound;
+    if (sound instanceof Phaser.Sound.WebAudioSoundManager && shouldResumeAudio(sound.context.state)) {
+      void sound.context.resume().catch(() => {});
     }
   }
 }

@@ -29,6 +29,10 @@ html, body, #game-shell, #game {
   touch-action: none;
 }
 
+#game canvas {
+  image-rendering: auto;
+}
+
 #touch-ui, #touch-ui [hidden] {
   display: none;
 }
@@ -222,26 +226,37 @@ html, body, #game-shell, #game {
       position: static;
       flex: none;
       align-self: end;
-      margin: 0 16px 12px;
+      margin: 0 12px max(8px, env(safe-area-inset-bottom));
     }
 
     #game-shell {
       display: flex;
       flex-direction: column;
       background: #111b27;
-      overflow-y: auto;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: manipulation;
     }
 
     #game {
-      flex: none;
+      flex: 1 1 auto;
+      min-height: 132px;
       height: auto;
-      aspect-ratio: 16 / 9;
     }
 
     #touch-ui {
+      flex: none;
       width: min(100%, 520px);
       margin-inline: auto;
-      padding: 16px;
+      padding: 10px 12px 8px;
+    }
+
+    .touch-stick {
+      width: min(30vw, 112px);
+    }
+
+    .touch-combat, .touch-lobby, .touch-result {
+      gap: 8px;
     }
   }
 

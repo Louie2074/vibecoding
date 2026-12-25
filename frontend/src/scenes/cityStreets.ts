@@ -38,13 +38,14 @@ export function drawStreet(
   graphics.fillRect(0, horizon, width, height - horizon);
 
   // Project short pavement spans onto the ground, then draw walls over them.
-  const stride = 8;
+  const stride = Math.max(6, Math.round(width / 160));
   const eye = height * 0.82 * (0.5 + jumpHeight(camera.airTime));
   const cos = Math.cos(camera.angle);
   const sin = Math.sin(camera.angle);
   const spread = Math.tan(fov / 2);
-  for (let row = horizon + 14; row < height; row += 4) {
-    const depth = eye / (row + 2 - horizon);
+  const rowStep = Math.max(3, Math.round(height / 180));
+  for (let row = horizon + rowStep * 3; row < height; row += rowStep) {
+    const depth = eye / (row + rowStep / 2 - horizon);
     let runColor = -1;
     let start = 0;
     for (let x = 0; x <= width; x += stride) {
@@ -55,7 +56,7 @@ export function drawStreet(
       if (color === runColor) continue;
       if (runColor >= 0 && runColor !== ASPHALT) {
         graphics.fillStyle(runColor);
-        graphics.fillRect(start, row, x - start, 4);
+        graphics.fillRect(start, row, x - start, rowStep);
       }
       runColor = color;
       start = x;

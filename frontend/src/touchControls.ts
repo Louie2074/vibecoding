@@ -81,7 +81,13 @@ export class TouchControls {
     this.root.querySelector("[data-start]")!.addEventListener("click", actions.start, { signal });
     this.root.querySelector("[data-retry]")!.addEventListener("click", actions.start, { signal });
     this.pickup.addEventListener("click", actions.pickup, { signal });
-    this.jumpButton.addEventListener("click", actions.jump, { signal });
+    this.jumpButton.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || this.jumpButton.disabled) return;
+      actions.jump();
+    }, { signal });
+    this.jumpButton.addEventListener("click", (event) => {
+      if (event.detail === 0) actions.jump();
+    }, { signal });
     this.fireButton.addEventListener("pointerdown", (event) => {
       if (this.firingPointer !== undefined || event.button !== 0) return;
       this.firingPointer = event.pointerId;

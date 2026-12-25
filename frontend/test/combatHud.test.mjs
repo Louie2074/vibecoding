@@ -17,3 +17,10 @@ test("touch combat HUD lifts health and weapons above the landscape stick zone",
   assert.ok(layout.weaponPanel.x + layout.weaponPanel.w < 800);
   assert.ok(layout.dispatch.y > layout.healthPanel.y + layout.healthPanel.h);
 });
+
+test("combat HUD layout scales with a sharper 1920 by 1080 view", () => {
+  const layout = combatHudLayout(1920, 1080, false);
+  assert.equal(layout.healthPanel.y, 908);
+  assert.equal(layout.weaponPanel.x, 1492);
+  assert.equal(layout.healthPanel.w, 380);
+});
