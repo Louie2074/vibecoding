@@ -20,6 +20,9 @@ arriving after 30 seconds), then reach Meghan and press **E** or **Rescue Meghan
 to win together. The run fails if all active survivors are down. A finishing
 hit earns 10 points for a regular zombie or 100 for Paul; scores reset on retry.
 
+The four weapons use CC0 Kenney arcade sound effects on server-confirmed
+shots. Use **Sound on/off** to mute them. The setting is saved on this browser.
+
 On phones, open the same URL in the browser. Use the **Move** and **Turn**
 touch pads and the **Fire** and **Pick up** buttons. Portrait puts the controls
 below the view; landscape overlays them along the sides.

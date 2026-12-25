@@ -1,0 +1,10 @@
+Kenney — Digital Audio, CC0 1.0
+Author: Kenney Vleugels (https://kenney.nl/)
+Author's upload: https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+The clips are unmodified except for their filenames:
+  pistol.mp3  ← phaserDown2.mp3
+  shotgun.mp3 ← zap1.mp3
+  rifle.mp3   ← phaserDown1.mp3
+  smg.mp3     ← phaserDown3.mp3

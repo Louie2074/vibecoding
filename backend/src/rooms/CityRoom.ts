@@ -384,12 +384,12 @@ export class CityRoom extends Room {
     }
 
     if (targetId === undefined) {
-      client.send("shot", { hit: false });
+      client.send("shot", { hit: false, weaponType: player.weaponType });
       return;
     }
     const zombie = this.state.zombies.get(targetId);
     if (!zombie) return;
-    client.send("shot", { hit: true });
+    client.send("shot", { hit: true, weaponType: player.weaponType });
     zombie.health -= weapon.damage;
     if (zombie.health <= 0) {
       this.state.zombies.delete(targetId);

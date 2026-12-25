@@ -33,6 +33,25 @@ html, body, #game-shell, #game {
   display: none;
 }
 
+#sound-toggle {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #52647b;
+  border-radius: 10px;
+  background: #192735;
+  color: #f4f1e8;
+  font: 700 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#sound-toggle:focus-visible {
+  outline: 2px solid #ffd08a;
+  outline-offset: 2px;
+}
+
 #briefing {
   width: min(620px, calc(100% - 32px));
   max-height: 86dvh;
@@ -203,6 +222,13 @@ html, body, #game-shell, #game {
   }
 
   @media (orientation: portrait) {
+    #sound-toggle {
+      position: static;
+      flex: none;
+      align-self: end;
+      margin: 0 16px 12px;
+    }
+
     #game-shell {
       display: flex;
       flex-direction: column;
@@ -224,6 +250,12 @@ html, body, #game-shell, #game {
   }
 
   @media (orientation: landscape) {
+    #sound-toggle {
+      left: calc(env(safe-area-inset-left) + 16px);
+      right: auto;
+      bottom: calc(env(safe-area-inset-bottom) + clamp(78px, 28dvh, 124px) + 22px);
+    }
+
     #touch-ui {
       position: absolute;
       inset: env(safe-area-inset-top) env(safe-area-inset-right)

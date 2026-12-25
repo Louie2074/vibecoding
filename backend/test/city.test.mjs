@@ -106,7 +106,7 @@ test("multiplayer campaign shares claims, movement, scores, and Meghan's rescue"
   const player = city.state.players.get(a.sessionId);
   const teammate = city.state.players.get(b.sessionId);
   const shots = [];
-  a.onMessage("shot", (message) => shots.push(message.hit));
+  a.onMessage("shot", (message) => shots.push(message));
   Object.assign(player, { x: 2.5, y: 2.5, angle: 0 });
   const occludedZombie = new ZombieState();
   Object.assign(occludedZombie, { x: 6.5, y: 2.5, health: 2 });
@@ -114,8 +114,10 @@ test("multiplayer campaign shares claims, movement, scores, and Meghan's rescue"
   city.state.zombies.clear();
   city.state.zombies.set("occluded", occludedZombie);
   a.send("fire");
+  a.send("fire");
   await waitFor(() => shots.length === 1, "blocked shot acknowledged");
-  assert.equal(shots[0], false);
+  await delay(80);
+  assert.deepEqual(shots, [{ hit: false, weaponType: "pistol" }], "cooldown does not acknowledge a second shot");
   assert.equal(occludedZombie.health, 2);
 
   // Keep the round active while testing each weapon against a controlled target.
@@ -144,7 +146,7 @@ test("multiplayer campaign shares claims, movement, scores, and Meghan's rescue"
     await waitFor(() => b.state.players.get(a.sessionId).kills === expectedKills + 1, `${type} kill replicated`);
     expectedKills++;
     assert.ok(!b.state.zombies.has(type));
-    assert.equal(shots.at(-1), true);
+    assert.deepEqual(shots.at(-1), { hit: true, weaponType: type });
     assert.equal(b.state.players.get(a.sessionId).points, expectedKills * ZOMBIE_POINTS);
     assert.equal(b.state.players.get(b.sessionId).weaponType, "pistol");
   }

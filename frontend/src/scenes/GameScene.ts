@@ -7,6 +7,7 @@ import { PAUL } from "../../../shared/enemies";
 import { MEGHAN } from "../../../shared/campaign";
 import { shortestAngle, smoothPose, type Pose } from "./smoothPose";
 import { WeaponViewmodel } from "./WeaponViewmodel";
+import { WeaponAudio } from "./WeaponAudio";
 import { drawCityMinimap, drawStreet, MINIMAP_SCALE } from "./cityStreets";
 import { MovementPrediction } from "./MovementPrediction";
 import { TouchControls } from "../touchControls";
@@ -122,6 +123,7 @@ export class GameScene extends Phaser.Scene {
   private worldGraphics!: Phaser.GameObjects.Graphics;
   private scenery!: Phaser.GameObjects.Graphics;
   private viewmodel!: WeaponViewmodel;
+  private weaponAudio!: WeaponAudio;
   private touch!: TouchControls;
   private readonly touchLayout = matchMedia("(any-pointer: coarse)");
   private minimap!: Phaser.GameObjects.Container;
@@ -161,12 +163,14 @@ export class GameScene extends Phaser.Scene {
 
   preload() {
     WeaponViewmodel.preload(this);
+    WeaponAudio.preload(this);
   }
 
   create() {
     this.scenery = this.add.graphics().setDepth(-1).setVisible(false);
     this.worldGraphics = this.add.graphics();
     this.viewmodel = new WeaponViewmodel(this);
+    this.weaponAudio = new WeaponAudio(this);
     const minimapBase = this.add.graphics();
     drawCityMinimap(minimapBase);
     this.minimapMarkers = this.add.graphics();
@@ -1202,9 +1206,10 @@ export class GameScene extends Phaser.Scene {
         this.connectionLabel.setText(this.roomStatus);
         this.refreshCharacterCards();
       });
-      this.room.onMessage("shot", ({ hit }: { hit: boolean }) => {
+      this.room.onMessage("shot", ({ hit, weaponType }: { hit: boolean; weaponType?: string }) => {
         this.shotFlash = 0.09;
         if (hit) this.hitFlash = 0.16;
+        if (this.mode === "playing") this.weaponAudio.playShot(weaponType ?? this.getLocalPlayer()?.weaponType);
       });
       this.room.onStateChange(() => this.syncRoomState());
       this.room.onLeave(() => {
