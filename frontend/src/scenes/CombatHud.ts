@@ -16,7 +16,7 @@ type HudState = {
 type Panel = { x: number; y: number; w: number; h: number };
 
 export function combatHudLayout(width: number, height: number, touch: boolean) {
-  const s = width / 960;
+  const s = Math.max(1, width / 960);
   if (touch) {
     const compact = width < 720 || height < 480;
     const left = compact ? 12 : 24;

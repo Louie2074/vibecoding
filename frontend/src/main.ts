@@ -194,7 +194,7 @@ class Game {
       this.pointerFiring = false;
     }, { signal });
     document.addEventListener("pointerlockchange", () => {
-      if (document.pointerLockElement !== canvas) this.clearInput();
+      if (!document.pointerLockElement) this.clearInput();
     }, { signal });
     const onTouchLayout = () => {
       this.clearInput();
@@ -383,7 +383,7 @@ class Game {
 
   private finishGame(won: boolean) {
     this.mode = "finished";
-    if (document.pointerLockElement === this.app.graphicsDevice.canvas) document.exitPointerLock();
+    if (document.pointerLockElement) document.exitPointerLock();
     this.clearInput();
     this.touch.setPhase("finished");
     const { kills, points } = this.campaign.graham;

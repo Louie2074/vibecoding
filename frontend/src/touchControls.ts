@@ -17,8 +17,8 @@ export function stickVector(x: number, y: number): Vector {
   return { x: x * scale, y: y * scale };
 }
 
-export function acceptsMouseCombat(touchLayout: boolean, target: EventTarget | null, canvas: EventTarget) {
-  return !touchLayout && target === canvas;
+export function acceptsMouseCombat(touchLayout: boolean, _target: EventTarget | null, _canvas: EventTarget) {
+  return !touchLayout;
 }
 
 class Stick {
