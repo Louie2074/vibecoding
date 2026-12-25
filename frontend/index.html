@@ -2,8 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
     <meta name="theme-color" content="#10121a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sirens" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/src/assets/characters/graham.png" />
     <title>After the Sirens</title>
   </head>
   <body>
@@ -91,11 +97,18 @@
           <h3>Desktop</h3>
           <p>Move with WASD. Click Start campaign with your mouse to use desktop controls. Move the mouse to aim and left-click to fire. Click the game to recapture the mouse after Esc. Space jumps, E interacts and Esc releases the mouse. Press R after a run to retry.</p>
           <h3>Touch</h3>
-          <p>Drag Move and Turn. Tap Fire or Jump and use the action button near allies and weapons. Tap Retry after a run.</p>
+          <p>Drag Move and Turn. Tap Fire or Jump and use the action button near allies and weapons. Tap Retry after a run. For the best experience, add the site to your home screen and play in landscape.</p>
           <button data-page="menu-home">← Back</button>
         </div>
       </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
   </body>
 </html>

@@ -24,6 +24,11 @@ Fire, Jump, and action buttons. Rotate to landscape for a wider view. The
 minimap marks nearby objectives and supplies. The sound setting is saved in
 your browser.
 
+**Best mobile experience (PWA):** Open the site in Chrome or Safari, then use
+“Add to Home Screen” / “Install app”. The app launches in standalone mode with a
+preferred landscape orientation so it feels closer to a native game and avoids
+browser chrome interfering with the controls.
+
 Clear the 14 zombies to draw Epstein out. Once he’s defeated, follow the
 green marker to Meghan, then meet Aiden at the van. If Graham goes down, retry
 to start a fresh run.
