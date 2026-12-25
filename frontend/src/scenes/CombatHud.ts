@@ -21,7 +21,7 @@ export function combatHudLayout(width: number, height: number, touch: boolean) {
   if (touch) {
     const compact = width < 720 || height < 480;
     const left = compact ? 12 : 24;
-    const top = compact ? (width < 500 ? 92 : 64) : 76;
+    const top = compact ? (width < 500 ? 92 : 78) : 76;
     const panelW = compact ? Math.min(168, Math.floor((width - 36) / 2)) : 190;
     const panelH = compact ? 74 : 78;
     const gap = compact ? 8 : 12;

@@ -226,8 +226,7 @@ test("Graham can carry two weapons, switch with Shift, and drop the equipped gun
 
   const dropped = [...run.weaponPickups.values()].find((pickup) => pickup.weaponType === "smg");
   assert.ok(dropped);
-  assert.equal(dropped.x, rifle.x - 0.6);
-  assert.equal(dropped.y, rifle.y);
+  assert.ok(Math.hypot(dropped.x - run.graham.x, dropped.y - run.graham.y) > 0.4);
   assert.equal(tileAt(dropped.x, dropped.y), "0");
 
   Object.assign(run.graham, { x: dropped.x, y: dropped.y });
@@ -237,8 +236,7 @@ test("Graham can carry two weapons, switch with Shift, and drop the equipped gun
   assert.equal(run.graham.weaponType, "smg");
   const droppedRifle = [...run.weaponPickups.values()].find((pickup) => pickup.weaponType === "rifle");
   assert.ok(droppedRifle);
-  assert.equal(droppedRifle.x, dropped.x);
-  assert.equal(droppedRifle.y, dropped.y);
+  assert.ok(Math.hypot(droppedRifle.x - run.graham.x, droppedRifle.y - run.graham.y) > 0.4);
 });
 
 test("shots hit the head and miss well beside the body", () => {

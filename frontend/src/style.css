@@ -150,6 +150,11 @@ body {
 .hud-weapon [data-weapon] {
   font-size: 26px;
 }
+.hud-panel [data-holstered] {
+  color: #b4c6c9;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
 .hud-panel [data-score] {
   color: #eabe78;
   font-size: 12px;

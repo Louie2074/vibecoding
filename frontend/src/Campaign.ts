@@ -496,11 +496,22 @@ export class Campaign {
       const old = p.weaponType;
       this.droppedAmmo.set(old, this.kit.current);
       this.kit.weapons.delete(old);
-      this.weaponPickups.set("dropped-" + old, { x: p.x, y: p.y, weaponType: old });
+      this.weaponPickups.set("dropped-" + old, { ...this.dropPoint(), weaponType: old });
       p.weapons[p.equippedSlot] = name;
     }
     this.kit.give(name, this.droppedAmmo.get(name));
     this.droppedAmmo.delete(name);
+  }
+  private dropPoint() {
+    const player = this.graham;
+    for (const distance of [0.9, -0.9, 0.55, -0.55]) {
+      const point = {
+        x: player.x + Math.cos(player.angle) * distance,
+        y: player.y + Math.sin(player.angle) * distance,
+      };
+      if (tileAt(point.x, point.y) === "0") return point;
+    }
+    return { x: player.x, y: player.y };
   }
   get interaction() {
     if (this.frozen) return;
