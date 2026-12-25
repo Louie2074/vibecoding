@@ -17,8 +17,8 @@ short-range melee weapon.
 ## Play
 
 Use **WASD** to move and the **trackpad or mouse** to look. Press **Space** to
-jump, **left-click** to fire, and press **E** to interact. Click the game to
-capture the pointer for continuous aiming. Press **Esc** to release it.
+jump, **left-click** to fire, and press **E** to interact. Starting a run captures the pointer. Click the game to
+recapture it after releasing it. Press **Esc** to release it.
 On a phone, including mobile Chrome, drag the Move and Turn pads and use the
 Fire, Jump, and action buttons. Rotate to landscape for a wider view. The
 minimap marks nearby objectives and supplies. The sound setting is saved in

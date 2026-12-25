@@ -21,8 +21,6 @@ import {
   KEY_W,
   Keyboard,
   LightComponentSystem,
-  Mouse,
-  MOUSEBUTTON_LEFT,
   RenderComponentSystem,
   RESOLUTION_AUTO,
   SoundComponentSystem,
@@ -49,6 +47,7 @@ import "./style.css";
 
 const LOOK_SENSITIVITY = 0.003;
 const MAX_PITCH = 0.42;
+const MOUSE_PITCH_LIMIT = 85 * Math.PI / 180;
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -61,7 +60,6 @@ async function createApp(canvas: HTMLCanvasElement) {
   });
   const options = new AppOptions();
   options.graphicsDevice = device;
-  options.mouse = new Mouse(canvas);
   options.keyboard = new Keyboard(window);
   options.soundManager = new SoundManager();
   options.componentSystems = [
@@ -94,7 +92,7 @@ class Game {
   private readonly bossShots: Entity[] = [];
   private readonly zombiePoses = new WeakMap<object, { x: number; y: number; angle: number }>();
   private readonly briefing = document.querySelector<HTMLDialogElement>("#briefing")!;
-  private readonly touchLayout = matchMedia("(any-pointer: coarse)");
+  private readonly touchLayout = matchMedia("(pointer: coarse)");
   private readonly flash = document.querySelector<HTMLElement>("#muzzle-flash")!;
   private readonly hurt = document.querySelector<HTMLElement>("#hurt-flash")!;
   private readonly crosshair = document.querySelector<HTMLElement>("#crosshair")!;
@@ -157,6 +155,7 @@ class Game {
     if (this.mode === "playing" || this.briefing.open) return;
     this.campaign = new Campaign();
     this.mode = "playing";
+    void this.captureMouse();
     this.audio.setMusic("playing");
     this.audio.effect("radio");
     this.clearInput();
@@ -204,10 +203,26 @@ class Game {
     this.audio.effect("radio");
   }
 
+  private dragAim = false;
+
+  private async captureMouse() {
+    if (this.touchLayout.matches || document.pointerLockElement) return;
+    const canvas = this.app.graphicsDevice.canvas as HTMLCanvasElement;
+    if (!canvas.requestPointerLock) {
+      this.dragAim = true;
+      return;
+    }
+    try {
+      await canvas.requestPointerLock();
+    } catch {
+      this.dragAim = true;
+    }
+  }
+
   private bindInput() {
     const canvas = this.app.graphicsDevice.canvas;
     const keyboard = this.app.keyboard!;
-    const mouse = this.app.mouse!;
+
     const abort = new AbortController();
     const { signal } = abort;
     keyboard.on("keydown", (event) => {
@@ -220,20 +235,27 @@ class Game {
       if (this.mode === "finished" && event.key === KEY_R) this.startGame();
       if (this.mode === "playing" && event.key === KEY_E) this.interact();
     });
-    mouse.on(Mouse.EVENT_MOUSEMOVE, (event) => {
-      if (this.mode !== "playing" || !acceptsMouseCombat(this.touchLayout.matches, event.event.target, canvas)) return;
+    document.addEventListener("mousemove", event => {
+      if (this.mode !== "playing" || this.touchLayout.matches) return;
+      if (document.pointerLockElement !== canvas && !(this.dragAim && this.pointerFiring)) return;
       const player = this.campaign.graham;
-      player.angle = shortestAngle(player.angle + event.dx * LOOK_SENSITIVITY);
-      player.pitch = clamp(player.pitch - event.dy * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
-    });
-    mouse.on(Mouse.EVENT_MOUSEDOWN, (event) => {
-      if (this.mode !== "playing" || event.button !== MOUSEBUTTON_LEFT) return;
-      if (!acceptsMouseCombat(this.touchLayout.matches, event.event.target, canvas)) return;
+      player.angle = shortestAngle(player.angle + event.movementX * LOOK_SENSITIVITY);
+      player.pitch = clamp(player.pitch - event.movementY * LOOK_SENSITIVITY,
+        -MOUSE_PITCH_LIMIT, MOUSE_PITCH_LIMIT);
+    }, { signal });
+    canvas.addEventListener("pointerdown", event => {
+      if (this.mode !== "playing" || event.button !== 0 ||
+          !acceptsMouseCombat(this.touchLayout.matches, event.pointerType)) return;
+      if (document.pointerLockElement !== canvas) {
+        void this.captureMouse();
+        if (!this.dragAim) return;
+      }
       this.pointerFiring = true;
       this.fire();
-      if (Mouse.isPointerLocked()) return;
-      mouse.enablePointerLock();
-    });
+    }, { signal });
+    document.addEventListener("pointerlockerror", () => {
+      this.dragAim = true;
+    }, { signal });
     window.addEventListener("pointerup", () => {
       this.pointerFiring = false;
     }, { signal });
@@ -241,10 +263,13 @@ class Game {
       this.pointerFiring = false;
     }, { signal });
     document.addEventListener("pointerlockchange", () => {
+      this.dragAim = false;
       if (!document.pointerLockElement) this.clearInput();
+      else if (this.mode !== "playing" || this.touchLayout.matches) document.exitPointerLock();
     }, { signal });
     const onTouchLayout = () => {
       this.clearInput();
+      if (this.touchLayout.matches && document.pointerLockElement) document.exitPointerLock();
       this.hud.setTouchLayout(this.touchLayout.matches);
     };
     this.touchLayout.addEventListener("change", onTouchLayout, { signal });

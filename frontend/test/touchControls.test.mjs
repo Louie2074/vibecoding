@@ -11,9 +11,7 @@ test("touch sticks ignore drift and limit diagonal movement to full speed", () =
 });
 
 test("touch layout ignores mouse combat so overlay taps do not fire or look", () => {
-  const canvas = { id: "application" };
-  const body = { id: "body" };
-  assert.equal(acceptsMouseCombat(true, canvas, canvas), false);
-  assert.equal(acceptsMouseCombat(false, canvas, canvas), true);
-  assert.equal(acceptsMouseCombat(false, body, canvas), true);
+  assert.equal(acceptsMouseCombat(true, "mouse"), false);
+  assert.equal(acceptsMouseCombat(false, "mouse"), true);
+  assert.equal(acceptsMouseCombat(false, "touch"), false);
 });

@@ -279,7 +279,7 @@ html, body, #game-shell, #game {
   #menu-home h1 { grid-row: 2 / 5; }
   #menu-home button { grid-column: 2; }
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   #game-shell {
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
       env(safe-area-inset-bottom) env(safe-area-inset-left);
