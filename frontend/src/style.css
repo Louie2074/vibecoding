@@ -758,7 +758,7 @@ dialog:not(#briefing) button {
 }
 [data-phase="playing"] #sound-toggle {
   right: 12px;
-  bottom: 100px;
+  bottom: 180px;
 }
 .touch-mode #tools {
   bottom: max(8px, env(safe-area-inset-bottom));
