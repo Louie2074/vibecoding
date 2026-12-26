@@ -112,7 +112,7 @@ test("the safehouse blocks both entrances, charges and projectiles while the pla
     run.projectiles.push({ x: 9.95, y: 29.5, dx: 1, dy: 0 });
     tick(run, 180);
     assert.ok(runner.x < 10 && walker.y < 27);
-    assert.equal(run.graham.health, 100);
+    assert.equal(run.graham.health, 50);
     assert.equal(run.projectiles.length, 0);
     assert.equal(run.fire(), undefined);
     assert.equal(run.shove(), false);

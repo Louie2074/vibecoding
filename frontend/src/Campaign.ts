@@ -8,6 +8,7 @@ import {
   monsterSize,
   presets,
   sites,
+  MAX_HEALTH,
   seedFor,
   type Kind,
   type Difficulty,
@@ -131,7 +132,7 @@ export const jobs = [
   { x: 12.5, y: 38.5, label: "Jam the sentries", room: "BUNKER", reward: "Clear escape route", seconds: 6 },
 ];
 export const deadDrops = [
-  { x: 1.5, y: 16.5, hint: "Follow the locker street to the west wall." },
+  { x: 1.5, y: 16.5, hint: "Follow the street to the west wall." },
   { x: 19.5, y: 25.5, hint: "Search the lane east of the stalls, north of the shop." },
   { x: 30.5, y: 16.5, hint: "Look behind the east end of the central containers." },
   { x: 33.5, y: 25.5, hint: "Check the red corridor east of your arrival point." },
@@ -192,7 +193,7 @@ export class Campaign {
     airTime: 0,
     altitude: 0,
     suited: false,
-    health: 100,
+    health: MAX_HEALTH,
     weaponType: "pistol",
     weapons: ["pistol"],
     equippedSlot: 0,
@@ -261,7 +262,6 @@ export class Campaign {
   wave = 1;
   paused = false;
   offers: Perk[] = [];
-  locker = false;
   relay = 0;
   defending = false;
   warning = "";
@@ -313,7 +313,7 @@ export class Campaign {
     );
   }
   activeSite(name: string) {
-    return name === "locker" ? !this.locker : this.level >= 2 && this.relay < 6;
+    return name === "relay" && this.level >= 2 && this.relay < 6;
   }
   private lastKill = -10;
   private streak = 0;
@@ -420,7 +420,7 @@ export class Campaign {
       (p) =>
         !this.kit.perks.has(p) &&
         (p !== "blade" || this.kit.weapons.has("lightsaber")) &&
-        (p !== "medic" || this.graham.health < 100) &&
+        (p !== "medic" || this.graham.health < MAX_HEALTH) &&
         (p !== "armor" || this.kit.armor < 35) &&
         (p !== "stock" || this.graham.weapons.some((w) => Number.isFinite(ammo[w][1]))) &&
         ((p !== "swap" && p !== "stock") || this.kit.weapons.size > 1),
@@ -451,7 +451,7 @@ export class Campaign {
   choose(p?: Perk) {
     if (!this.offers.length || (p && !this.offers.includes(p))) return;
     if (p === "armor") this.kit.armor = Math.max(this.kit.armor, 35);
-    else if (p === "medic") this.graham.health = Math.min(100, this.graham.health + 45);
+    else if (p === "medic") this.graham.health = Math.min(MAX_HEALTH, this.graham.health + 45);
     else if (p === "credit") this.bloodPoints += 60;
     else if (p) this.kit.perks.add(p);
     this.offers = [];
@@ -460,7 +460,7 @@ export class Campaign {
     for (const [name, gun] of this.kit.weapons)
       gun.reserve += ammo[name][0] * (this.kit.perks.has("stock") ? 2 : 1);
     this.graham.health = Math.min(
-      100,
+      MAX_HEALTH,
       this.graham.health +
         Math.ceil((this.difficulty === "Nightmare" ? 12 : 35) * (this.ruleIndex === 5 ? 0.5 : 1)),
     );
@@ -589,7 +589,7 @@ export class Campaign {
         }
       }
     }
-    if (perfect && this.kit.perks.has("riposte")) this.graham.health = Math.min(100, this.graham.health + 8);
+    if (perfect && this.kit.perks.has("riposte")) this.graham.health = Math.min(MAX_HEALTH, this.graham.health + 8);
     this.pushAt = this.elapsed + (perfect ? 0.65 : 1.8) * (this.kit.perks.has("boxer") ? 0.5 : 1);
     this.warning = "";
     this.feedback(
@@ -1156,7 +1156,7 @@ export class Campaign {
         this.jobsDone.add(this.wave);
         this.onJob = false;
         if (this.wave === 1) this.kit.armor = Math.min(75, this.kit.armor + 25);
-        if (this.wave === 2) player.health = Math.min(100, player.health + 40);
+        if (this.wave === 2) player.health = Math.min(MAX_HEALTH, player.health + 40);
         if (this.wave === 3) this.shock += 18;
         if (this.wave === 4) this.bloodPoints += 100;
         this.award("side", 60);
@@ -1509,7 +1509,7 @@ export class Campaign {
         critical = true;
         this.stats.heads++;
         if (this.kit.perks.has("focus") && this.elapsed >= this.healAt) {
-          p.health = Math.min(100, p.health + 4);
+          p.health = Math.min(MAX_HEALTH, p.health + 4);
           this.healAt = this.elapsed + 3;
         }
       }
@@ -1542,7 +1542,7 @@ export class Campaign {
       if (z.elite || id === EPSTEIN.id) this.guardiansDown++;
       this.mastery[name] = (this.mastery[name] ?? 0) + 1;
       if (perks.has("bounty")) this.bloodPoints += 3;
-      if (perks.has("siphon")) p.health = Math.min(100, p.health + 2);
+      if (perks.has("siphon")) p.health = Math.min(MAX_HEALTH, p.health + 2);
       if (perks.has("plating") && this.kit.armor < 35) this.kit.armor = Math.min(35, this.kit.armor + 2);
       this.streak = this.elapsed - this.lastKill < 5 ? Math.min(5, this.streak + 1) : 1;
       this.stats.best = Math.max(this.stats.best, this.streak);
@@ -1709,7 +1709,7 @@ export class Campaign {
         title: "Trauma kit",
         detail: "Recover 30 HP",
         cost: 35,
-        locked: this.graham.health >= 100 ? "Full" : "",
+        locked: this.graham.health >= MAX_HEALTH ? "Full" : "",
       },
       {
         id: "charge",
@@ -1787,7 +1787,7 @@ export class Campaign {
     else if (id === "refill") this.kit.current.reserve += weaponStats(name).mag;
     else if (id === "charge") this.shock += 6;
     else if (id === "plates") this.kit.armor = Math.min(50, this.kit.armor + 25);
-    else if (id === "trauma") this.graham.health = Math.min(100, this.graham.health + 30);
+    else if (id === "trauma") this.graham.health = Math.min(MAX_HEALTH, this.graham.health + 30);
     else if (id === "magwell") this.kit.loaders.add(name);
     else if (id === "barrel") this.kit.barrels.add(name);
     else if (id === "upgrade") this.ranks.set(name, (this.ranks.get(name) ?? 0) + 1);
@@ -1845,14 +1845,14 @@ export class Campaign {
       this.dispatch = "Metro · " + this.room?.name;
       return;
     }
-    if ((box.item === "med" && p.health >= 100) || (box.item === "armor" && k.armor >= 75)) {
+    if ((box.item === "med" && p.health >= MAX_HEALTH) || (box.item === "armor" && k.armor >= 75)) {
       this.dispatch = "Already full · supplies left here";
       this.feedback("FULL · Saved for later");
       return;
     }
     switch (box.item) {
       case "med":
-        p.health = Math.min(100, p.health + 50);
+        p.health = Math.min(MAX_HEALTH, p.health + 50);
         break;
       case "armor":
         k.armor = Math.min(75, k.armor + 30);
@@ -1996,17 +1996,6 @@ export class Campaign {
       };
     const supply = this.supplies();
     if (supply) return supply;
-    if (!this.locker && this.canReach(sites.locker, 1.6))
-      return {
-        label: "Supplies + heal / alerts 2 enemies",
-        perform: () => {
-          if (this.locker) return;
-          this.locker = true;
-          this.resupply();
-          this.patrol += 2;
-          this.award("side", 30);
-        },
-      };
     if (this.activeSite("relay") && !this.defending && this.canReach(sites.relay, 1.6))
       return {
         label: "Armor + 50 pts / defend 6s vs 2 enemies",
@@ -2032,7 +2021,7 @@ export class Campaign {
   }
 
   private talkTo(id: Ally) {
-    if (id === "doug" && this.graham.health === 100) {
+    if (id === "doug" && this.graham.health === MAX_HEALTH) {
       this.dispatch = "Doug: You straight for now. Come back if you get banged up.";
       return;
     }
@@ -2043,7 +2032,7 @@ export class Campaign {
         this.dispatch = "Ben: I stayed to guard the evac gate. Take my armor. Green $ sells guns.";
         break;
       case "doug":
-        this.graham.health = Math.min(100, this.graham.health + 50);
+        this.graham.health = Math.min(MAX_HEALTH, this.graham.health + 50);
         this.dispatch = "Doug: Clinic still open. You my first patient with a pulse, for real.";
         break;
       case "louis":

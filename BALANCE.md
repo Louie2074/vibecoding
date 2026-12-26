@@ -74,7 +74,7 @@ DPS assumes every pellet hits a single target. Sustained is a conservative estim
 - `frontend/src/Campaign.ts` owns the director, interactions, attacks and scoring.
   Base points are 10 per ordinary kill plus 50 per district guardian and 100 for the Siren. A lethal headshot earns
   5 extra, switching weapons between kills earns 3, and the five-second streak
-  adds up to 8 per kill. The locker and relay award 30 and 50 once. Extraction
+  adds up to 8 per kill. The armor relay awards 50 once. Extraction
   adds 100, remaining health and at most 30 time points. Pauses and upgrade
   choices stop simulation time. Survival scores continue across waves.
 - `frontend/src/profile.ts` stores versioned preferences, badges and records.
@@ -87,7 +87,7 @@ DPS assumes every pellet hits a single target. Sustained is a conservative estim
 ## Human playtest
 
 1. Can a first-time player find Ben and get through the first wave without coaching?
-2. Does the risk of the locker and relay feel worth taking compared with a direct run?
+2. Does the risk of the armor relay feel worth taking compared with a direct run?
 3. Which warning, control or hit felt hard to understand on a phone?
 
 Measure time to first extraction with real players before tuning to the 6–10 minute
@@ -102,3 +102,7 @@ original effects generated with Sound for this game.
 ## Endless pressure
 
 Survival and Epstein’s Island add two mandatory enemies each wave without a total ceiling. Waves 2–6 each add 1.5% of base infected health and 1% of base incoming damage. From wave 7 each adds 9% and 6%, respectively. Damage rounds up to whole HP. Boss health stays on its own difficulty preset. Pursuit speed rises every wave, with a permanent 18% multiplier from wave four. The director adds one concurrent slot each wave through wave 13, then keeps replacing kills faster. Standard waves 1, 10 and 20 have 6, 24 and 44 mandatory kills, with base spawn intervals of 1.00, 0.50 and 0.38 seconds. Recovery and noise still adjust timing. Earlier Survival benchmark results predate this change.
+
+## Player health
+
+All modes start and cap at 50 HP. Armor remains separate. The gold supply pickup is retired. Earlier benchmark tables predate this change. On Standard seed 42, the precision pistol simulation died on wave five in Survival and Daily. The prepared route reached wave seven in both.

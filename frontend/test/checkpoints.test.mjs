@@ -83,7 +83,7 @@ test("Dredger and Mimic attacks resume during windup and can be dodged", () => {
 });
 test("shop equipment, career stats and chapter state round trip without duplicate purchases", () => {
   const c = new Campaign();
-  Object.assign(c.graham, { x: 12.5, y: 29.5, health: 60 });
+  Object.assign(c.graham, { x: 12.5, y: 29.5, health: 10 });
   c.interaction.perform();
   c.bloodPoints = 200;
   c.mastery.pistol = 3;
@@ -91,7 +91,7 @@ test("shop equipment, career stats and chapter state round trip without duplicat
   assert.equal(c.bloodPoints, 0);
   const r = decode(encode(c));
   assert.equal(r.mastery.pistol, 3);
-  assert.equal(r.graham.health, 90);
+  assert.equal(r.graham.health, 40);
   assert.equal(r.kit.armor, 25);
   assert.ok(r.kit.barrels.has("pistol"));
   assert.ok(r.kit.loaders.has("pistol"));
@@ -104,4 +104,19 @@ test("campaign extracts identically through reloads every two seconds and all pe
   const result = play("Campaign", "Standard", 42, "rifle", 300, true, true);
   assert.equal(result.stage, "cleared");
   assert.deepEqual(result, play("Campaign", "Standard", 42, "rifle", 300, false, true));
+});
+
+test("older 100 HP checkpoints keep progress and clamp only excess health", () => {
+  const c = new Campaign();
+  c.bloodPoints = 72;
+  const saved = JSON.parse(encode(c));
+  saved.state.locker = true;
+  for (const health of [1, 39, 50, 73, 100]) {
+    saved.state.graham.health = health;
+    const r = decode(JSON.stringify(saved));
+    assert.equal(r.graham.health, Math.min(50, health));
+    assert.equal(r.bloodPoints, 72);
+  }
+  saved.state.graham.health = 101;
+  assert.equal(decode(JSON.stringify(saved)), undefined);
 });

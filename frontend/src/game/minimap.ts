@@ -185,11 +185,11 @@ export class Minimap {
       ctx.arc(MEGHAN.x * SCALE, MEGHAN.y * SCALE, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = "#ffcd64";
+    ctx.fillStyle = "#40cfff";
     for (const [name, p] of Object.entries(sites))
       if (campaign.activeSite(name)) {
         ctx.font = "bold 14px monospace";
-        ctx.fillText(name === "locker" ? "+" : "R", p.x * SCALE - 4, p.y * SCALE + 4);
+        ctx.fillText("R", p.x * SCALE - 4, p.y * SCALE + 4);
       }
     for (const z of campaign.zombies.values()) {
       const elite = z === boss;

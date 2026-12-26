@@ -60,11 +60,11 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
       if (run.level === 2) {
         assert.equal(run.graham.y, 29.5);
         approach(run, ALLIES.doug);
-        run.graham.health = 100;
+        run.graham.health = 50;
         run.interaction.perform();
         run.graham.health = 30;
         run.interaction.perform();
-        assert.equal(run.graham.health, 80);
+        assert.equal(run.graham.health, 50);
         assert.notEqual(run.interaction?.label, "Talk to Doug");
         approach(run, run.mission);
       } else if (run.level === 4) {
@@ -77,7 +77,7 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
       approach(run, run.mission);
       run.interaction.perform();
     }
-    run.graham.health = 100;
+    run.graham.health = 50;
     run.advance(idle);
     const target = [...run.zombies.values()]
       .filter((zombie) => hasLineOfSight(run.graham, zombie, run.world.grid))
@@ -93,7 +93,7 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
       approach(run, run.mission);
       run.interaction.perform();
     }
-    run.graham.health = 100;
+    run.graham.health = 50;
     run.advance(idle);
     const boss = run.zombies.get(EPSTEIN.id);
     if (boss && distance(boss) < 8.9 && hasLineOfSight(run.graham, boss, run.world.grid)) shootAt(boss);
@@ -135,7 +135,7 @@ test("movement, loss, and a fresh campaign are local to Graham", () => {
   tick(run, 45);
   assert.equal(run.stage, "overrun");
   const retry = new Campaign();
-  assert.equal(retry.graham.health, 100);
+  assert.equal(retry.graham.health, 50);
   assert.equal(retry.graham.weaponType, "pistol");
   assert.deepEqual(retry.graham.weapons, ["pistol"]);
   assert.equal(retry.undeadRemaining, HORDE_SIZE);
@@ -178,8 +178,8 @@ test("Siren locks its aim before firing a three-shot salvo", () => {
   const start = { ...run.projectiles[0] };
   tick(run, 8);
   assert.ok(run.projectiles[0].x < start.x);
-  for (let i = 0; i < 90 && run.graham.health === 100; i++) run.advance(idle);
-  assert.ok(run.graham.health < 100);
+  for (let i = 0; i < 90 && run.graham.health === 50; i++) run.advance(idle);
+  assert.ok(run.graham.health < 50);
   assert.equal(run.stage, "boss");
 });
 
@@ -192,7 +192,7 @@ test("Siren projectiles stop on walls and miss Graham if he steps aside", () => 
   assert.equal(hasLineOfSight(blocked.graham, blocked.zombies.get(EPSTEIN.id)), false);
   tick(blocked, 40);
   assert.equal(blocked.projectiles.length, 0);
-  assert.equal(blocked.graham.health, 100);
+  assert.equal(blocked.graham.health, 50);
 
   const dodged = new Campaign();
   dodged.stage = "boss";
@@ -200,7 +200,7 @@ test("Siren projectiles stop on walls and miss Graham if he steps aside", () => 
   tick(dodged, 1);
   dodged.graham.y = 8.4;
   tick(dodged, 120);
-  assert.equal(dodged.graham.health, 100);
+  assert.equal(dodged.graham.health, 50);
 });
 
 test("Louis grants flight and the Blood Shop sells the palm beam", () => {
@@ -264,12 +264,12 @@ test("flying avoids melee but a hovering pilot can be shot from the ground", () 
   });
   for (let i = 0; i < 90; i++) run.advance({ ...idle, thrust: true });
   assert.ok(run.graham.altitude > 1.05);
-  assert.equal(run.graham.health, 90);
+  assert.equal(run.graham.health, 40);
   assert.match(run.lastHit, /PROJECTILE/);
 
   run.graham.altitude = 0;
   tick(run, 150);
-  assert.ok(run.graham.health < 90);
+  assert.ok(run.graham.health < 40);
 });
 
 test("Graham can buy a lightsaber and melee nearby enemies", () => {
@@ -360,7 +360,7 @@ test("supplies persist when full, cannot be farmed and reset per run", () => {
     action.perform();
     if (run.room.name === "SAFEHOUSE") assert.equal(run.interaction.label, "Open Blood Shop");
     else assert.equal(run.interaction, undefined);
-    if (box.item === "med") assert.equal(run.graham.health, 82);
+    if (box.item === "med") assert.equal(run.graham.health, 50);
     if (box.item === "shock") assert.equal(run.shock, 12);
     if (box.item === "stim") assert.equal(run.boost, 25);
   }
@@ -383,7 +383,7 @@ test("a timed shove interrupts, stuns and recovers faster", () => {
   assert.ok(run.events.includes("counter"));
   tick(run, 45);
   assert.equal(run.pushWait, 0);
-  assert.equal(run.graham.health, 100);
+  assert.equal(run.graham.health, 50);
   assert.ok(run.zombies.get("zombie-99").rest > run.clock);
 });
 test("swipes lock direction and damage feedback distinguishes armor", () => {
@@ -391,12 +391,12 @@ test("swipes lock direction and damage feedback distinguishes armor", () => {
   run.graham.x += 1.6;
   tick(run, 35);
   assert.equal(run.feedbackText, "DODGED");
-  assert.equal(run.graham.health, 100);
+  assert.equal(run.graham.health, 50);
   const armored = encounter();
   armored.kit.armor = 25;
   tick(armored, 35);
   assert.match(armored.damageCue.label, /ARMOR/);
-  assert.equal(armored.graham.health, 100);
+  assert.equal(armored.graham.health, 50);
 });
 test("a walker follows the player through the police entrance", () => {
   const run = new Campaign("Campaign", "Story", 42);

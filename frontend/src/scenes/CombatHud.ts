@@ -1,3 +1,4 @@
+import { MAX_HEALTH } from "../rules";
 type HudState = {
   health: number;
   armor: number;
@@ -153,7 +154,7 @@ export class CombatHud {
     this.root.querySelector<HTMLElement>(".hud-prompt")!.hidden = !state.alive || !state.prompt;
     this.root.querySelector("[data-prompt]")!.textContent = state.prompt;
     this.root.querySelector("[data-boss]")!.textContent = state.boss;
-    (this.root.querySelector("[data-health-bar]") as HTMLElement).style.width = `${state.health}%`;
+    (this.root.querySelector("[data-health-bar]") as HTMLElement).style.width = `${100 * state.health / MAX_HEALTH}%`;
     (this.root.querySelector("[data-health-bar]") as HTMLElement).style.background =
       state.health <= 25 ? "#e46974" : "#8cddc9";
     (this.root.querySelector("[data-weapon-panel]") as HTMLElement).style.borderTopColor = hex(state.weaponColor);

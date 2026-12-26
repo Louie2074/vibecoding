@@ -11,7 +11,7 @@ import { sites } from "../src/rules.ts";
 export function play(mode, difficulty, seed, route = "pistol", limit = 300, reload = false, precision = false) {
   let c = new Campaign(mode, difficulty, seed),
     p = c.graham;
-  const goals = route === "detour" ? [ALLIES.ben, sites.locker, sites.relay] : [];
+  const goals = route === "detour" ? [ALLIES.ben, sites.relay] : [];
   const prepared = route === "prepared";
   let visited = 1;
   let shopped = false;

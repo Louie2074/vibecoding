@@ -94,23 +94,22 @@ test("wall occlusion, nearest target and boss cleanup", () => {
 });
 test("reward cannot be claimed twice, relay pauses when leaving", () => {
   const c = new Campaign();
-  Object.assign(c.graham, sites.locker);
-  const action = c.interaction;
-  action.perform();
-  action.perform();
-  assert.equal(c.stats.side, 30);
+  const oldLocker = { x: 8.5, y: 16.5 };
+  Object.assign(c.graham, oldLocker);
+  assert.equal(c.interaction, undefined);
   Object.assign(c.graham, sites.relay);
   assert.equal(c.interaction, undefined);
   c.wave = 2;
   c.interaction.perform();
   tick(c, 120);
   const progress = c.relay;
-  Object.assign(c.graham, sites.locker);
+  Object.assign(c.graham, oldLocker);
   tick(c, 60);
   assert.equal(c.relay, progress);
   Object.assign(c.graham, sites.relay);
   tick(c, 250);
-  assert.equal(c.stats.side, 80);
+  assert.equal(c.stats.side, 50);
+  assert.equal(c.activeSite("relay"), false);
 });
 test("seeded offers are unique and progression freezes until picked", () => {
   const c = new Campaign("Campaign", "Standard", 19);
@@ -177,9 +176,13 @@ test("standard precision weapon routes, seeded survival through first boss and s
   }
   assert.equal(scores.size, 3);
   const run = play("Survival", "Standard", 42, "pistol", 300, false, true);
-  assert.equal(run.wave, 7);
+  assert.equal(run.wave, 5);
+  assert.equal(run.stage, "overrun");
   const daily = play("Daily", "Standard", 42, "pistol", 300, false, true);
-  assert.equal(daily.wave, 7);
+  assert.equal(daily.wave, 5);
+  assert.equal(daily.stage, "overrun");
+  for (const mode of ["Survival", "Daily"])
+    assert.equal(play(mode, "Standard", 42, "prepared", 300, false, true).wave, 7);
   assert.deepEqual(daily, play("Daily", "Standard", 42, "pistol", 300, false, true));
   assert.deepEqual(run, play("Survival", "Standard", 42, "pistol", 300, false, true));
 });
@@ -193,7 +196,7 @@ test("a telegraphed runner commits to a direction and can be dodged", () => {
   c.graham.y = 9.4;
   tick(c, 65);
   assert.ok(z.x < before);
-  assert.equal(c.graham.health, 100);
+  assert.equal(c.graham.health, 50);
 });
 test("spitter leaves a finite hazard and brute cannot hit behind cover", () => {
   const c = new Campaign();
@@ -209,7 +212,7 @@ test("spitter leaves a finite hazard and brute cannot hit behind cover", () => {
   assert.match(b.warning, /SLAM/);
   b.graham.y = 1.5;
   tick(b, 58);
-  assert.equal(b.graham.health, 100);
+  assert.equal(b.graham.health, 50);
 });
 test("phase two charge hits a wall and creates a damage window", () => {
   const c = new Campaign();
@@ -221,7 +224,7 @@ test("phase two charge hits a wall and creates a damage window", () => {
   c.graham.y = 9.4;
   tick(c, 86);
   assert.ok(boss.x >= 1 && boss.rest > c.time);
-  assert.equal(c.graham.health, 100);
+  assert.equal(c.graham.health, 50);
 });
 test("same seed gives identical first encounters, independent of camera and effects", () => {
   const groups = Array.from({ length: 2 }, () => {

@@ -1,3 +1,4 @@
+export const MAX_HEALTH = 50;
 export const presets = {
   Story: { toughness: 1, groups: [4, 4, 5, 6, 7], cap: 6, hurt: 0.75 },
   Standard: { toughness: 1.25, groups: [6, 9, 10, 11, 12], cap: 10, hurt: 1 },
@@ -5,7 +6,7 @@ export const presets = {
 };
 export type Difficulty = keyof typeof presets;
 export type Mode = "Campaign" | "Survival" | "Daily";
-export const sites = { locker: { x: 8.5, y: 16.5 }, relay: { x: 25.5, y: 7.5 } };
+export const sites = { relay: { x: 25.5, y: 7.5 } };
 export const monsters = {
   crawler: { hp: 2, speed: 1.84, height: 0.8, width: 1.05 },
   stalker: { hp: 3, speed: 1.58, height: 1.02, width: 0.79 },

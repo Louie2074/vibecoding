@@ -133,3 +133,15 @@ test("island defeat plays the shared laugh before returning to results", () => {
   assert.deepEqual(dialogueClips(frame(islandDefeat, 3.1, false).shot.line), ["island-loss"]);
   assert.equal(frame(islandDefeat, 3.21, true), undefined);
 });
+
+test("50 HP and no gold supply pickup in every mode", () => {
+  for (const [mode, arena] of [["Campaign", 0], ["Daily", 0], ...worlds.map((_, i) => ["Survival", i]), ["Survival", islandIndex]]) {
+    const c = new Campaign(mode, "Standard", 42, false, 1, arena);
+    assert.equal(c.graham.health, 50);
+    Object.assign(c.graham, { x: 8.5, y: 16.5, health: 49 });
+    assert.equal(c.activeSite("locker"), false);
+    assert.doesNotMatch(c.interaction?.label ?? "", /Supplies \+ heal/);
+    c.resupply();
+    assert.equal(c.graham.health, 50);
+  }
+});

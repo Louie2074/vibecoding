@@ -44,9 +44,9 @@ test("air shots lock the launch vector, survive a save and can be dodged", () =>
   const dodge = decode(encode(c));
   assert.ok(dodge);
   advance(c, 50, hover);
-  assert.equal(c.graham.health, 87);
+  assert.equal(c.graham.health, 37);
   advance(dodge, 50);
-  assert.equal(dodge.graham.health, 100);
+  assert.equal(dodge.graham.health, 50);
 });
 
 test("reinforcements arrive earlier and the extra is outside the kill quota", () => {
@@ -89,12 +89,12 @@ test("breaking sight cancels a throw and the safehouse blocks incoming air shots
   c.projectiles.push({ x: 9.5, y: 29.5, height: 2, rise: 0.03, dx: 1, dy: 0 });
   advance(c, 25, hover);
   assert.equal(c.projectiles.length, 0);
-  assert.equal(c.graham.health, 100);
+  assert.equal(c.graham.health, 50);
 });
 
 test("walker swipes deal seven damage on Standard", () => {
   const c = encounter();
   walker(c, 8.7, 8);
   advance(c, 36);
-  assert.equal(c.graham.health, 93);
+  assert.equal(c.graham.health, 43);
 });

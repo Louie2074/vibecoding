@@ -1,6 +1,6 @@
 import { Campaign } from "./Campaign";
 import { perks } from "./kit";
-import { districts, presets, monsters } from "./rules";
+import { MAX_HEALTH, districts, presets, monsters } from "./rules";
 import { WEAPONS } from "../../shared/weapons";
 import { tileAt } from "../../shared/cityMap";
 
@@ -136,8 +136,10 @@ export function decode(raw: string): Campaign | undefined {
       if (id === "suppressor" && (w.pierce || w.pellets > 1)) return;
     }
     const p = c.graham;
+    // Preserve old checkpoints saved with the original 100 HP cap.
+    if (Number.isFinite(p.health) && p.health > MAX_HEALTH && p.health <= 100) p.health = MAX_HEALTH;
     if (
-      !(p.health > 0 && p.health <= 100) ||
+      !Number.isFinite(p.health) || !(p.health > 0 && p.health <= MAX_HEALTH) ||
       !Number.isFinite(p.x + p.y + p.angle + p.pitch) ||
       tileAt(p.x, p.y, c.world.grid) !== "0" ||
       !Number.isSafeInteger(c.bloodPoints) ||

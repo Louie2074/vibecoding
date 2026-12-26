@@ -95,3 +95,20 @@ export function createBossShot(app: AppBase, blood = false, acid = false) {
   app.root.addChild(entity);
   return entity;
 }
+
+export function createRelay(app: AppBase) {
+  const root = new Entity("armor-relay");
+  app.root.addChild(root);
+  for (const screen of [false, true]) {
+    const panel = new Entity(screen ? "display" : "cabinet");
+    const mat = new StandardMaterial();
+    mat.diffuse = new Color(0.08, 0.18, 0.3);
+    if (screen) mat.emissive = new Color(0.1, 0.8, 1);
+    mat.update();
+    panel.addComponent("render", { type: "box", material: mat });
+    panel.setLocalScale(screen ? 0.52 : 0.48, screen ? 0.3 : 1.4, screen ? 0.52 : 0.48);
+    panel.setLocalPosition(0, screen ? 0.38 : 0, 0);
+    root.addChild(panel);
+  }
+  return root;
+}

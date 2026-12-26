@@ -9,7 +9,7 @@ import { customArm } from "./game/armory";
 import { rank, logShot, trackMastery, profile, record, save } from "./profile";
 import { el, options as buildOptions } from "./options";
 import { perks } from "./kit";
-import { districts, unlockTier, monsterSize, sites, type Difficulty, type Mode } from "./rules";
+import { MAX_HEALTH, districts, unlockTier, monsterSize, sites, type Difficulty, type Mode } from "./rules";
 import {
   AnimComponentSystem,
   AppBase,
@@ -42,7 +42,7 @@ import { CombatHud } from "./scenes/CombatHud";
 import { WeaponAudio } from "./scenes/WeaponAudio";
 import { shortestAngle, smoothPose } from "./scenes/smoothPose";
 import { acceptsMouseCombat, aimDelta, TouchControls } from "./touchControls";
-import { createBossShot, createPerson, groundedY, loadCharacters, type CharacterId } from "./game/actors";
+import { createRelay, createBossShot, createPerson, groundedY, loadCharacters, type CharacterId } from "./game/actors";
 import { buildCity } from "./game/city";
 import { Minimap, missionRoute } from "./game/minimap";
 import { loadViewmodels, Viewmodel } from "./game/viewmodel";
@@ -152,7 +152,7 @@ class Game {
   private guardianRig?: ReturnType<typeof buildGuardian>;
   private hitFlash = 0;
   private hurtFlash = 0;
-  private lastHealth = 100;
+  private lastHealth = MAX_HEALTH;
   private readonly fallen = new Map<string, number>();
   private readonly people = new Map<string, Entity>();
   private readonly pickups = new Map<string, Entity>();
@@ -1352,11 +1352,10 @@ class Game {
     for (const [name, point] of Object.entries(sites)) {
       let marker = this.pickups.get(name);
       if (!marker) {
-        marker = createBossShot(this.app);
+        marker = createRelay(this.app);
         this.pickups.set(name, marker);
       }
       marker.setPosition(point.x, 0.7, point.y);
-      marker.setLocalScale(0.55, 1.4, 0.55);
       marker.enabled = this.campaign.activeSite(name);
     }
     extractionVan.enabled = this.campaign.stage === "extract";
@@ -1536,7 +1535,7 @@ class Game {
     const action =
       label === "Talk to Ben"
         ? "Get armor from Ben"
-        : label === "Talk to Doug" && graham.health < 100
+        : label === "Talk to Doug" && graham.health < MAX_HEALTH
           ? "Heal with Doug"
           : label === "Talk to Louis"
             ? "Get flight suit from Louis"

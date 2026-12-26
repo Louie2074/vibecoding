@@ -201,8 +201,8 @@ Red dots on the minimap track every zombie. A gold outline marks the boss.
 The Siren has four phases. Strafe its three-shot salvo, sidestep its locked
 charge and jump during the pulse warning. At 8 HP the crown spins and the pulse fires two pairs of shots. Jump in the gap between them. Each attack leaves its core
 vulnerable to extra damage during recovery.
-Follow the green marker to Meghan and then to the van. On the minimap, a gold
-plus marks a noisy supply locker. R marks the relay. Defend it for six seconds
+Follow the green marker to Meghan and then to the van. Maximum health is 50 HP.
+R marks the relay. Defend it for six seconds
 to get 50 points and armor. Each side activity attracts two extra enemies.
 Both are optional. See [Balance notes](BALANCE.md) for tuning and playtest commands.
 

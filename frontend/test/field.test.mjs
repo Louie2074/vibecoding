@@ -69,9 +69,9 @@ test("a leech latches, survives a checkpoint and can be shaken off in any direct
   assert.ok(r.shove());
   assert.equal(r.zombies.get("zombie-1").latched, undefined);
   tick(r, 121);
-  assert.equal(r.graham.health, 100);
+  assert.equal(r.graham.health, 50);
   tick(c, 121);
-  assert.ok(c.graham.health < 100);
+  assert.ok(c.graham.health < 50);
 });
 test("crawler windup and stalker lateral approach lead to avoidable attacks", () => {
   for (const kind of ["crawler", "stalker"]) {
@@ -82,7 +82,7 @@ test("crawler windup and stalker lateral approach lead to avoidable attacks", ()
     assert.ok(z.action?.swipe && c.events.includes(kind));
     c.graham.x = 1.3;
     tick(c, 35);
-    assert.equal(c.graham.health, 100);
+    assert.equal(c.graham.health, 50);
   }
 });
 test("armor breaks after four pistol body impacts, opening full damage", () => {
@@ -266,7 +266,7 @@ test("all perks can be applied once and durable effects persist through save", (
     c.choose(perk);
     assert.equal(encode(c), once);
     const r = decode(once);
-    if (perk === "medic") assert.equal(r.graham.health, 75);
+    if (perk === "medic") assert.equal(r.graham.health, 50);
     else if (perk === "armor") assert.equal(r.kit.armor, 35);
     else if (perk === "credit") assert.equal(r.bloodPoints, 60);
     else assert.ok(r.kit.perks.has(perk), perk);
