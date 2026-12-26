@@ -335,13 +335,15 @@ export class Campaign {
     if (this.mode === "Daily") return Math.abs(this.seed) % 3;
     const chapter = Math.floor((this.wave - 1) / 3);
     if (chapter < 3) return chapter;
-    return (chapter + (Math.abs(this.seed) % 5)) % 6;
+    const event = (chapter + (Math.abs(this.seed) % 5)) % 6;
+    // Pursuit is permanent, so later rolls bring a runner stampede instead.
+    return event === 1 ? 3 : event;
   }
   get modifier() {
     return (
       [
         "Blood rush · double drops",
-        "Pursuit · faster enemies",
+        this.mode === "Survival" ? "Pursuit · permanent speed boost" : "Pursuit · faster enemies",
         "Reinforced · extra armor",
         "Stampede · extra runners",
         "Iron tide · extra armor carriers",
@@ -349,10 +351,27 @@ export class Campaign {
       ][this.ruleIndex] ?? ""
     );
   }
+  // Survival includes the island. Keep the pursuit bonus after its first
+  // appearance so switching modifiers never slows down a later wave.
+  get pursuitSpeed() {
+    if (this.mode !== "Survival") return this.ruleIndex === 1 ? 1.18 : 1;
+    const n = this.pressure;
+    return (1 + n / (20 + n)) * (this.wave >= 4 ? 1.18 : 1);
+  }
+  get activeLimit() {
+    return this.rules.cap + Math.min(12, this.survivalSteps);
+  }
+  private get pressure() {
+    // Ease players through the first boss, then apply the full increase per wave.
+    return Math.min(5, this.survivalSteps) / 6 + Math.max(0, this.survivalSteps - 5);
+  }
+  private get survivalSteps() {
+    return this.mode === "Survival" ? this.wave - 1 : 0;
+  }
   get quota() {
-    return this.endless
-      ? Math.min(30, 4 + this.wave * 2 + (this.difficulty === "Nightmare" ? 3 : 0))
-      : this.rules.groups[this.wave - 1];
+    if (!this.endless) return this.rules.groups[this.wave - 1];
+    const count = 4 + this.wave * 2 + (this.difficulty === "Nightmare" ? 3 : 0);
+    return this.mode === "Daily" ? Math.min(30, count) : count;
   }
   constructor(
     readonly mode: Mode = "Campaign",
@@ -588,7 +607,8 @@ export class Campaign {
   private hurt(n: number, source: Point) {
     if (this.sheltered || this.elapsed < this.immune || this.finished) return;
     this.immune = this.elapsed + (this.kit.perks.has("guard") ? 1.15 : 0.72);
-    const raw = Math.ceil(Math.max(5, n * this.rules.hurt) * (this.kit.perks.has("grit") ? 0.8 : 1)),
+    const damage = n * this.rules.hurt * (1 + 0.06 * this.pressure);
+    const raw = Math.ceil(Math.max(5, damage) * (this.kit.perks.has("grit") ? 0.8 : 1)),
       absorbed = Math.min(this.kit.armor, raw);
     if (this.graham.health > 25 && this.graham.health - raw + absorbed <= 25)
       this.dispatch = "Sam: Critical! Follow the green arrow for a trauma kit.";
@@ -665,7 +685,7 @@ export class Campaign {
       kind,
       extra,
       elite,
-      health: elite ? this.guardian.health : monsters[kind].hp * this.rules.toughness,
+      health: elite ? this.guardian.health : monsters[kind].hp * this.rules.toughness * (1 + 0.09 * this.pressure),
       nextAttackAt: this.elapsed + 1,
     });
     if ((!elite || kind === "boss") && hasLineOfSight(point, this.graham, this.world.grid))
@@ -720,7 +740,7 @@ export class Campaign {
     return this.nextSpawnAt - this.elapsed < 1 ? "tension" : "exploration";
   }
   private director(heading?: number) {
-    if (this.zombies.size >= this.rules.cap) return;
+    if (this.zombies.size >= this.activeLimit) return;
     if (this.patrol > 0 && this.elapsed >= this.lastSpawn + 0.5) {
       this.spawn(this.patrol % 2 ? "walker" : "runner", true, false, heading);
       this.patrol--;
@@ -753,12 +773,14 @@ export class Campaign {
     if (this.ruleIndex === 3 && kind === "walker") kind = "runner";
     if (this.ruleIndex === 4 && kind === "walker") kind = "plated";
     this.spawn(kind);
-    if (i === 3 && this.difficulty !== "Story" && this.zombies.size < this.rules.cap)
+    if (i === 3 && this.difficulty !== "Story" && this.zombies.size < this.activeLimit)
       this.spawn(this.difficulty === "Nightmare" ? "runner" : "walker", true, false, heading);
     this.lastSpawn = this.elapsed;
     this.nextSpawnAt =
       this.elapsed +
-      Math.max(0.6, 1.1 - 0.1 * tier) +
+      (this.mode === "Survival"
+        ? 0.22 + (this.difficulty === "Nightmare" ? 0.68 : 0.78) / (1 + 0.2 * (this.wave - 1))
+        : Math.max(0.6, 1.1 - 0.1 * tier)) +
       (this.encounter === "recovery"
         ? this.kit.armor
           ? 0.55
@@ -1229,7 +1251,7 @@ export class Campaign {
       const step = Math.min(
         1,
         (monsters[kind].speed * (role ? 1.25 : 1.08) *
-          (this.ruleIndex === 1 ? 1.18 : 1) *
+          this.pursuitSpeed *
           (!visible && !this.sheltered && this.elapsed < this.noiseUntil && d < this.noiseRadius ? 1.18 : 1) *
           (d > 7 || (!visible && !this.sheltered) ? 1.55 : 1) *
           MOVEMENT_STEP) /

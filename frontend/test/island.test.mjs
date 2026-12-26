@@ -46,3 +46,42 @@ test("Paul closes his lips at the pause and hits each recorded laugh", () => {
   for (let beat = 5.4; beat < 8; beat += 0.25)
     assert.ok(expression(beat).jaw > expression(beat + 0.14).jaw);
 });
+
+test("Survival pressure keeps climbing across modifier changes and past the old cap", () => {
+  for (const arena of [0, islandIndex]) {
+    let previous;
+    for (let wave = 1; wave <= 50; wave++) {
+      const c = new Campaign("Survival", "Standard", 42, false, 1, arena);
+      c.wave = wave;
+      c.elapsed = 2;
+      c.director();
+      const delay = c.nextSpawnAt - c.elapsed;
+      c.spawn("walker");
+      const hp = [...c.zombies.values()].at(-1).health;
+      c.graham.health = 1000;
+      c.hurt(100, { x: 1, y: 1 });
+      assert.equal(c.quota, 4 + 2 * wave);
+      assert.equal(c.activeLimit, Math.min(22, 9 + wave));
+      if (previous) {
+        assert.ok(hp > previous.hp);
+        assert.ok(c.pursuitSpeed > previous.speed);
+        assert.ok(delay < previous.delay);
+        assert.ok(c.graham.health < previous.health);
+      }
+      previous = { hp, speed: c.pursuitSpeed, delay, health: c.graham.health };
+    }
+  }
+});
+
+test("the island director fills a larger crowd and backfills defeated enemies", () => {
+  const c = new Campaign("Survival", "Standard", 42, false, 1, islandIndex);
+  c.wave = 20;
+  for (let i = 0; i < 35; i++) {
+    c.elapsed += 3;
+    c.director();
+  }
+  assert.equal(c.zombies.size, 22);
+  c.zombies.delete(c.zombies.keys().next().value);
+  c.director();
+  assert.equal(c.zombies.size, 22);
+});
