@@ -402,7 +402,7 @@ class Game {
     const report = story
       ? [
           "Ben: Gate’s open. Doug needs us at the market.",
-          "Doug: Bloom’s dead. Trace those samples back to the docks.",
+          "Doug: Bloom dead. Trace them samples back to the docks, let's go.",
           "Crew: Hook’s down! We found a way into Helix.",
           "Meghan: The Mimic is gone. I can cut the backup line.",
         ][c.wave - 2]

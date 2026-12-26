@@ -105,7 +105,7 @@ export const operations = [
 ];
 const reports = [
   ["Ben: The Warden sealed the gate after the first broadcast."],
-  ["Doug: The growth feeds on the signal. Bloom is its source."],
+  ["Doug: Growth feedin' off the signal. Bloom the source, no cap."],
   [
     "Sam: Helix shipped the cultures here. Power the crane.",
     "Sam: Container clear. Free the crew at the hatch.",
@@ -1901,7 +1901,7 @@ export class Campaign {
           this.secrets.add(this.wave);
           this.dispatch = [
             "Ben: My spare transmitter! Sam owes me lunch.",
-            "Doug: Antitoxin. Please tell me you kept it cold.",
+            "Doug: Antitoxin. Tell me you kept that cold, bro.",
             "Crew: Found our emergency ration? Yes, it’s mostly batteries.",
             "Louis: Prototype ammo. The warranty expired yesterday.",
             "Meghan: I hid that before they caught me. Make it count.",
@@ -2007,7 +2007,7 @@ export class Campaign {
 
   private talkTo(id: Ally) {
     if (id === "doug" && this.graham.health === 100) {
-      this.dispatch = "Doug: You’re good for now. Come back if you get hurt.";
+      this.dispatch = "Doug: You straight for now. Come back if you get banged up.";
       return;
     }
     this.receivedAid.add(id);
@@ -2018,7 +2018,7 @@ export class Campaign {
         break;
       case "doug":
         this.graham.health = Math.min(100, this.graham.health + 50);
-        this.dispatch = "Doug: Market clinic’s still open. You’re my first patient with a pulse.";
+        this.dispatch = "Doug: Clinic still open. You my first patient with a pulse, for real.";
         break;
       case "louis":
         this.meghanLocated = !this.endless;

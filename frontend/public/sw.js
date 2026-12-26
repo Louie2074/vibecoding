@@ -1,4 +1,4 @@
-const CACHE_NAME = "after-the-sirens-v3";
+const CACHE_NAME = "after-the-sirens-v4";
 const PRECACHE = ["/", "/index.html", "/manifest.json", "/beacon.svg", "/beacon-192.png", "/beacon-512.png"];
 
 self.addEventListener("install", (event) => {

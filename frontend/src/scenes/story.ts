@@ -75,7 +75,7 @@ export const openings: Sequence[] = [
       },
       {
         speaker: "Doug",
-        line: "Six. Seven if you count the thing growing out of the sink.",
+        line: "Six. Seven if you count that mess growin' out the damn sink.",
         from: [9.2, 1.92, 30.1],
         to: [8.3, 2.06, 30.6],
         focus: [8.5, 1.99, 32.5],
@@ -84,7 +84,7 @@ export const openings: Sequence[] = [
       },
       {
         speaker: "Doug",
-        line: "It blooms every time the siren sounds. Hold the beacon. I’ll trace the shipment.",
+        line: "That joint bloom every time the siren hit. Hold the beacon, I'ma trace the shipment.",
         from: [9, 1.1, 27],
         to: [8.5, 1.48, 26.1],
         focus: [8.5, 1.56, 22.5],
