@@ -15,6 +15,23 @@ Campaign, Survival and Daily start with the same pistol. The Blood Shop is
 the only source of additional weapons. The green $ marks the safehouse.
 Enemies and hostile shots cannot enter. You cannot shoot or shove inside.
 
+## Campaign levels
+
+| Level | Contact | Newly available in the Blood Shop |
+| --- | --- | --- |
+| 1 · West Gate | Ben gives armor | Revolver, Machine Pistol, SMG, Sawed-Off, Shotgun, Carbine, Rifle |
+| 2 · South Market | Doug heals injuries | Flechette, Marksman, Hurricane, Lightsaber |
+| 3 · Midtown | Louis gives flight | LMG, Railgun, Laser, Shredder |
+
+Each level starts in a different district of the same city. Clear the horde and
+choose a perk to travel. Uncollected blood points are banked before departure.
+In Midtown, defeat the boss and reach Meghan to bring Aiden and the van into play.
+
+The highest Campaign shop tier stays unlocked in this browser. You still buy
+weapons with blood points on each run. Survival and Daily use the same unlock
+schedule by wave and start at tier one every run. From wave three onward,
+Louis remains the contact in endless modes.
+
 ## Play
 
 Choose Campaign, Survival or Daily and a difficulty. Standard introduces the special
@@ -40,7 +57,9 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 
 Look for the green **$** directly south of the park. Stand in the middle
 of the safehouse and press **E** or tap **Shop**. Combat pauses while shopping.
-The two supply boxes remain available up close.
+The two supply boxes remain available up close. After earning 25 BP, follow the
+green minimap route to the shop during horde fights. Level two starts facing
+its west entrance. Only nearby buildings have letter markers.
 
 Zombies drop red orbs worth 10 BP for walkers, 15 for runners and spitters,
 25 for brutes and 50 for bosses. Move within 2.5 m to collect them early.
@@ -62,11 +81,14 @@ your score and reset each run.
 | Lightsaber | 80 | Melee with unlimited swings |
 | LMG | 85 | Sustained fire with a 90-round belt |
 | Railgun | 95 | Punch through enemies in a line |
-| Laser | 100 | Hold Fire for a continuous palm beam |
+| Laser | 100 | Fire in bursts to manage heat |
 | Shredder | 110 | Automatic six-pellet blasts |
 
 Upgrade the equipped weapon for 30, 55 and 80 BP. Each tier adds 50% of
-its original damage. Upgrades and purchases last for the run.
+its original damage except for the laser, which gains 20% per tier. The laser
+deals 0.5 damage every 0.05 seconds, overheats after two seconds of sustained
+fire and vents for two seconds. It leaves shock ammo for other guns.
+Upgrades and purchases last for the run.
 
 ### Exploring the city
 

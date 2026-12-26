@@ -10,10 +10,10 @@ discovery, distraction, kiting or the time spent choosing an upgrade.
 
 | Route | Initial result | Final result | Seconds | Damage received | Score |
 | --- | --- | --- | ---: | ---: | ---: |
-| Pistol | Down at 104s | Extracted | 115 | 61 | 560 |
-| Blood Shop shotgun | Down at 81s | Extracted | 135 | 105 | 541 |
-| Rifle | Extracted with 28 HP | Extracted with 91 HP | 117 | 44 | 566 |
-| Ben, locker, relay | Down at 44s | Extracted | 97 | 98 | 709 |
+| Pistol | Down at 104s | Extracted | 111 | 71 | 548 |
+| Blood Shop shotgun | Down at 81s | Extracted | 117 | 50 | 569 |
+| Rifle | Extracted with 28 HP | Extracted with 97 HP | 108 | 38 | 591 |
+| Ben, locker, relay | Down at 44s | Extracted | 109 | 46 | 739 |
 
 The first pass exhausted shotgun shells and punished staying still during
 simultaneous attacks. We increased per-pellet damage from 0.62 to 0.82, gave

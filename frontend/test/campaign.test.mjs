@@ -38,27 +38,32 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
   assert.equal(run.kit.armor,15);
   assert.equal(run.interaction, undefined);
 
-  approach(run, ALLIES.doug);
-  run.interaction.perform();
-  run.graham.health = 30;
-  run.interaction.perform();
-  assert.equal(run.graham.health, 80);
-  assert.notEqual(run.interaction?.label, "Talk to Doug");
-
-  approach(run, ALLIES.louis);
-  run.interaction.perform();
-  assert.equal(run.meghanLocated, true);
-  assert.equal(run.graham.suited, true);
-  assert.equal(run.graham.weaponType, "pistol");
-  approach(run, ALLIES.aiden);
-  run.interaction.perform();
-  assert.equal(run.stage, "horde");
-
+  assert.equal(run.activeAlly("doug"),false)
+  assert.equal(run.activeAlly("louis"),false)
+  assert.equal(run.activeAlly("aiden"),false)
   approach(run, MEGHAN);
   assert.notEqual(run.interaction?.label, "Rescue Meghan");
   Object.assign(run.graham, { x: 2.5, y: 7.5 });
   // Hold the entry street and turn toward enemies as they round the buildings.
   for (let i = 0; i < 60 * 150 && run.stage === "horde"; i++) {
+    if(run.offers.length){
+      run.choose()
+      assert.ok(!run.activeAlly("ben"))
+      if(run.level===2){
+        assert.equal(run.graham.y,29.5)
+        approach(run,ALLIES.doug)
+        run.graham.health=100
+        run.interaction.perform()
+        run.graham.health=30
+        run.interaction.perform()
+        assert.equal(run.graham.health,80)
+        assert.notEqual(run.interaction?.label,"Talk to Doug")
+      }else{
+        approach(run,ALLIES.louis)
+        run.interaction.perform()
+        assert.ok(run.meghanLocated&&run.graham.suited)
+      }
+    }
     run.advance(idle);
     const target = [...run.zombies.values()]
       .filter((zombie) => hasLineOfSight(run.graham, zombie))
@@ -184,6 +189,7 @@ test("Louis grants flight and the Blood Shop sells the palm beam", () => {
   assert.equal(run.graham.suited, false);
   assert.equal(run.graham.altitude, 0);
 
+  run.wave=3;
   approach(run, ALLIES.louis);
   run.interaction.perform();
   assert.equal(run.graham.suited, true);
@@ -224,6 +230,7 @@ test("Louis grants flight and the Blood Shop sells the palm beam", () => {
 
 test("flying keeps Graham out of reach of zombies on the ground", () => {
   const run = new Campaign("Campaign", "Story", 42);
+  run.wave=3;
   approach(run, ALLIES.louis);
   run.interaction.perform();
   tick(run, 13);
@@ -247,7 +254,7 @@ test("flying keeps Graham out of reach of zombies on the ground", () => {
 test("Graham can buy a lightsaber and melee nearby enemies", () => {
   const run = new Campaign("Campaign","Story",42);
   Object.assign(run.graham,{x:12.5,y:29.5})
-  run.bloodPoints=80
+  run.wave=2;run.bloodPoints=80
   run.interaction.perform()
   assert.ok(run.buy("lightsaber"))
   run.shopping=false

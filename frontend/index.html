@@ -105,8 +105,9 @@
         <button id="exit-shop" autofocus>Return to city</button>
       </dialog>
       <dialog id="upgrade">
-        <p class="briefing-kicker">STREET SECURED</p>
-        <h2>Pick an upgrade</h2>
+        <p class="briefing-kicker" id="completion">STREET SECURED</p>
+        <h2 id="next-district">Pick an upgrade</h2>
+        <p id="level-brief"></p><p id="level-unlock"></p>
         <div id="offers"></div>
       </dialog>
       <dialog id="options">
@@ -137,7 +138,7 @@
               <option>2 slots</option>
             </select>
           </div>
-          <small id="description">18 enemies · mixed threats · two upgrades</small>
+          <small id="description">3 levels · West Gate → South Market → Midtown</small>
           <button id="launch" autofocus>Start campaign <span>→</span></button>
           <button data-page="mission">Mission briefing</button>
           <button data-page="controls">How to play</button>
@@ -151,8 +152,8 @@
             taken Meghan and unleashed a zombie army to keep anyone from reaching her.
           </p>
           <p>
-            Sam Elstad picks up the signal. “Graham, Ben’s waiting by the entrance. Doug and Louis are farther in.
-            Louis can mark Meghan and hand over a flight suit. The Blood Shop sells a continuous palm beam. Clear the
+            Sam Elstad picks up the signal. “Find Ben at West Gate, Doug at South Market and Louis in Midtown.
+            Louis can mark Meghan and hand over a flight suit. The Blood Shop unlocks the laser in Midtown. Clear the
             streets and Epstein will come out himself.”
           </p>
           <p>Aiden Regan is keeping the van running. Find Meghan, then get to Aiden for the ride out.</p>
@@ -160,7 +161,7 @@
         </div>
         <div id="controls" hidden>
           <h2>How to play</h2>
-          <p>Zombies drop red blood points. Walk near them or wait five seconds to collect. The green $ marks the safehouse. Zombies cannot enter. Weapons are disabled inside. Use the Blood Shop to buy every weapon beyond your starter pistol. Follow colored letters on the map and search glowing boxes with E or Interact. Sealed caches call more zombies. Face a nearby attacker and press V or tap Shove. Wait for green to parry and stun. Dodge boss attacks.</p>
+          <p>Zombies drop red blood points. Walk near them or wait five seconds to collect. Follow the green route to the $ Blood Shop south of the park. New weapons unlock at levels 2 and 3. Campaign unlocks stay on this device. Endless modes unlock gear each run. Fire the laser in bursts to avoid overheating. Zombies cannot enter. Weapons are disabled inside. Use the Blood Shop to buy every weapon beyond your starter pistol. Follow colored letters on the map and search glowing boxes with E or Interact. Sealed caches call more zombies. Face a nearby attacker and press V or tap Shove. Wait for green to parry and stun. Dodge boss attacks.</p>
           <p>Clear the waves, defeat the boss, rescue Meghan and reach the van.</p>
           <h3>Desktop</h3>
           <p>

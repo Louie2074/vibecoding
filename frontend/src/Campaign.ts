@@ -1,6 +1,16 @@
 import { roomAt, rewards, boxes, type Supply } from "../../shared/interiors";
 import { Kit, ammo, perks, type Perk } from "./kit";
-import { monsters, presets, sites, seedFor, type Kind, type Difficulty, type Mode } from "./rules";
+import {
+  districts,
+  unlockTier,
+  monsters,
+  presets,
+  sites,
+  seedFor,
+  type Kind,
+  type Difficulty,
+  type Mode,
+} from "./rules";
 import { HORDE_SIZE, MEGHAN } from "../../shared/campaign.js";
 import { hasLineOfSight, moveInCity, tileAt, ZOMBIE_GATES } from "../../shared/cityMap.js";
 import { EPSTEIN, ZOMBIE_POINTS } from "../../shared/enemies.js";
@@ -13,7 +23,7 @@ const NPC_RADIUS = 1.35;
 
 export const ALLIES = {
   ben: { x: 8.5, y: 7.5, name: "Ben" },
-  doug: { x: 16.5, y: 16.5, name: "Doug" },
+  doug: { x: 8.5, y: 32.5, name: "Doug" },
   louis: { x: 25.5, y: 16.5, name: "Louis" },
   aiden: { x: 16.5, y: 34.5, name: "Aiden Regan" },
 } as const;
@@ -77,7 +87,40 @@ export class Campaign {
   private nextSpecial = 0;
   private immune = 0;
   private healAt = 0;
-  private shockAt = 0;
+  laserHeat = 0;
+  private coolAt = 0;
+  get venting() {
+    return this.elapsed < this.coolAt;
+  }
+  get firingLaser() {
+    return (
+      this.graham.weaponType === "laser" &&
+      !this.sheltered &&
+      !this.venting &&
+      this.nextShotAt > this.elapsed &&
+      !this.kit.switching
+    );
+  }
+  get level() {
+    return Math.min(3, this.wave);
+  }
+  get district() {
+    return districts[this.level - 1];
+  }
+  get tier() {
+    return this.endless ? this.level : Math.max(this.level, this.savedTier);
+  }
+  get left() {
+    return this.quota - this.inWave;
+  }
+  activeAlly(id: string) {
+    if (this.stage === "extract") return id === "aiden";
+    if (this.stage !== "horde" && this.stage !== "boss") return false;
+    return id === ["ben", "doug", "louis"][this.level - 1];
+  }
+  activeSite(name: string) {
+    return name === "locker" ? !this.locker : this.level >= 2 && this.relay < 6;
+  }
   private lastKill = -10;
   private streak = 0;
   private previous = "";
@@ -103,10 +146,13 @@ export class Campaign {
     readonly difficulty: Difficulty = "Story",
     readonly seed = seedFor(mode),
     readonly twoSlots = false,
+    private readonly savedTier = 1,
   ) {
     this.randomState = seed;
     this.undeadRemaining = this.endless ? this.quota : this.rules.groups.reduce((a, b) => a + b, 0);
-    if (this.endless) this.dispatch = "Hold the streets. Spend blood points at $.";
+    this.dispatch = this.endless
+      ? "Ben has armor. Clear waves to unlock shop gear."
+      : "Sam Elstad: " + this.district.brief;
   }
   private roll() {
     this.randomState = (Math.imul(this.randomState, 1664525) + 1013904223) >>> 0;
@@ -276,7 +322,22 @@ export class Campaign {
     if (this.endless) this.undeadRemaining = this.quota;
     this.resupply();
     this.nextSpawnAt = this.elapsed + 4;
-    this.dispatch = "Wave " + this.wave + " incoming. Reload or interact to start early.";
+    if (!this.endless) {
+      const { x, y } = this.district;
+      Object.assign(this.graham, { x, y, angle: 0, pitch: 0, airTime: 0, altitude: 0 });
+      this.zombies.clear();
+      this.projectiles.length = this.pools.length = this.patrol = 0;
+      this.defending = false;
+      this.laserHeat = this.coolAt = this.nextShotAt = this.pushAt = 0;
+      this.warning = this.feedbackText = "";
+      this.damageUntil = 0;
+      this.nextSpawnAt = this.elapsed + 8;
+      this.bloodPoints += this.bloodDrops.reduce((sum, b) => sum + b.value, 0);
+      this.bloodDrops.length = 0;
+    }
+    this.dispatch = this.endless
+      ? "Wave " + this.wave + " incoming. Reload or interact to start early."
+      : this.district.brief;
     this.offer();
   }
   private director() {
@@ -293,7 +354,8 @@ export class Campaign {
       (this.zombies.size || !this.spawned || this.elapsed - this.lastSpawn < 0.7)
     )
       return;
-    if (!this.spawned && this.wave > 1) this.dispatch = "Sam: Wave " + this.wave + " is here. Watch the gates.";
+    if (this.endless && !this.spawned && this.wave > 1)
+      this.dispatch = "Sam: Wave " + this.wave + " is here. Watch the gates.";
     const i = ++this.spawned;
     const tier = this.wave + (this.difficulty === "Nightmare" ? 1 : 0);
     let kind: Kind = "walker";
@@ -376,6 +438,11 @@ export class Campaign {
     this.elapsed += MOVEMENT_STEP;
     this.collectBlood();
     if (this.elapsed >= this.feedbackUntil) this.feedbackText = "";
+    if (this.venting) this.laserHeat = Math.min(this.laserHeat, (this.coolAt - this.elapsed) / 2);
+    else if (this.coolAt) {
+      this.coolAt = this.laserHeat = 0;
+    } else if (this.elapsed >= this.nextShotAt + 0.15)
+      this.laserHeat = Math.max(0, this.laserHeat - MOVEMENT_STEP * 0.48);
     if (this.boost) this.kit.stamina = 4;
     if (this.elapsed > this.warningUntil) this.warning = "";
     const player = this.graham;
@@ -501,7 +568,7 @@ export class Campaign {
   }
 
   fire() {
-    if (this.sheltered) return;
+    if (this.sheltered || (this.graham.weaponType === "laser" && this.venting)) return;
     if (!this.frozen && !this.kit.current.mag && !this.kit.current.reserve) {
       if (this.kit.weapons.has("pistol")) this.kit.select("pistol");
       else if ([...this.kit.weapons.values()].some((g) => g.mag || g.reserve)) this.switchWeapon();
@@ -517,10 +584,14 @@ export class Campaign {
       blade = name === "lightsaber",
       buck = w.pellets > 1,
       laser = name === "laser";
-    const charged = !blade && this.shock > 0;
-    if (charged && (!laser || this.elapsed >= this.shockAt)) {
-      this.shock--;
-      this.shockAt = this.elapsed + 0.25;
+    const charged = !blade && !laser && this.shock > 0;
+    if (charged) this.shock--;
+    if (laser) {
+      this.laserHeat = Math.min(1, this.laserHeat + w.cooldown / 2);
+      if (this.laserHeat >= 1) {
+        this.coolAt = this.elapsed + 2;
+        this.feedback("OVERHEATED · COOLING");
+      }
     }
     this.stats.shots++;
     this.nextShotAt = this.elapsed + w.cooldown;
@@ -557,7 +628,7 @@ export class Campaign {
       for (const { id, z, boss, head } of hits) {
         if (!w.pierce && id !== selected) continue;
         const base =
-          w.damage * (1 + 0.5 * (this.ranks.get(name) ?? 0)) +
+          w.damage * (1 + (laser ? 0.2 : 0.5) * (this.ranks.get(name) ?? 0)) +
           (charged ? (buck ? 0.25 : 1) : 0) +
           (blade && this.kit.perks.has("blade") ? 3 : 0);
         const damage = base * (head ? (boss ? 1.3 : 2) : 1) * (boss && (z.rest ?? 0) > this.elapsed ? 1.5 : 1);
@@ -678,7 +749,7 @@ export class Campaign {
       {
         id: "upgrade",
         title: name.toUpperCase() + " · " + (level === 3 ? "MAX" : "Tier " + (level + 1)),
-        detail: "+50% base damage per tier",
+        detail: name === "laser" ? "+20% beam damage per tier" : "+50% base damage per tier",
         cost: 30 + level * 25,
         locked: level === 3 ? "Maxed" : "",
       },
@@ -691,7 +762,11 @@ export class Campaign {
         title: id === "machinepistol" ? "MACHINE PISTOL" : id === "sawedoff" ? "SAWED-OFF" : id.toUpperCase(),
         detail: stored ? "Stored · retrieve free" : w.detail,
         cost: stored ? 0 : w.cost,
-        locked: this.kit.weapons.has(id) ? "Owned" : "",
+        locked: this.kit.weapons.has(id)
+          ? "Owned"
+          : (unlockTier[id] ?? 1) > this.tier
+            ? (this.endless ? "Wave " : "Level ") + unlockTier[id]
+            : "",
       });
     }
     return items;
@@ -845,7 +920,7 @@ export class Campaign {
           this.award("side", 30);
         },
       };
-    if (!this.defending && this.relay < 6 && this.canReach(sites.relay, 1.6))
+    if (this.activeSite("relay") && !this.defending && this.canReach(sites.relay, 1.6))
       return {
         label: "Radar + armor / defend 6s vs 2 enemies",
         perform: () => {
@@ -855,14 +930,14 @@ export class Campaign {
         },
       };
     for (const [id, ally] of Object.entries(ALLIES) as [Ally, (typeof ALLIES)[Ally]][]) {
-      if (this.endless && id === "aiden") continue;
+      if (!this.activeAlly(id)) continue;
       if (this.receivedAid.has(id) || !this.canReach(ally, NPC_RADIUS)) continue;
       return { label: `Talk to ${ally.name}`, perform: () => this.talkTo(id) };
     }
 
     if (this.wave > 1 && !this.spawned && this.stage === "horde")
       return {
-        label: "Start wave",
+        label: this.endless ? "Start wave" : "Call horde early",
         perform: () => {
           this.nextSpawnAt = this.elapsed;
         },
@@ -882,7 +957,7 @@ export class Campaign {
         break;
       case "doug":
         this.graham.health = Math.min(100, this.graham.health + 50);
-        this.dispatch = "Doug: That should hold. Go find Meghan.";
+        this.dispatch = "Doug: That should hold. Keep moving.";
         break;
       case "louis":
         this.meghanLocated = !this.endless;

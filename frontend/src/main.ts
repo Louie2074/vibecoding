@@ -2,7 +2,7 @@ import { customArm } from "./game/armory";
 import { profile, record, save } from "./profile";
 import { el, options as buildOptions } from "./options";
 import { perks } from "./kit";
-import { monsters, sites, presets, type Difficulty, type Mode } from "./rules";
+import { districts, unlockTier, monsters, sites, type Difficulty, type Mode } from "./rules";
 import {
   AnimComponentSystem,
   AppBase,
@@ -164,7 +164,7 @@ class Game {
     el("exit-shop").onclick = close;
     const draw = (message = "") => {
       el("balance").textContent = c.bloodPoints + " BP";
-      el("receipt").textContent = message || "15 weapons · Scroll for more ↓";
+      el("receipt").textContent = message || "Tier " + c.tier + "/3 · Scroll for more ↓";
       el("trade").textContent =
         c.twoSlots && c.graham.weapons.length === 2
           ? "Stores " + c.graham.weaponType.toUpperCase() + " here for free retrieval."
@@ -201,13 +201,38 @@ class Game {
     this.freeze();
     const dialog = el("upgrade") as HTMLDialogElement;
     dialog.oncancel = (e) => e.preventDefault();
+    const c = this.campaign,
+      story = c.mode === "Campaign";
+    const newGear = c.wave <= 3 && (!story || c.wave > profile.campaignTier);
+    const names = Object.keys(unlockTier)
+      .filter((k) => unlockTier[k] === c.wave)
+      .join(" · ");
+    el("completion").textContent = story
+      ? districts[c.wave - 2].name + " cleared · " + c.bloodPoints + " BP"
+      : "Wave " + (c.wave - 1) + " cleared";
+    el("next-district").textContent = story ? "Level " + c.wave + " / " + c.district.name : "Wave " + c.wave;
+    el("level-brief").textContent = story ? c.district.brief : "Choose an upgrade to continue.";
+    el("level-unlock").textContent = newGear ? "New in the shop · " + names : "";
+    if (story && newGear) {
+      profile.campaignTier = c.wave;
+      save();
+    }
     const list = el("offers");
     list.replaceChildren();
     for (const p of [...this.campaign.offers, undefined]) {
       const b = document.createElement("button");
-      b.textContent = p ? perks[p] : "Skip";
+      b.textContent = p ? perks[p] : "Continue without upgrade";
       b.onclick = () => {
         this.campaign.choose(p);
+        if (story) {
+          setDaylight(c.level);
+          this.recoil = this.hitFlash = this.shotFlash = this.hurtFlash = 0;
+          this.lastHealth = c.graham.health;
+          this.placeCamera(c.graham);
+          this.syncActors(0);
+          this.minimap.draw(c);
+          this.updateHud();
+        }
         dialog.close();
         this.resume();
       };
@@ -227,7 +252,7 @@ class Game {
       const n = level.selectedIndex;
       el("description").textContent =
         (mode.value === "Campaign"
-          ? presets[level.value as Difficulty].groups.reduce((sum, x) => sum + x, 0) + " enemies"
+          ? "3 levels · Blood Shop tier " + profile.campaignTier + "/3"
           : mode.value === "Daily"
             ? "UTC daily · endless"
             : "Endless waves") +
@@ -296,6 +321,8 @@ class Game {
     };
     const openMenu = () => {
       this.mode = "menu";
+      setDaylight(1);
+      extractionVan.enabled = false;
       this.audio.saber(false);
       this.audio.beam(false);
       this.viewmodel.setBeam(false);
@@ -308,6 +335,7 @@ class Game {
       this.audio.setMusic("menu");
       this.touch.setPhase("menu");
       document.querySelector<HTMLElement>("#hud")!.hidden = true;
+      el("mode").dispatchEvent(new Event("change"));
       previous = launch;
       menu.showModal();
       show(home.id);
@@ -319,6 +347,7 @@ class Game {
 
   startGame() {
     if (this.mode === "playing" || this.briefing.open) return;
+    setDaylight(1);
     this.fallen.clear();
     for (const [id, e] of this.people)
       if (id.startsWith("zombie-")) {
@@ -330,6 +359,7 @@ class Game {
       (el("level") as HTMLSelectElement).value as Difficulty,
       undefined,
       (el("slots") as HTMLSelectElement).value === "2 slots",
+      profile.campaignTier,
     );
     this.camera.camera!.fov = cfg.fov;
     this.recoil = 0;
@@ -747,7 +777,7 @@ class Game {
     for (const [id, lid] of stock) lid.enabled = !this.campaign.searched.has(id);
     for (const [id, e] of this.people) if (!id.startsWith("zombie-")) e.enabled = false;
     for (const [id, ally] of Object.entries(ALLIES) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
-      if (this.campaign.mode !== "Campaign" && id === "aiden") continue;
+      if (!this.campaign.activeAlly(id)) continue;
       const entity = this.person(id, id);
       this.placePerson(entity, ally.x, ally.y);
     }
@@ -759,8 +789,9 @@ class Game {
       }
       marker.setPosition(point.x, 0.7, point.y);
       marker.setLocalScale(0.55, 1.4, 0.55);
-      marker.enabled = name === "locker" ? !this.campaign.locker : this.campaign.relay < 6;
+      marker.enabled = this.campaign.activeSite(name);
     }
+    extractionVan.enabled = this.campaign.stage === "extract";
     if (this.campaign.meghanLocated) {
       const extracting = this.campaign.stage === "extract";
       const location = extracting ? { x: ALLIES.aiden.x + 0.9, y: ALLIES.aiden.y } : MEGHAN;
@@ -873,7 +904,7 @@ class Game {
     }
     this.viewmodel.show(this.campaign.graham.weaponType);
     const holding = (this.pointerFiring || this.touch.firing) && this.campaign.graham.health > 0;
-    const beaming = !this.campaign.sheltered && holding && this.campaign.graham.weaponType === "laser";
+    const beaming = holding && this.campaign.firingLaser;
     this.viewmodel.setBeam(beaming);
     this.audio.beam(beaming);
     const kick = this.campaign.graham.health > 0 ? this.shotFlash / 0.09 : 0;
@@ -915,7 +946,7 @@ class Game {
       gun = k.current;
     const ammo =
       graham.weaponType === "laser"
-        ? "LASER"
+        ? (c.venting ? "COOL " : "HEAT ") + Math.round(c.laserHeat * 100) + "%"
         : Number.isFinite(gun.mag)
           ? gun.mag + "/" + (Number.isFinite(gun.reserve) ? gun.reserve : "∞")
           : "MELEE";
@@ -959,7 +990,7 @@ class Game {
     if (shove.textContent !== pushLabel) shove.textContent = pushLabel;
     if (el("push-label").textContent !== pushLabel) el("push-label").textContent = pushLabel;
     const notice = c.sheltered
-      ? "SAFE ZONE · WEAPONS OFF"
+      ? "BLOOD SHOP · SAFE ZONE"
       : threat
         ? threat.hint === "SHOVE"
           ? (this.touchLayout ? "TAP " : document.querySelector('[data-bind="Shove"]')!.textContent + " ") +
@@ -985,7 +1016,10 @@ class Game {
     el("aim").classList.toggle("active", this.aim);
     el("run").classList.toggle("active", this.sprint);
     const objective = {
-      horde: `WAVE ${this.campaign.wave} / ${undeadRemaining} LEFT`,
+      horde:
+        c.mode === "Campaign"
+          ? "L" + c.level + " " + c.district.name.toUpperCase() + " · " + c.left + " LEFT"
+          : `WAVE ${this.campaign.wave} / ${undeadRemaining} LEFT`,
       boss: boss && boss.health <= 24 ? "PHASE 2 · DODGE CHARGES" : "BOSS · DODGE SHOTS",
       rescue: "RESCUE MEGHAN  /  GREEN MARKER",
       extract: "MEET AIDEN AT THE VAN",
@@ -1073,8 +1107,20 @@ sun.addComponent("light", {
 });
 sun.setEulerAngles(48, 32, 0);
 app.root.addChild(sun);
+function setDaylight(level: number) {
+  const [sky, fog, ambient, light] = [
+    ["#8cb3d6", "#9eb8cc", "#9ea3a8", "#fff5e0"],
+    ["#ffa973", "#e9b396", "#ab9994", "#ffd192"],
+    ["#485181", "#777699", "#8588a4", "#ffb298"],
+  ][level - 1];
+  camera.camera!.clearColor = new Color().fromString(sky);
+  app.scene.fog.color = new Color().fromString(fog);
+  app.scene.ambientLight = new Color().fromString(ambient);
+  sun.light!.color = new Color().fromString(light);
+  sun.setEulerAngles(48 - (level - 1) * 14, 32 + 35 * (level - 1), 0);
+}
 
-const stock = await buildCity(app);
+const { stock, extractionVan } = await buildCity(app);
 const models = await loadCharacters(app);
 const viewmodels = await loadViewmodels(app);
 let game: Game;

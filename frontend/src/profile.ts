@@ -31,6 +31,7 @@ export function readProfile(raw: string) {
     records: {} as Record<string, number>,
     badges: [] as string[],
     tutorial: false,
+    campaignTier: 1,
   };
   try {
     const value = JSON.parse(raw);
@@ -62,6 +63,7 @@ export function readProfile(raw: string) {
     for (const [k, v] of Object.entries(value.records ?? {}))
       if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) data.records[k] = v;
     if (Array.isArray(value.badges)) data.badges = value.badges.filter((b: unknown) => typeof b === "string");
+    if (value.campaignTier === 2 || value.campaignTier === 3) data.campaignTier = value.campaignTier;
     data.tutorial = value.tutorial === true;
   } catch {}
   return data;
@@ -101,7 +103,7 @@ export function record(run: Campaign) {
   const s = run.stats;
   return (
     label +
-    " · Wave " +
+    (run.mode === "Campaign" ? " · Level " : " · Wave ") +
     run.wave +
     " · " +
     run.time +

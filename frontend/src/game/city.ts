@@ -80,7 +80,7 @@ function lit(app: AppBase, name: string, color: string) {
 function furnish(app: AppBase, room: (typeof venues)[number], wall: StandardMaterial, stock: Map<string, Entity>) {
   const { x, y, right, bottom, name, color } = room;
   const shop = name === "SAFEHOUSE";
-  const sign = lit(app, shop ? "$ SAFEHOUSE" : name, color);
+  const sign = lit(app, shop ? "$ BLOOD SHOP" : name, color);
   if (shop) {
     const screen = lit(app, "$ BLOOD SHOP", color);
     box(app, "shop terminal", [right - 1.04, 1.78, y + 2.5], [1.85, 0.43, 0.05], screen).setLocalEulerAngles(
@@ -238,6 +238,7 @@ export async function buildCity(app: AppBase) {
     addModel(app, large ? treeLarge : treeSmall, "tree", [x, 0, z], [6, 6, 6]);
   }
   addModel(app, planter, "planter", [(PARK.left + PARK.right) / 2, 0, (PARK.top + PARK.bottom) / 2], [3, 3, 3]);
-  addModel(app, van, "van", [ALLIES.aiden.x + 1.2, 0, ALLIES.aiden.y], [1.1, 1.1, 1.1], 90);
-  return stock;
+  const extractionVan = addModel(app, van, "van", [ALLIES.aiden.x + 1.2, 0, ALLIES.aiden.y], [1.1, 1.1, 1.1], 90);
+  extractionVan.enabled = false;
+  return { stock, extractionVan };
 }

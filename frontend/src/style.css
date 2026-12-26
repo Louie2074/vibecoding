@@ -1094,3 +1094,7 @@ dialog#shop[open] {display:flex;flex-direction:column;width:min(94vw,720px);max-
 #shop #catalog small {font-size:11px}
 #shop #exit-shop {flex-shrink:0}
 @media(max-width:590px){#shop #catalog{grid-template-columns:1fr}dialog#shop[open]{padding:14px}}
+#level-brief,#level-unlock {font-size:14px;line-height:1.4;margin:9px 0}
+#level-unlock {color:#80ebc4;text-transform:capitalize}
+#level-unlock:empty {display:none}
+@media(max-height:440px){dialog#upgrade {padding:10px 16px;max-height:96dvh}#upgrade h2,#upgrade p{margin:3px 0}#upgrade #offers button{padding:6px;min-height:36px}}

@@ -18,7 +18,9 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
       shopped = true;
       goals.push({ x: 12.5, y: 29.5, shop: true }, { x: 8.5, y: 29.5 });
     }
-    const target = goals[0] ?? (c.stage === "rescue" ? MEGHAN : c.stage === "extract" ? ALLIES.aiden : null);
+    const target =
+      (goals[0] === sites.relay && c.level === 1 ? null : goals[0]) ??
+      (c.stage === "rescue" ? MEGHAN : c.stage === "extract" ? ALLIES.aiden : null);
     let forward = 0;
     if (target) {
       if (target !== goal) {

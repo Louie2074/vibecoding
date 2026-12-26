@@ -28,7 +28,7 @@ function weapon(
   };
 }
 export const WEAPONS = {
-  laser: weapon(100, "Continuous palm beam", 0.85, 0.05, 14, 0.045, 0xff4a2a, Infinity, Infinity, 0),
+  laser: weapon(100, "Beam · overheats in 2s", 0.5, 0.05, 14, 0.045, 0xff4a2a, Infinity, Infinity, 0),
   pistol: weapon(0, "Starter · unlimited reserve", 1, 0.25, 9, 0.11, 0xe5eee3, 12, Infinity, 1.2),
   smg: weapon(35, "Rapid fire", 1, 0.1, 8, 0.15, 0xd5bd70, 30, 90, 1.7),
   shotgun: weapon(45, "Seven pellets · shell reload", 0.82, 0.75, 5, 0.255, 0xd08b4f, 6, 18, 0.55, 7),

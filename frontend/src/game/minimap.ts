@@ -1,3 +1,4 @@
+import { distancesFrom, cityCell } from "../zombieRoutes";
 import { venues } from "../../../shared/interiors";
 import { sites } from "../rules";
 import { CITY_MAP, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
@@ -6,6 +7,9 @@ import { EPSTEIN } from "../../../shared/enemies";
 import { ALLIES, type Campaign } from "../Campaign";
 
 const SCALE = 4;
+const shop = venues.find((v) => v.name === "SAFEHOUSE")!;
+const path = distancesFrom({ x: shop.x + 2.5, y: shop.y + 2.5 });
+const width = CITY_MAP[0].length;
 
 function streetColor(x: number, y: number) {
   const kind = streetKind(x, y);
@@ -46,7 +50,30 @@ export class Minimap {
   draw(campaign: Campaign) {
     const { ctx } = this;
     ctx.drawImage(this.base, 0, 0);
+    if (!campaign.sheltered && campaign.stage === "horde" && campaign.bloodPoints >= 25) {
+      let cell = cityCell(campaign.graham);
+      ctx.beginPath();
+      ctx.moveTo(campaign.graham.x * SCALE, campaign.graham.y * SCALE);
+      while (path[cell] > 0) {
+        const next = [cell + 1, cell - 1, cell + width, cell - width].find((n) => path[n] === path[cell] - 1);
+        if (next === undefined) break;
+        cell = next;
+        ctx.lineTo(((cell % width) + 0.5) * SCALE, (Math.floor(cell / width) + 0.5) * SCALE);
+      }
+      ctx.strokeStyle = "#73ffb5";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
     for (const v of venues) {
+      if (v === shop) {
+        ctx.fillStyle = v.color;
+        ctx.fillRect((v.x + 2.5) * SCALE - 11, (v.y + 2.5) * SCALE - 11, 22, 22);
+        ctx.fillStyle = "#091520";
+        ctx.font = "bold 21px monospace";
+        ctx.fillText("$", (v.x + 2.5) * SCALE - 6, (v.y + 2.5) * SCALE + 7);
+        continue;
+      }
+      if (Math.hypot(v.x + 2.5 - campaign.graham.x, v.y + 2.5 - campaign.graham.y) > 12) continue;
       const x = (v.x + 2.5) * SCALE,
         y = (v.y + 2) * SCALE;
       ctx.fillStyle =
@@ -57,8 +84,8 @@ export class Minimap {
       ctx.fillText(v.name === "SAFEHOUSE" ? "$" : v.name[0], x - 3, y + 4);
     }
     ctx.fillStyle = "#68d8db";
-    for (const ally of Object.values(ALLIES)) {
-      if (campaign.mode !== "Campaign" && ally === ALLIES.aiden) continue;
+    for (const [id, ally] of Object.entries(ALLIES)) {
+      if (!campaign.activeAlly(id)) continue;
       ctx.beginPath();
       ctx.arc(ally.x * SCALE, ally.y * SCALE, 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -87,7 +114,7 @@ export class Minimap {
     }
     ctx.fillStyle = "#ffcd64";
     for (const [name, p] of Object.entries(sites))
-      if (name === "locker" ? !campaign.locker : campaign.relay < 6) {
+      if (campaign.activeSite(name)) {
         ctx.font = "bold 14px monospace";
         ctx.fillText(name === "locker" ? "+" : "R", p.x * SCALE - 4, p.y * SCALE + 4);
       }

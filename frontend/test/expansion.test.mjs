@@ -100,6 +100,8 @@ test("reward cannot be claimed twice, relay pauses when leaving", () => {
   action.perform();
   assert.equal(c.stats.side, 30);
   Object.assign(c.graham, sites.relay);
+  assert.equal(c.interaction, undefined);
+  c.wave=2;
   c.interaction.perform();
   tick(c, 120);
   const progress = c.relay;

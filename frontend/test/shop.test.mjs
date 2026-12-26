@@ -70,9 +70,11 @@ test("the same 15 shop weapons can be bought, fired and reloaded in every mode",
   for (const mode of ["Campaign", "Survival", "Daily"]) {
     const catalog = new Campaign(mode).stock.slice(1);
     assert.equal(catalog.length, 15);
-    assert.deepEqual(catalog, new Campaign("Campaign").stock.slice(1));
+    const compare = ({ locked, ...item }) => ({ ...item, tier: locked.slice(-1) });
+    assert.deepEqual(catalog.map(compare), new Campaign("Campaign").stock.slice(1).map(compare));
     for (const item of catalog) {
       const run = new Campaign(mode, "Standard", 42);
+      run.wave = 3;
       assert.deepEqual(run.graham.weapons, ["pistol"]);
       run.bloodPoints = item.cost;
       visit(run);
@@ -130,6 +132,7 @@ test("railgun pierces lined-up targets but stops at walls", () => {
 test("Louis grants flight without bypassing the shop in any mode", () => {
   for (const mode of ["Campaign", "Survival", "Daily"]) {
     const run = new Campaign(mode);
+    run.wave = 3;
     Object.assign(run.graham, { x: 25.5, y: 16.5 });
     run.interaction.perform();
     assert.ok(run.graham.suited);
