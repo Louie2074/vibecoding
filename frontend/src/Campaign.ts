@@ -14,7 +14,7 @@ import {
   type Mode,
 } from "./rules";
 import { HORDE_SIZE, MEGHAN } from "../../shared/campaign.js";
-import { hasLineOfSight, moveInCity, tileAt } from "../../shared/cityMap.js";
+import { raycast, hasLineOfSight, moveInCity, tileAt } from "../../shared/cityMap.js";
 import { EPSTEIN, ZOMBIE_POINTS } from "../../shared/enemies.js";
 import {
   applyFlight,
@@ -954,6 +954,9 @@ export class Campaign {
     this.nextShotAt = this.elapsed + w.cooldown * (this.kit.perks.has("burst") ? 0.9 : 1);
     const targets = new Map<string, { z: Zombie; damage: number; head: boolean }>();
     const eye = eyeHeight(p);
+    const rays: { x: number; y: number; z: number; surface: boolean }[] = [];
+    const impacts: { x: number; y: number; z: number; metal: boolean; head: boolean; lethal: boolean }[] = [];
+    const slope = Math.tan(p.pitch);
     for (const offset of buck
       ? Array.from({ length: w.pellets }, (_, i) => ((2 * i) / (w.pellets - 1) - 1) * w.spread)
       : [0]) {
@@ -982,6 +985,24 @@ export class Campaign {
           selected = id;
         }
         hits.push({ id, z, boss, head: !blade && h >= 1.72 * shape.height });
+      }
+      // Report the resolved pellet endpoint, including aim tolerance, without simulating damage twice.
+      if (!blade && !laser) {
+        const target = this.zombies.get(selected);
+        const angle = p.angle + offset * (this.kit.aim ? 0.65 : 1);
+        const wall = raycast(p.x, p.y, angle, nearest, this.world.grid);
+        const floor = slope < 0 ? -eye / slope : Infinity;
+        const d = Math.max(0, Math.min(wall.distance, floor) - 0.035);
+        rays.push(
+          target
+            ? { x: target.x, y: eye + slope * nearest, z: target.y, surface: false }
+            : {
+                x: p.x + Math.cos(angle) * d,
+                y: eye + slope * d,
+                z: p.y + Math.sin(angle) * d,
+                surface: wall.tile !== "0" || floor <= nearest,
+              },
+        );
       }
       for (const { id, z, boss, head } of hits) {
         if (!w.pierce && id !== selected) continue;
@@ -1021,6 +1042,14 @@ export class Campaign {
               : "PHASE 4 · CROSS FIRE",
         );
       }
+      impacts.push({
+        x: z.x,
+        y: eye + slope * this.distanceTo(z),
+        z: z.y,
+        head,
+        metal: id === EPSTEIN.id || (z.kind === "plated" && !head),
+        lethal: z.health <= 0,
+      });
       if (head) {
         critical = true;
         this.stats.heads++;
@@ -1103,7 +1132,7 @@ export class Campaign {
         }
       }
     }
-    return { hit: !!targets.size, kill, critical, weaponType: name };
+    return { hit: !!targets.size, kill, critical, weaponType: name, rays, impacts, charged };
   }
   private lockerAmmo = new Map<string, { mag: number; reserve: number }>();
   switchWeapon(direction = 1) {

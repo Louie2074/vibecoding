@@ -18,3 +18,8 @@
 - Replaced the three shared horde models with seven articulated designs and three Walker outfits. Guardian models and enemy stats are unchanged.
 - Zombies turn into their attacks, plant their feet, recoil when staggered and collapse on death. Attack poses use the simulation clock, including after Continue.
 - Body parts share cached geometry. The game no longer downloads the three old zombie GLBs at startup.
+
+## Gunfire and hit effects
+
+- All 14 firearms now show [muzzle flashes and tracers](docs/gunfire.jpg) that follow the barrel through recoil. Shotguns show each pellet's path.
+- Added smoke, ejected casings, impact sparks and animated blood droplets that leave fading stains. Turn off Blood effects in Settings & records or enable Reduced motion to tone down the action.

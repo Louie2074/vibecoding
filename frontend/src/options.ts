@@ -16,6 +16,7 @@ export function options(change: () => void) {
             zoomSpeed: "Aim speed (%)",
             highContrast: "High contrast HUD",
             reduced: "Reduced motion",
+            blood: "Blood effects",
             invert: "Invert Y",
             toggleAim: "Toggle aim",
             toggleSprint: "Toggle sprint",

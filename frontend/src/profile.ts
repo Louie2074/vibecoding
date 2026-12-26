@@ -10,6 +10,7 @@ export const defaults = {
   fov: 68,
   invert: false,
   reduced: false,
+  blood: true,
   toggleAim: false,
   toggleSprint: false,
   music: 75,

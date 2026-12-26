@@ -205,14 +205,6 @@ body {
   border-radius: 8px;
 }
 
-#muzzle-flash {
-  position: absolute;
-  right: 28%;
-  bottom: 28%;
-  width: 54px;
-  height: 28px;
-  background: radial-gradient(circle, #ffedb8, #ffb15100 70%);
-}
 
 #hurt-flash {
   position: absolute;

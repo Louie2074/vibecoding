@@ -1,3 +1,4 @@
+import { Gunfire } from "./game/gunfire";
 import { InfectedModels } from "./game/infected";
 import { encode, decode, storeRun, loadRun, clearRun } from "./checkpoints";
 import { buildGuardian } from "./game/guardians";
@@ -102,7 +103,12 @@ class Game {
   private readonly zombiePoses = new WeakMap<object, { x: number; y: number; angle: number }>();
   private readonly briefing = document.querySelector<HTMLDialogElement>("#briefing")!;
   private touchLayout = matchMedia("(pointer: coarse)").matches;
-  private readonly flash = document.querySelector<HTMLElement>("#muzzle-flash")!;
+  private effects?: Gunfire;
+  private pendingShot?: ReturnType<Campaign["fire"]>;
+  private resetEffects() {
+    this.pendingShot = undefined;
+    this.effects?.clear();
+  }
   private readonly hurt = document.querySelector<HTMLElement>("#hurt-flash")!;
   private readonly crosshair = document.querySelector<HTMLElement>("#crosshair")!;
 
@@ -273,6 +279,7 @@ class Game {
         this.persist(true, true);
         this.audio.setMusic("playing");
         if (story) {
+          this.resetEffects();
           setDaylight(c.level);
           this.recoil = this.hitFlash = this.shotFlash = this.hurtFlash = 0;
           this.lastHealth = c.graham.health;
@@ -503,6 +510,7 @@ class Game {
       }
     };
     const openMenu = () => {
+      this.resetEffects();
       this.mode = "menu";
       showMap(0);
       setDaylight(1);
@@ -580,6 +588,7 @@ class Game {
       Object.assign(c.graham, { x: c.district.x, y: c.district.y });
       c.dispatch = c.district.brief;
     }
+    this.resetEffects();
     setDaylight(c.level);
     this.milestone = restored ? [c.wave, c.stage, c.mission?.label, c.offers.length].join("/") : "";
     this.camera.camera!.fov = cfg.fov;
@@ -623,6 +632,7 @@ class Game {
     const shot = this.campaign.fire();
     player.pitch = pitch;
     if (!shot) return;
+    this.pendingShot = shot;
     this.sprint = false;
     const blade = shot.weaponType === "lightsaber";
     const laser = shot.weaponType === "laser";
@@ -838,6 +848,7 @@ class Game {
         key.textContent = keyName(key.dataset.bind!);
       el("action-key").textContent = keyName("Interact");
       setLayout(cfg.controls === "Auto" ? this.touchLayout : cfg.controls === "Touch");
+      if (!cfg.blood || cfg.reduced) this.resetEffects();
       document.documentElement.classList.toggle("contrast", cfg.highContrast);
       this.audio.mix(cfg.music, cfg.effects);
       sun.light!.castShadows = cfg.quality !== "Low";
@@ -1172,12 +1183,19 @@ class Game {
     this.audio.reloadMotion(this.campaign.graham.weaponType, progress);
     const custom = this.viewmodel.animateArm(progress, kick, this.camera.camera!.aspectRatio, cfg.reduced);
     this.viewmodel.kick(custom || blade || cfg.reduced ? 0 : kick);
-    this.flash.hidden =
-      cfg.reduced ||
-      this.shotFlash <= 0 ||
-      this.campaign.graham.health <= 0 ||
-      this.campaign.graham.weaponType === "lightsaber" ||
-      this.campaign.graham.weaponType === "laser";
+    if (this.pendingShot) {
+      this.effects ??= new Gunfire(this.app);
+      this.effects.shoot(this.pendingShot, this.viewmodel.muzzle(), this.camera, cfg.blood, cfg.reduced);
+      this.pendingShot = undefined;
+    }
+    if (this.effects?.active)
+      this.effects.update(
+        delta,
+        this.camera,
+        cfg.reduced,
+        this.campaign.graham.weaponType,
+        this.viewmodel.muzzle(),
+      );
     this.hurt.hidden = this.hurtFlash <= 0;
     this.hurt.style.opacity = String(Math.min(1, this.hurtFlash / 0.14));
     this.crosshair.classList.toggle("hit", this.hitFlash > 0);
@@ -1335,6 +1353,7 @@ class Game {
       }
     }
     this.mode = "finished";
+    this.resetEffects();
     this.audio.setMusic("finished");
     this.audio.effect(won ? "radio" : "growl", won ? 1.3 : 0.6);
     if (document.pointerLockElement) document.exitPointerLock();

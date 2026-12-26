@@ -252,9 +252,26 @@ export function buildArm(id: ArmId) {
   }
   const right = arm(1),
     left = arm(-1);
+  const tips: Record<ArmId, V> = {
+    revolver: [0, 1, -24],
+    machinepistol: [0, 1, -20.5],
+    sawedoff: [0, 1, -24],
+    carbine: [0, 0.8, -41],
+    flechette: [0, 0.4, -34],
+    marksman: [0, 1, -54],
+    hurricane: [0, 1, -27.5],
+    lmg: [0, 0, -47],
+    railgun: [0, 2, -41.5],
+    shredder: [0, 1, -35.5],
+  };
+  const muzzle = new Entity("muzzle");
+  const sliding = id === "railgun" || id === "shredder" || id === "sawedoff";
+  (sliding ? bolt : body).addChild(muzzle);
+  muzzle.setLocalPosition(...tips[id]);
   const anchor = new Vec3();
   return {
     root,
+    muzzle,
     update(progress: number, kick: number, aspect: number, reduced: boolean) {
       const m = mechanism(id, progress, kick),
         { tilt, open, out, rack, turn, recoil } = m;

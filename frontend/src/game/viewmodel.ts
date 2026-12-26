@@ -36,6 +36,13 @@ const WEAPON_POSE: Record<WeaponId, Pose> = {
   laser: { position: [0.12, -0.22, -0.36], rotation: [22, 0, 0], scale: 0.78 },
 };
 
+// Centers of the forward barrel rings in viewmodel coordinates before recoil.
+const tips: Record<GunId, Vec3> = {
+  pistol: new Vec3(0.1915, -0.089, -0.589),
+  shotgun: new Vec3(0.171, -0.148, -0.895),
+  rifle: new Vec3(0.16, -0.133, -0.539),
+  smg: new Vec3(0.169, -0.174, -0.44),
+};
 const GRIP: Record<WeaponId, [number, number, number]> = {
   pistol: [0.175, -0.195, -0.33],
   shotgun: [0.165, -0.2, -0.38],
@@ -377,6 +384,11 @@ export class Viewmodel {
     return true;
   }
 
+  muzzle() {
+    if (customArm(this.shown)) return this.custom.get(this.shown)!.muzzle.getPosition().clone();
+    const point = tips[this.shown as GunId];
+    if (point) return this.root.getWorldTransform().transformPoint(point, new Vec3());
+  }
   setBeam(active: boolean) {
     this.beamFx.enabled = active;
   }
