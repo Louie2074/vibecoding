@@ -363,7 +363,7 @@ class Game {
     this.guardianRig = undefined;
     this.inBoss = false;
     for (const [id, e] of this.people)
-      if (id.startsWith("zombie-")) {
+      if (id.startsWith("zombie-") || id === EPSTEIN.id) {
         e.destroy();
         this.people.delete(id);
       }
@@ -434,8 +434,7 @@ class Game {
     if (stage !== this.campaign.stage) {
       const boss = this.campaign.stage === "boss";
       this.audio.setMusic(boss ? "boss" : "playing");
-      if (!boss || this.campaign.guardian.id === EPSTEIN.id)
-        this.audio.effect(boss ? "growl" : "radio", boss ? 0.7 : 1);
+      if (!boss) this.audio.effect("radio");
     }
     if (!blade && !laser) this.audio.playShot(shot.weaponType);
   }
@@ -793,7 +792,7 @@ class Game {
     const { stock, marker } = scenes[mapIndex];
     marker.enabled = !!this.campaign.mission;
     for (const [id, lid] of stock) lid.enabled = !this.campaign.searched.has(id);
-    for (const [id, e] of this.people) if (!id.startsWith("zombie-")) e.enabled = false;
+    for (const [id, e] of this.people) if (!id.startsWith("zombie-") && id !== EPSTEIN.id) e.enabled = false;
     for (const [id, ally] of Object.entries(ALLIES) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
       if (!this.campaign.activeAlly(id)) continue;
       const entity = this.person(id, id);
@@ -817,7 +816,7 @@ class Game {
       this.placePerson(meghan, location.x, location.y);
     }
     for (const [id, entity] of this.people)
-      if (id.startsWith("zombie-") && !this.campaign.zombies.has(id)) {
+      if ((id.startsWith("zombie-") || id === EPSTEIN.id) && !this.campaign.zombies.has(id)) {
         if (entity === this.guardianRig?.root) {
           entity.destroy();
           this.people.delete(id);
@@ -840,13 +839,14 @@ class Game {
       const pose = smoothPose(this.zombiePoses.get(zombie), { x: zombie.x, y: zombie.y, angle: 0 }, delta);
       this.zombiePoses.set(zombie, pose);
       const boss = id === EPSTEIN.id;
-      if (zombie.elite && !boss) {
+      if (zombie.elite || boss) {
         if (!this.guardianRig) {
-          this.guardianRig = buildGuardian(zombie.kind === "brute");
+          this.guardianRig = buildGuardian(boss ? "boss" : zombie.kind === "brute" ? "brute" : "spitter");
           this.app.root.addChild(this.guardianRig.root);
           this.people.set(id, this.guardianRig.root);
         }
         const { root, pose: animate } = this.guardianRig;
+        root.enabled = true;
         const shape = monsterSize(zombie.kind!, true);
         root.setLocalScale(shape.width * (zombie.kind === "brute" ? 0.74 : 1.04), shape.height, shape.height);
         root.setPosition(pose.x, 0, pose.y);
@@ -855,29 +855,27 @@ class Game {
           root.lookAt(pose.x + a.dx, 0, pose.y + a.dy);
           root.rotate(0, 180, 0);
         } else this.facePlayer(root);
-        animate(this.campaign.clock, a, zombie.health <= 12);
+        animate(this.campaign.clock, a, zombie.health <= 12, this.campaign.phase);
         continue;
       }
       const entity = this.person(
         id,
-        boss
-          ? "epstein"
-          : zombie.kind === "runner"
-            ? "zombie-a"
-            : zombie.kind === "brute"
-              ? "zombie-b"
-              : zombie.kind === "spitter"
-                ? "zombie-c"
-                : zombieId(id),
+        zombie.kind === "runner"
+          ? "zombie-a"
+          : zombie.kind === "brute"
+            ? "zombie-b"
+            : zombie.kind === "spitter"
+              ? "zombie-c"
+              : zombieId(id),
       );
       const shape = monsterSize(zombie.kind ?? "walker", zombie.elite);
       const height = shape.height;
       const scale = ZOMBIE_SCALE[entity.name] ?? 1;
       // Preserve the horizontal footprint of the original meshes in narrow doorways.
       const width = (entity.name === "zombie-b" ? 0.5 : 0.56) * shape.width;
-      if (!boss) entity.setLocalScale(width, scale * height, width);
+      entity.setLocalScale(width, scale * height, width);
       this.placePerson(entity, pose.x, pose.y);
-      if (!boss && entity.anim) {
+      if (entity.anim) {
         const a = zombie.action;
         if (a) {
           entity.lookAt(pose.x + a.dx, entity.getPosition().y, pose.y + a.dy);
@@ -900,7 +898,7 @@ class Game {
               ? 2
               : 1;
       }
-      if (!boss) entity.setPosition(pose.x, groundedY(entity) * height, pose.y);
+      entity.setPosition(pose.x, groundedY(entity) * height, pose.y);
     }
     this.orbs.forEach((e) => (e.enabled = false));
     this.campaign.bloodDrops.forEach((d, i) => {
@@ -1066,9 +1064,7 @@ class Game {
             : boss && boss.health <= 12
               ? "Wide volley · Keep moving"
               : "Dodge the acid spray"
-          : boss && boss.health <= 24
-            ? "PHASE 2 · DODGE CHARGES"
-            : "BOSS · DODGE SHOTS",
+          : ["Strafe the salvo", "Sidestep the ram", "Jump the pulse"][c.phase - 1],
       rescue: "RESCUE MEGHAN  /  GREEN MARKER",
       extract: "MEET AIDEN AT THE VAN",
       cleared: "EXTRACTED",
@@ -1103,7 +1099,9 @@ class Game {
       kills: graham.kills,
       objective,
       dispatch,
-      boss: boss ? `${guardian.name}   ·   ${Math.ceil(boss.health)} HP` : "",
+      boss: boss
+        ? `${guardian.name}${guardian.kind === "boss" ? "  " + c.phase + "/3" : ""}   ·   ${Math.ceil(boss.health)} HP`
+        : "",
       bossRatio: (boss?.health ?? 0) / guardian.health,
       prompt: this.touchLayout ? "" : (action ?? ""),
     });

@@ -145,3 +145,84 @@ for (const [wave, distance, cue, count] of [
     assert.equal(c.projectiles.length, count);
   });
 }
+
+function citadelBoss(health) {
+  const c = new Campaign("Campaign", "Standard", 42);
+  c.wave = 3;
+  c.startBossFight();
+  Object.assign(c.graham, { x: 22.5, y: 16.5, angle: 0 });
+  const z = c.zombies.get(c.guardian.id);
+  Object.assign(z, { x: 26.5, y: 16.5, health, nextAttackAt: 0 });
+  return { c, z };
+}
+
+test("Siren changes weapons at each core break and cleans up on defeat", () => {
+  const { c, z } = citadelBoss(32.1);
+  for (const [hp, attack] of [
+    [32.1, "salvo"],
+    [16.1, "ram"],
+    [0.1, "pulse"],
+  ]) {
+    z.health = hp;
+    tick(c, 24);
+    assert.equal(z.action.attack, attack);
+    c.fire();
+    assert.equal(c.zombies.get(c.guardian.id)?.action?.attack, undefined);
+  }
+  assert.equal(c.events.filter((x) => x === "siren-shift").length, 2);
+  assert.ok(c.events.includes("siren-fall"));
+  assert.equal(c.stage, "rescue");
+  assert.equal(c.projectiles.length + c.zombies.size, 0);
+});
+
+test("jumping during the last pulse warning avoids ground damage", () => {
+  for (const jump of [true, false]) {
+    const { c } = citadelBoss(16);
+    tick(c, 46);
+    assert.equal(c.threat.hint, "JUMP NOW");
+    c.advance({ ...idle, jump });
+    tick(c, 17);
+    assert.equal(c.stats.damage, 0);
+    assert.equal(c.kit.armor, jump ? 25 : 10);
+    assert.equal(c.events.filter((e) => e === "siren-pulse").length, 1);
+  }
+});
+
+test("all modes bring three enemies into play in the first four seconds", () => {
+  for (const mode of ["Campaign", "Survival", "Daily"]) {
+    const c = new Campaign(mode, "Standard", 42);
+    tick(c, 60);
+    assert.equal(c.zombies.size, 1);
+    tick(c, 180);
+    assert.ok(c.zombies.size >= 3);
+  }
+});
+test("walkers navigate from every gate to the level spawn", () => {
+  for (const [i, w] of worlds.entries()) {
+    for (const g of w.gates) {
+      const c = new Campaign();
+      c.wave = i + 1;
+      c.spawned = c.quota;
+      Object.assign(c.graham, { x: c.district.x, y: c.district.y });
+      const walker = {
+        x: g.x + 0.5 + g.dx * 0.78,
+        y: g.y + 0.5 + g.dy * 0.78,
+        health: 2,
+        nextAttackAt: 0,
+        kind: "walker",
+      };
+      c.zombies.set("walker", walker);
+      for (let n = 0; n < 3600 && !walker.action; n++) c.advance(idle);
+      assert.ok(walker.action, w.name + " " + g.x + "," + g.y);
+    }
+  }
+});
+
+test("a nearly overlapping pair cannot push one another across the street", () => {
+  const c = new Campaign();
+  const first = { x: 5, y: 7.5, health: 2, nextAttackAt: 1 };
+  c.zombies.set("a", first);
+  c.zombies.set("b", { ...first, x: 5 - 1.05 / 60, y: 7.50001 });
+  tick(c, 1);
+  assert.ok(Math.hypot(first.x - 5, first.y - 7.5) < 0.04);
+});

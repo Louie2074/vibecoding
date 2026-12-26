@@ -1164,3 +1164,7 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
   margin-right:8px;transform:rotate(var(--heading));background:currentColor;
   clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);
 }
+#hud[data-battle="SIREN"] .hud-boss {--boss:#76eaff}
+#hud[data-battle="SIREN"] .hud-boss .hud-bar {
+  mask-image:repeating-linear-gradient(90deg,black 0 calc(33.333% - 3px),transparent calc(33.333% - 3px) 33.333%);
+}

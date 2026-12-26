@@ -41,6 +41,32 @@ export function guardianSound(ctx: AudioContext, cue: string, destination: Audio
     }
   }
   switch (cue) {
+    case "siren-start":
+    case "siren-shift":
+      for (const hz of [77, 113, 166])
+        layer("sawtooth", hz, cue === "siren-start" ? hz * 0.45 : hz * 3, 1.1, 0.086, 0, 0.19);
+      layer("noise", 1700, 140, 0.65, 0.32);
+      break;
+    case "siren-lock":
+      for (let i = 0; i < 3; i++) layer("triangle", 440 + i * 165, 815 + i * 165, 0.13, 0.17, 0.17 * i);
+      break;
+    case "siren-salvo":
+      for (let i = 0; i < 3; i++) layer("sawtooth", 1510, 72, 0.32, 0.15, i * 0.058);
+      layer("noise", 3200, 625, 0.29, 0.32);
+      break;
+    case "siren-ram":
+      layer("sawtooth", 86, 275, 0.55, 0.19, 0, 0.14);
+      layer("noise", 250, 3800, 0.68, 0.44, 0, 0.2);
+      break;
+    case "siren-pulse":
+      layer("sine", 162, 34, 0.82, 0.54);
+      layer("triangle", 770, 105, 0.67, 0.19);
+      layer("noise", 1900, 55, 0.52, 0.35);
+      break;
+    case "siren-fall":
+      for (let i = 0; i < 3; i++) layer("noise", 1520, 47, 0.88, 0.37, i * 0.15);
+      layer("sawtooth", 530, 29, 1.4, 0.22);
+      break;
     case "warden-entry":
     case "warden-wind":
       layer("sawtooth", 53, cue === "warden-entry" ? 31 : 127, 0.84, 0.13, 0, 0.34);

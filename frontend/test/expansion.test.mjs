@@ -114,8 +114,8 @@ test("reward cannot be claimed twice, relay pauses when leaving", () => {
 });
 test("seeded offers are unique and progression freezes until picked", () => {
   const c = new Campaign("Campaign", "Standard", 19);
-  c.undeadRemaining = 15;
-  c.inWave = 3;
+  c.undeadRemaining -= c.quota - 1;
+  c.inWave = c.quota - 1;
   c.zombies.set("a", target(5, 7.5, 1));
   c.fire();
   assert.equal(c.stage, "horde");

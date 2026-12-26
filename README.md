@@ -2,13 +2,13 @@
 
 A single-player zombie FPS for desktop and mobile browsers. In this fictional
 campaign, Jeffrey Epstein has taken Graham’s girlfriend Meghan and unleashed a
-zombie army. Graham has to clear the city streets, face Epstein, and get Meghan
+zombie army. Graham has to clear the city streets, destroy the Siren, and get Meghan
 to Aiden’s getaway van.
 
 - **Ben** gives Graham 15 armor near the entry street.
 - **Doug** can patch Graham up after he gets hurt.
 - **Louis** scouts the streets, marks Meghan’s location, and gives Graham a flight suit.
-- **Sam Elstad** guides Graham by radio and warns him when Epstein enters.
+- **Sam Elstad** guides Graham by radio and warns him when the Siren activates.
 - **Aiden Regan** waits with the van and gets Graham and Meghan out.
 
 Campaign, Survival and Daily start with the same pistol. The Blood Shop is
@@ -27,7 +27,7 @@ Clear each map’s horde and complete its objective to challenge the boss.
 
 - West Gate — Restart the street breaker, then sidestep the Warden’s rush and jump its slam.
 - South Market — Hold the beacon among the stalls for six seconds. Step out to dodge and resume where you left off. Bloom fires wider acid volleys at half health.
-- Citadel — Break the fortress siege and defeat Epstein. Reach Meghan, then meet Aiden at the van.
+- Citadel — Break the fortress siege and destroy the Siren. Reach Meghan, then meet Aiden at the van.
 
 Choose a perk after each of the first two bosses to travel. Your weapons, upgrades
 and BP carry over. Uncollected blood is banked before departure. Look for the
@@ -128,10 +128,13 @@ mix, motion, field of view or quality. Settings and records are saved locally.
 preferred landscape orientation so it feels closer to a native game and avoids
 browser chrome interfering with the controls.
 
-Clear the waves to draw out the boss. Dodge shots and sidestep charges.
+Red dots on the minimap track every zombie. A gold outline marks the boss.
+The Siren has three phases. Strafe its three-shot salvo, sidestep its locked
+charge and jump during the final pulse warning. Each attack leaves its core
+vulnerable to extra damage during recovery.
 Follow the green marker to Meghan and then to the van. On the minimap, a gold
 plus marks a noisy supply locker. R marks the relay. Defend it for six seconds
-to get radar and armor. Each side activity attracts two extra enemies.
+to get 50 points and armor. Each side activity attracts two extra enemies.
 Both are optional. See [Balance notes](BALANCE.md) for tuning and playtest commands.
 
 ## Local development

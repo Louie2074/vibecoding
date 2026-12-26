@@ -158,13 +158,15 @@ test("shots hit the body when the aim is off the chest center", () => {
   assert.equal(zombie.health, 1);
 });
 
-test("Epstein has more health and launches projectiles at Graham", () => {
+test("Siren locks its aim before firing a three-shot salvo", () => {
   assert.ok(EPSTEIN.health >= 36);
   const run = new Campaign("Campaign", "Story", 42);
   run.stage = "boss";
   run.zombies.set(EPSTEIN.id, { x: 8.5, y: 7.5, health: EPSTEIN.health, nextAttackAt: 0 });
   tick(run, 1);
-  assert.equal(run.projectiles.length, 1);
+  assert.equal(run.projectiles.length, 0);
+  tick(run, 39);
+  assert.equal(run.projectiles.length, 3);
   const start = { ...run.projectiles[0] };
   tick(run, 8);
   assert.ok(run.projectiles[0].x < start.x);
@@ -173,7 +175,7 @@ test("Epstein has more health and launches projectiles at Graham", () => {
   assert.equal(run.stage, "boss");
 });
 
-test("Epstein projectiles stop on walls and miss Graham if he steps aside", () => {
+test("Siren projectiles stop on walls and miss Graham if he steps aside", () => {
   const blocked = new Campaign();
   blocked.stage = "boss";
   blocked.graham.x = 8.5;
@@ -189,7 +191,7 @@ test("Epstein projectiles stop on walls and miss Graham if he steps aside", () =
   dodged.zombies.set(EPSTEIN.id, { x: 8.5, y: 7.5, health: EPSTEIN.health, nextAttackAt: 0 });
   tick(dodged, 1);
   dodged.graham.y = 8.4;
-  tick(dodged, 50);
+  tick(dodged, 120);
   assert.equal(dodged.graham.health, 100);
 });
 

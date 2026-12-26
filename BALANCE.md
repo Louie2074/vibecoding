@@ -10,23 +10,22 @@ discovery, distraction, kiting or the time spent choosing an upgrade.
 
 | Three-map route | Result | Seconds | Damage received | Score |
 | --- | --- | ---: | ---: | ---: |
-| Pistol | Extracted with 77 HP | 124 | 123 | 671 |
-| Blood Shop shotgun | Extracted with 50 HP | 153 | 190 | 642 |
-| Rifle | Extracted with 92 HP | 112 | 43 | 706 |
-| Side objective detour | Extracted with 77 HP | 124 | 93 | 752 |
+| Pistol | Extracted with 86 HP | 64 | 49 | 903 |
+| Blood Shop shotgun | Extracted with 78 HP | 82 | 152 | 891 |
+| Rifle | Extracted with 90 HP | 65 | 79 | 910 |
+| Side objective detour | Extracted with 77 HP | 67 | 63 | 959 |
 
-The first pass exhausted shotgun shells and punished staying still during
-simultaneous attacks. We increased per-pellet damage from 0.62 to 0.82, gave
-the player 0.72 s between damage events, added wave supplies and boss armor,
-and slowed aimed boss shots from 1.35 to 1.85 s apart. Empty guns with no
-reserve fall back to the pistol. The shotgun and rifle routes use earned BP to buy their weapons.
-The same seed in endless Standard reached wave seven with 100 HP and 1,115 points.
+Standard now spawns six, nine and twelve enemies before the respective bosses.
+The first horde starts after 0.7 seconds. Later waves allow two seconds to regroup.
+Distant enemies close the gap faster, then slow to attack speed in sight within seven meters.
+The shotgun and rifle routes use earned BP to buy their weapons.
+The same seed in endless Standard reached wave seven with 91 HP and 1,263 points.
 The test stops there. Repeat on other seeds before drawing balance conclusions.
 
 ## Tuning map
 
 - `frontend/src/rules.ts` defines groups, simultaneous enemy caps, damage multipliers,
-  monster sizes and speeds, sites and seeds. Campaign totals are 14, 18 and 24.
+  monster sizes and speeds, sites and seeds. Campaign totals are 14, 27 and 36.
 - `frontend/src/kit.ts` handles reloads, stamina
   and perks. Only reserve pistol ammo is unlimited among guns. A shell enters
   the shotgun only when its individual reload completes.

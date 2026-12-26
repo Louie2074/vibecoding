@@ -133,7 +133,7 @@ export class WeaponAudio {
     if (name === "reward") return this.effect("radio");
     const ctx = this.app.soundManager?.context;
     if (!ctx || !this.effectsGain || this.muted || this.paused || document.hidden) return;
-    if (name.startsWith("warden-") || name.startsWith("bloom-"))
+    if (name.startsWith("siren-") || name.startsWith("warden-") || name.startsWith("bloom-"))
       return guardianSound(
         ctx,
         name,

@@ -1,11 +1,18 @@
 import { Color, Entity, StandardMaterial } from "playcanvas";
 
-type Action = { at: number; duration: number; distance: number; swipe?: boolean };
+type Action = {
+  attack?: "salvo" | "ram" | "pulse";
+  at: number;
+  duration: number;
+  distance: number;
+  swipe?: boolean;
+};
 type Part = "box" | "sphere" | "cylinder" | "cone";
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
-// Local +Z is forward. Both rigs use the same 2.05-unit skeleton as the hit test.
-export function buildGuardian(warden: boolean) {
-  const root = new Entity(warden ? "warden" : "bloom");
+// Local +Z is forward. All rigs use the same 2.05-unit skeleton as the hit test.
+export function buildGuardian(kind: "brute" | "spitter" | "boss") {
+  const warden = kind === "brute";
+  const root = new Entity(kind === "boss" ? "siren" : warden ? "warden" : "bloom");
   const paints = new Map<string, StandardMaterial>();
   root.once("destroy", () => {
     for (const m of paints.values()) m.destroy();
@@ -42,6 +49,83 @@ export function buildGuardian(warden: boolean) {
     e.setLocalScale(w, h, d);
     e.setLocalEulerAngles(0, 0, angle);
     return e;
+  }
+  if (kind === "boss") {
+    // Suspended reactor with a rotating iris, folding shields and twin rail cannons.
+    const unit = joint(root, 0, 1.12, 0),
+      iris = joint(unit, 0, 0, 0.26);
+    const steel = "506382",
+      shell = "b9c5d9",
+      dark = "101629",
+      neon = "+56ecff",
+      red = "+ff375c";
+    mesh(unit, "sphere", dark, 0, 0, 0, 1.08, 1.1, 0.85);
+    const lens = mesh(iris, "sphere", neon, 0, 0, 0.16, 0.4, 0.4, 0.26);
+    const ring = Array.from({ length: 10 }, (_, i) => {
+      const axis = joint(iris, 0, 0, 0);
+      axis.setLocalEulerAngles(0, 0, i * 36);
+      const blade = joint(axis, 0, 0.36, 0.11);
+      mesh(blade, "box", i % 2 ? steel : shell, 0, 0, 0, 0.17, 0.24, 0.14, 18);
+      mesh(blade, "box", neon, 0, -0.07, 0.08, 0.105, 0.028, 0.02);
+      return blade;
+    });
+    const banks = [-1, 1].map((s) => {
+      const arm = joint(unit, 0.42 * s, 0, 0);
+      mesh(arm, "box", steel, s * 0.06, 0.03, 0, 0.24, 0.46, 0.28);
+      const barrel = joint(arm, 0, -0.25, 0.04);
+      mesh(barrel, "box", dark, 0, 0, 0, 0.24, 0.24, 0.82);
+      for (const y of [-0.1, 0.1]) mesh(barrel, "box", shell, 0, y, 0.15, 0.22, 0.07, 0.65);
+      mesh(barrel, "box", red, 0, 0, 0.414, 0.15, 0.095, 0.025);
+      const fin = joint(arm, s * 0.13, 0.14, -0.14);
+      mesh(fin, "box", steel, 0, 0.17, 0, 0.21, 0.88, 0.25);
+      mesh(fin, "box", shell, 0, 0.36, 0.08, 0.165, 0.58, 0.18);
+      mesh(fin, "box", red, 0, 0.36, 0.18, 0.042, 0.44, 0.028);
+      const jet = mesh(arm, "cone", neon, 0, -0.55, -0.13, 0.14, 0.38, 0.14, 180);
+      return { arm, barrel, fin, jet, s };
+    });
+    const crown = joint(unit, 0, 0.44, -0.08);
+    for (const s of [-1, 0, 1])
+      mesh(crown, "cone", red, s * 0.14, 0.18, 0, 0.13, s === 0 ? 0.53 : 0.37, 0.13, -s * 22);
+    const pulse = joint(root, 0, 0.04, 0);
+    for (let j = 0; j < 20; j++) {
+      const ray = joint(pulse, 0, 0, 0);
+      ray.setLocalEulerAngles(0, 18 * j, 0);
+      mesh(ray, "box", red, 0, 0, 1, 0.28, 0.05, 0.024);
+    }
+    let previous: Action | undefined;
+    function pose(t: number, a: Action | undefined, _enraged: boolean, phase = 1) {
+      if (a) previous = a;
+      const age = previous ? t - previous.at : 10;
+      const move = previous?.attack;
+      const wind = a ? clamp(1 + age / a.duration) : 0;
+      const kick = age >= 0 ? clamp(1 - age / 0.45) : 0;
+      const ram = move === "ram" ? wind + (!a ? kick : 0) : 0;
+      const charging = move === "pulse" ? wind : 0;
+      const spread = move === "salvo" ? wind : 0;
+      crown.enabled = phase === 3;
+      unit.setLocalPosition(
+        0,
+        1.12 + 0.05 * Math.sin(t * 4) + charging * 0.33 - ram * 0.22 - (move === "pulse" ? 0.41 * kick : 0),
+        0,
+      );
+      unit.setLocalEulerAngles(22 * ram - 13 * charging, 0, Math.sin(t * 2) * 3);
+      iris.setLocalEulerAngles(0, 0, t * 45 * phase + wind * 147);
+      const size = 0.33 + wind * 0.25 + 0.04 * Math.sin(9 * t);
+      lens.setLocalScale(size, size, 0.27);
+      for (const blade of ring) blade.setLocalPosition(0, 0.34 + 0.095 * wind, 0.11 - 0.094 * kick);
+      for (const { arm, barrel, fin, jet, s } of banks) {
+        arm.setLocalPosition(s * (0.43 + 0.14 * spread - 0.19 * ram), 0.15 * spread, 0.23 * ram);
+        barrel.setLocalPosition(0, -0.25, 0.04 + 0.25 * spread - 0.19 * kick);
+        fin.setLocalEulerAngles(78 * ram, 0, -s * (12 + 14 * (phase - 1) + 39 * charging));
+        jet.setLocalScale(0.14, 0.38 + 0.15 * Math.sin(t * 18 + s) + 0.39 * charging, 0.14);
+      }
+      pulse.enabled = move === "pulse" && (charging > 0 || kick > 0);
+      if (pulse.enabled) {
+        const r = age < 0 ? 1.2 - 0.87 * wind : 1 + 7 * clamp(age / 0.35);
+        pulse.setLocalScale(r / root.getLocalScale().x, 1, r / root.getLocalScale().z);
+      }
+    }
+    return { root, pose };
   }
   const black = "18202b",
     metal = "566477",

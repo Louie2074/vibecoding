@@ -16,9 +16,16 @@ import {
 import { HORDE_SIZE, MEGHAN } from "../../shared/campaign.js";
 import { hasLineOfSight, moveInCity, tileAt } from "../../shared/cityMap.js";
 import { EPSTEIN, ZOMBIE_POINTS } from "../../shared/enemies.js";
-import { applyFlight, applyMovement, eyeHeight, MOVEMENT_STEP, type PlayerInput } from "../../shared/movement.js";
+import {
+  applyFlight,
+  applyMovement,
+  eyeHeight,
+  jumpHeight,
+  MOVEMENT_STEP,
+  type PlayerInput,
+} from "../../shared/movement.js";
 import { WEAPONS, weaponStats } from "../../shared/weapons.js";
-import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
+import { canPursue, chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
 import { shortestAngle } from "./scenes/smoothPose.js";
 
 const NPC_RADIUS = 1.35;
@@ -26,7 +33,7 @@ const NPC_RADIUS = 1.35;
 export const ALLIES = {
   ben: { x: 8.5, y: 7.5, name: "Ben" },
   doug: { x: 8.5, y: 32.5, name: "Doug" },
-  louis: { x: 25.5, y: 16.5, name: "Louis" },
+  louis: { x: 25.5, y: 15.3, name: "Louis" },
   aiden: { x: 16.5, y: 34.5, name: "Aiden Regan" },
 } as const;
 
@@ -40,6 +47,7 @@ type Zombie = Point & {
   rest?: number;
   flinch?: number;
   action?: {
+    attack?: "salvo" | "ram" | "pulse";
     released?: boolean;
     swipe?: boolean;
     duration: number;
@@ -55,12 +63,15 @@ type Projectile = Point & { acid?: boolean; left?: number; dx: number; dy: numbe
 const guardians = [
   { id: "zombie-warden", name: "WARDEN", health: 16, kind: "brute", hint: "Dodge the rush · jump the slam" },
   { id: "zombie-bloom", name: "BLOOM", health: 24, kind: "spitter", hint: "Keep moving · avoid acid fans" },
-  { id: EPSTEIN.id, name: "EPSTEIN", health: EPSTEIN.health, kind: "boss", hint: "Dodge shots and charges" },
+  { id: EPSTEIN.id, name: "SIREN", health: EPSTEIN.health, kind: "boss", hint: "Dodge shots and charges" },
 ] as const;
 export const missions = [
   { x: 8.5, y: 11.5, label: "Breaker" },
   { x: 8.5, y: 22.5, label: "Beacon" },
 ];
+export function sirenPhase(hp: number) {
+  return hp > 32 ? 1 : hp > 16 ? 2 : 3;
+}
 export class Campaign {
   private powered = false;
   hold = 0;
@@ -98,15 +109,26 @@ export class Campaign {
   meghanLocated = false;
   dispatch = "Sam Elstad: Bank blood points and visit $ for weapons.";
   private elapsed = 0;
-  private nextSpawnAt = 2;
+  private nextSpawnAt = 0.7;
   private spawned = 0;
   private nextShotAt = 0;
-  private nextBossShotAt = 0;
+  private strike = 0;
+  get phase() {
+    return sirenPhase(this.zombies.get(EPSTEIN.id)?.health ?? EPSTEIN.health);
+  }
+
   private receivedAid = new Set<Ally>();
   private route?: { cell: number; distances: Int16Array };
 
   readonly kit = new Kit(this.graham);
   readonly events: (
+    | "siren-start"
+    | "siren-lock"
+    | "siren-salvo"
+    | "siren-ram"
+    | "siren-pulse"
+    | "siren-shift"
+    | "siren-fall"
     | "warden-entry"
     | "warden-wind"
     | "warden-smash"
@@ -253,7 +275,11 @@ export class Campaign {
   reload() {
     if (!this.frozen && this.kit.reload()) this.events.push("reload");
   }
-  private alert(message: string, seconds = 1, cue: "danger" | "warden-wind" | "bloom-wind" = "danger") {
+  private alert(
+    message: string,
+    seconds = 1,
+    cue: "danger" | "siren-lock" | "warden-wind" | "bloom-wind" = "danger",
+  ) {
     if (this.warningUntil > this.elapsed && message.endsWith("GATE")) return;
     this.warning = message;
     this.warningUntil = this.elapsed + seconds;
@@ -294,17 +320,23 @@ export class Campaign {
       progress: Math.min(1, 1 - left / a.duration),
       counter: left > 0 && left <= 0.22 && pushable && !this.pushWait,
       hint:
-        pushable && !this.pushWait
-          ? "SHOVE"
-          : a.swipe
-            ? "BACK AWAY"
-            : first.kind === "brute"
-              ? first.elite && a.distance > 2.25
-                ? "SIDESTEP"
-                : "JUMP SLAM"
-              : first.kind === "spitter"
-                ? "MOVE · ACID"
-                : "SIDESTEP",
+        a.attack === "pulse"
+          ? left > 0.42
+            ? "PULSE · GET READY"
+            : "JUMP NOW"
+          : a.attack === "salvo"
+            ? "STRAFE · SALVO"
+            : pushable && !this.pushWait
+              ? "SHOVE"
+              : a.swipe
+                ? "BACK AWAY"
+                : first.kind === "brute"
+                  ? first.elite && a.distance > 2.25
+                    ? "SIDESTEP"
+                    : "JUMP SLAM"
+                  : first.kind === "spitter"
+                    ? "MOVE · ACID"
+                    : "SIDESTEP",
     };
   }
   private interrupt(z: Zombie, seconds: number) {
@@ -350,13 +382,28 @@ export class Campaign {
     if (!this.graham.health) this.stage = "overrun";
   }
   private gate() {
+    const distances = distancesFrom(this.graham, this.sheltered ? this.world.grid : this.world.enemies);
+    const others = Array.from(this.zombies.values());
+    const crowded = (p: Point) => others.some((z) => Math.hypot(z.x - p.x, z.y - p.y) < 1.4);
+    const cost = (p: Point) => distances[cityCell(p)] + (crowded(p) ? 5 : 0);
     const gates = this.world.gates
       .map((g) => ({ x: g.x + 0.5 + g.dx * 0.78, y: g.y + 0.5 + g.dy * 0.78 }))
       .filter((p) => this.distanceTo(p) >= 4)
-      .sort((a, b) => this.distanceTo(a) - this.distanceTo(b));
-    const near = gates.slice(0, 5);
-    const hidden = near.filter((p) => !hasLineOfSight(p, this.graham, this.world.grid));
-    const choices = hidden.length ? hidden : near;
+      .filter((p) => distances[cityCell(p)] >= 0)
+      .sort((a, b) => cost(a) - cost(b));
+    // In outlying streets, approach from around a corner instead of crossing the entire map.
+    if (!this.sheltered && distances[cityCell(gates[0])] > 12) {
+      const width = this.world.grid[0].length;
+      const corners: Point[] = [];
+      for (let i = 0; i < distances.length; i++) {
+        if (distances[i] < 7 || distances[i] > 10) continue;
+        const p = { x: (i % width) + 0.5, y: Math.floor(i / width) + 0.5 };
+        if (this.distanceTo(p) >= 5 && !crowded(p) && !hasLineOfSight(p, this.graham, this.world.grid))
+          corners.push(p);
+      }
+      if (corners.length) return corners[Math.floor(this.roll() * corners.length)];
+    }
+    const choices = gates.filter((p) => cost(p) <= cost(gates[0]) + 4).slice(0, 3);
     return choices[Math.floor(this.roll() * choices.length)];
   }
   private spawn(kind: Kind, extra = false, elite = false) {
@@ -381,7 +428,7 @@ export class Campaign {
     this.stage = "horde";
     if (this.endless) this.undeadRemaining = this.quota;
     this.resupply();
-    this.nextSpawnAt = this.elapsed + 4;
+    this.nextSpawnAt = this.elapsed + 2;
     if (!this.endless) {
       const { x, y } = this.district;
       Object.assign(this.graham, { x, y, angle: 0, pitch: 0, airTime: 0, altitude: 0 });
@@ -393,7 +440,7 @@ export class Campaign {
       this.laserHeat = this.coolAt = this.nextShotAt = this.pushAt = 0;
       this.warning = this.feedbackText = "";
       this.damageUntil = 0;
-      this.nextSpawnAt = this.elapsed + 8;
+      this.nextSpawnAt = this.elapsed + 2;
       this.bloodPoints += this.bloodDrops.reduce((sum, b) => sum + b.value, 0);
       this.bloodDrops.length = 0;
     }
@@ -429,25 +476,76 @@ export class Campaign {
     }
     this.spawn(kind);
     this.lastSpawn = this.elapsed;
-    this.nextSpawnAt = this.elapsed + Math.max(0.85, 2.8 - 0.18 * tier);
+    this.nextSpawnAt = this.elapsed + Math.max(0.75, 1.35 - 0.12 * tier);
+  }
+  private sirenAttack(z: Zombie, visible: boolean, d: number) {
+    const t = this.elapsed,
+      a = z.action,
+      phase = sirenPhase(z.health);
+    if (a?.attack) {
+      if (t < a.at) return true;
+      if (!a.released) {
+        a.released = true;
+        this.events.push(`siren-${a.attack}`);
+        if (a.attack === "salvo") {
+          const aim = Math.atan2(a.dy, a.dx);
+          for (const offset of [-0.36, 0, 0.36])
+            this.projectiles.push({ x: z.x, y: z.y, dx: Math.cos(aim + offset), dy: Math.sin(aim + offset) });
+        }
+        if (a.attack === "pulse" && visible && d < 8 && !this.airborne()) this.hurt(15, z);
+      }
+      if (a.attack === "ram" && t < a.at + 0.52) {
+        const { x, y } = z;
+        moveInCity(z, a.dx * 0.155, a.dy * 0.155, this.world.enemies);
+        if (visible && !this.airborne() && d < 1) this.hurt(14, z);
+        else if (Math.hypot(x - z.x, y - z.y) > 0.13) return true;
+      }
+      z.action = undefined;
+      z.rest = t + 0.58;
+      z.nextAttackAt = t + (phase === 3 ? 1.21 : 1.6);
+      return true;
+    }
+    if ((z.rest ?? 0) > t) return true;
+    if (!visible || d > 10 || t < z.nextAttackAt) return false;
+    const attack =
+      phase === 3 && d < 8 && this.strike % 2 === 0
+        ? "pulse"
+        : phase >= 2 && d < 8 && (phase === 3 || this.strike % 2 === 0)
+          ? "ram"
+          : "salvo";
+    this.strike++;
+    const duration = attack === "pulse" ? 1 : attack === "ram" ? 0.78 : 0.64;
+    z.action = {
+      attack,
+      duration,
+      at: t + duration,
+      distance: d,
+      dx: (this.graham.x - z.x) / (d || 1),
+      dy: (this.graham.y - z.y) / (d || 1),
+    };
+    this.alert(
+      attack === "ram" ? "CHARGE · SIDESTEP" : attack === "pulse" ? "PULSE · JUMP" : "SALVO · STRAFE",
+      duration,
+      "siren-lock",
+    );
+    return true;
   }
   private special(z: Zombie, kind: Kind, visible: boolean) {
     const t = this.elapsed,
       d = this.distanceTo(z);
-    const charge = kind === "boss" && z.health <= EPSTEIN.health / 2;
+    if (kind === "boss") return this.sirenAttack(z, visible, d);
     const rush = z.elite && kind === "brute" && (z.action?.distance ?? d) > 2.25;
     if (rush) kind = "runner";
     if (z.action) {
       const a = z.action;
       if (t < a.at) return true;
-      if (z.elite && kind !== "boss" && !a.released) {
+      if (z.elite && !a.released) {
         a.released = true;
         this.events.push(kind === "spitter" ? "bloom-spit" : rush && !a.swipe ? "warden-rush" : "warden-smash");
       }
       if (a.swipe) {
         const facing = (this.graham.x - z.x) * a.dx + (this.graham.y - z.y) * a.dy;
-        if (visible && !this.airborne() && d < 1.38 && (d < 0.12 || facing > d * 0.45))
-          this.hurt(kind === "boss" ? 7 : 5, z);
+        if (visible && !this.airborne() && d < 1.38 && (d < 0.12 || facing > d * 0.45)) this.hurt(5, z);
         else {
           this.feedback("DODGED");
           this.events.push("miss");
@@ -478,7 +576,7 @@ export class Campaign {
           y = z.y;
         moveInCity(z, a.dx * 0.14, a.dy * 0.14, this.world.enemies);
         if (visible && !this.airborne() && d < 0.95) {
-          this.hurt(charge ? 14 : 9, z);
+          this.hurt(9, z);
         } else if (Math.hypot(x - z.x, y - z.y) > 0.12) return true;
       }
       z.action = undefined;
@@ -487,17 +585,7 @@ export class Campaign {
       return true;
     }
     if ((z.rest ?? 0) > t) return true;
-    const range = rush
-      ? 7
-      : charge
-        ? 8
-        : kind === "runner"
-          ? 5
-          : kind === "spitter"
-            ? 9
-            : kind === "brute"
-              ? 2
-              : 0;
+    const range = rush ? 7 : kind === "runner" ? 5 : kind === "spitter" ? 9 : kind === "brute" ? 2 : 0;
     if (!range || !visible || d > range || t < z.nextAttackAt || t < this.nextSpecial) return false;
     this.nextSpecial = t + 1.3;
     z.action = {
@@ -508,15 +596,9 @@ export class Campaign {
       distance: d,
     };
     this.alert(
-      kind === "brute"
-        ? "SLAM · BACK AWAY"
-        : kind === "spitter"
-          ? "ACID · MOVE"
-          : charge
-            ? "CHARGE · SIDESTEP"
-            : "RUSH · SIDESTEP",
+      kind === "brute" ? "SLAM · BACK AWAY" : kind === "spitter" ? "ACID · MOVE" : "RUSH · SIDESTEP",
       1,
-      z.elite && kind !== "boss" ? (kind === "spitter" ? "bloom-wind" : "warden-wind") : "danger",
+      z.elite ? (kind === "spitter" ? "bloom-wind" : "warden-wind") : "danger",
     );
     return true;
   }
@@ -573,7 +655,7 @@ export class Campaign {
         this.kit.armor = Math.max(this.kit.armor, 25);
         this.defending = false;
         this.award("side", 50);
-        this.dispatch = "Relay online · enemies marked";
+        this.dispatch = "Relay online · armor restored · +50 pts";
         this.events.push("reward");
       }
     }
@@ -601,13 +683,19 @@ export class Campaign {
         }
         continue;
       }
-      if (!visible && this.route?.cell !== cell) {
+      // A clear ray can still skim a corner too tightly for a full-sized body.
+      const direct = visible && canPursue(zombie, player, this.world.enemies);
+      if (!direct && this.route?.cell !== cell) {
         this.route = { cell, distances: distancesFrom(player, this.world.enemies) };
       }
-      const waypoint = visible ? player : chaseWaypoint(zombie, player, this.route!.distances);
+      const waypoint = direct ? player : chaseWaypoint(zombie, player, this.route!.distances);
       const dx = waypoint.x - zombie.x;
       const dy = waypoint.y - zombie.y;
-      const step = Math.min(1, (monsters[kind].speed * MOVEMENT_STEP) / (Math.hypot(dx, dy) || 1));
+      const step = Math.min(
+        1,
+        (monsters[kind].speed * (d > 7 || (!visible && !this.sheltered) ? 1.55 : 1) * MOVEMENT_STEP) /
+          (Math.hypot(dx, dy) || 1),
+      );
       moveInCity(zombie, dx * step, dy * step, this.world.enemies);
       if (visible)
         for (const other of this.zombies.values()) {
@@ -615,28 +703,13 @@ export class Campaign {
           if (other !== zombie && dist < 0.62)
             moveInCity(
               zombie,
-              ((zombie.x - other.x || 0.1) * 0.013) / (dist || 0.1),
-              ((zombie.y - other.y) * 0.013) / (dist || 0.1),
+              dist ? ((zombie.x - other.x) * 0.013) / dist : 0.013,
+              dist ? ((zombie.y - other.y) * 0.013) / dist : 0,
               this.world.enemies,
             );
         }
     }
 
-    const boss = this.zombies.get(EPSTEIN.id);
-    if (
-      boss &&
-      !boss.action &&
-      !(boss.rest && boss.rest > this.elapsed) &&
-      !this.sheltered &&
-      hasLineOfSight(boss, player, this.world.enemies) &&
-      this.elapsed >= this.nextBossShotAt
-    ) {
-      const dx = player.x - boss.x;
-      const dy = player.y - boss.y;
-      const distance = Math.hypot(dx, dy) || 1;
-      this.projectiles.push({ x: boss.x, y: boss.y, dx: dx / distance, dy: dy / distance });
-      this.nextBossShotAt = this.elapsed + EPSTEIN.shotCooldown;
-    }
     this.advanceProjectiles();
   }
 
@@ -740,7 +813,18 @@ export class Campaign {
     let kill = false,
       critical = false;
     for (const [id, { z, damage, head }] of targets) {
+      const before = sirenPhase(z.health);
       z.health -= damage;
+      if (id === EPSTEIN.id && sirenPhase(z.health) !== before) {
+        z.health = before === 1 ? 32 : 16;
+        this.strike = 0;
+        z.action = undefined;
+        z.nextAttackAt = this.elapsed + 0.35;
+        z.rest = this.elapsed + 0.35;
+        this.warning = "";
+        this.events.push("siren-shift");
+        this.feedback(before === 1 ? "PHASE 2 · RAM ONLINE" : "PHASE 3 · CORE OVERLOAD");
+      }
       if (head) {
         critical = true;
         this.stats.heads++;
@@ -786,6 +870,7 @@ export class Campaign {
       }
       if (z.extra) continue;
       if (id === EPSTEIN.id) {
+        this.events.push("siren-fall");
         this.projectiles.length = this.pools.length = this.patrol = 0;
         this.zombies.clear();
         if (this.endless) this.nextWave();
@@ -1042,7 +1127,7 @@ export class Campaign {
       };
     if (this.activeSite("relay") && !this.defending && this.canReach(sites.relay, 1.6))
       return {
-        label: "Radar + armor / defend 6s vs 2 enemies",
+        label: "Armor + 50 pts / defend 6s vs 2 enemies",
         perform: () => {
           if (this.defending || this.relay >= 6) return;
           this.defending = true;
@@ -1097,7 +1182,7 @@ export class Campaign {
   }
 
   private airborne() {
-    return (this.graham.altitude ?? 0) > 1.05;
+    return (this.graham.altitude ?? 0) > 1.05 || jumpHeight(this.graham.airTime) > 0.12;
   }
   private canReach(point: Point, radius: number) {
     return this.distanceTo(point) <= radius && hasLineOfSight(this.graham, point, this.world.grid);
@@ -1105,12 +1190,14 @@ export class Campaign {
 
   private startBossFight() {
     this.stage = "boss";
-    this.dispatch = "Sam Elstad: The streets are clear. Epstein’s coming through a gate.";
+    this.strike = 0;
+    this.dispatch = "Sam Elstad: The streets are clear. Epstein activated the Siren. Watch its core.";
     this.resupply();
     this.kit.armor = Math.max(this.kit.armor, this.difficulty === "Nightmare" ? 10 : 25);
     const guardian = this.guardian;
     this.spawn(guardian.kind, false, true);
-    if (guardian.kind !== "boss") this.events.push(guardian.kind === "brute" ? "warden-entry" : "bloom-entry");
+    if (guardian.kind === "boss") this.events.push("siren-start");
+    else this.events.push(guardian.kind === "brute" ? "warden-entry" : "bloom-entry");
     if (guardian.id !== EPSTEIN.id) this.dispatch = guardian.name + " · " + guardian.hint;
 
     if (this.endless) this.dispatch = "Elite wave · dodge the shots, punish the charge.";

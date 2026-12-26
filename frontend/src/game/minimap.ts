@@ -115,12 +115,6 @@ export class Minimap {
       ctx.fillText("!", x * SCALE - 3, y * SCALE + 4);
     }
     const boss = campaign.zombies.get(campaign.guardian.id);
-    if (boss) {
-      ctx.fillStyle = "#fb688a";
-      ctx.beginPath();
-      ctx.arc(boss.x * SCALE, boss.y * SCALE, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.fillStyle = "#ff7a3a";
     for (const shot of campaign.projectiles) {
       ctx.beginPath();
@@ -142,14 +136,16 @@ export class Minimap {
         ctx.font = "bold 14px monospace";
         ctx.fillText(name === "locker" ? "+" : "R", p.x * SCALE - 4, p.y * SCALE + 4);
       }
-    ctx.fillStyle = "#ff5966";
-    for (const z of campaign.zombies.values())
-      if (
-        campaign.relay >= 6 ||
-        campaign.zombies.size === 1 ||
-        Math.hypot(z.x - campaign.graham.x, z.y - campaign.graham.y) < 6
-      )
-        ctx.fillRect(z.x * SCALE - 2, z.y * SCALE - 2, 4, 4);
+    for (const z of campaign.zombies.values()) {
+      const elite = z === boss;
+      ctx.beginPath();
+      ctx.arc(z.x * SCALE, z.y * SCALE, elite ? 5 : 3.3, 0, 2 * Math.PI);
+      ctx.strokeStyle = elite ? "#ffe39b" : "#350716";
+      ctx.lineWidth = 1.6;
+      ctx.fillStyle = elite ? "#ff2377" : "#ff505a";
+      ctx.fill();
+      ctx.stroke();
+    }
     const camera = campaign.graham;
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();

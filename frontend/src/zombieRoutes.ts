@@ -1,4 +1,4 @@
-import { CITY_MAP, tileAt } from "../../shared/cityMap.js";
+import { CITY_MAP, tileAt, hasLineOfSight } from "../../shared/cityMap.js";
 
 type Point = { x: number; y: number };
 const WIDTH = CITY_MAP[0].length;
@@ -48,4 +48,13 @@ export function chaseWaypoint(zombie: Point, target: Point, distances: Int16Arra
     return { x: x + dx + 0.5, y: y + dy + 0.5 };
   }
   return target;
+}
+
+export function canPursue(from: Point, to: Point, map = CITY_MAP) {
+  const x = Math.sign(to.x - from.x) * 0.18,
+    y = Math.sign(to.y - from.y) * 0.18;
+  return (
+    hasLineOfSight({ x: from.x - x, y: from.y + y }, { x: to.x - x, y: to.y + y }, map) &&
+    hasLineOfSight({ x: from.x + x, y: from.y - y }, { x: to.x + x, y: to.y - y }, map)
+  );
 }
