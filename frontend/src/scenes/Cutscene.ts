@@ -40,7 +40,8 @@ export class Cutscene {
     this.fill.setLocalEulerAngles(68, 22, 0);
     this.parked = van.getPosition().clone();
     this.visible = van.enabled;
-    element("film-chapter").textContent = "0" + scene.chapter + " / 05";
+    element("film-chapter").textContent =
+      scene.chapter === 0 ? "BONUS · FICTION" : "0" + scene.chapter + " / 05";
     element("film-title").textContent = scene.title;
     element("game-shell").classList.add("screening");
     this.overlay.hidden = false;

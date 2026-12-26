@@ -49,7 +49,7 @@ export function options(change: () => void) {
             edgeTurn: "Turn at fire stick edge",
             zoomSpeed: "Aim speed (%)",
             highContrast: "High contrast HUD",
-            cutscenes: "Campaign cutscenes",
+            cutscenes: "Story cutscenes",
             reduced: "Reduced motion",
             blood: "Blood effects",
             invert: "Invert Y",

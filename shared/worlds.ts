@@ -196,4 +196,54 @@ const helix = layout(
     [38, 41, -1, 0],
   ],
 );
-export const worlds = [world("West Gate", venues, BUILDINGS, ZOMBIE_GATES, CITY_MAP), market, docks, helix, fort];
+export const worlds = [
+  world("West Gate", venues, BUILDINGS, ZOMBIE_GATES, CITY_MAP),
+  market,
+  docks,
+  helix,
+  fort,
+];
+
+// Keep bonus arenas outside the seeded Daily rotation.
+export const island = layout(
+  "Epstein’s Island",
+  [],
+  [
+    [4, 11, 12, 14, "7"],
+    [17, 5, 22, 12, "5"],
+    [29, 9, 38, 12, "7"],
+    [46, 5, 53, 14, "5"],
+    [5, 19, 9, 24, "5"],
+    [17, 18, 21, 25, "7"],
+    [29, 21, 34, 26, "5"],
+    [42, 19, 50, 22, "7"],
+    [55, 23, 60, 29, "5"],
+    [22, 31, 29, 34, "7"],
+    [39, 29, 43, 37, "7"],
+    [49, 35, 56, 40, "5"],
+    [6, 39, 13, 43, "5"],
+    [18, 42, 26, 45, "7"],
+    [32, 40, 36, 47, "5"],
+    [44, 44, 52, 47, "7"],
+  ],
+  [
+    [7, 13, 0, 1],
+    [21, 8, 1, 0],
+    [32, 11, 0, 1],
+    [46, 9, -1, 0],
+    [8, 22, 1, 0],
+    [17, 20, -1, 0],
+    [31, 25, 0, 1],
+    [45, 21, 0, 1],
+    [55, 26, -1, 0],
+    [24, 31, 0, -1],
+    [39, 32, -1, 0],
+    [49, 38, -1, 0],
+    [10, 39, 0, -1],
+    [23, 42, 0, -1],
+    [35, 43, 1, 0],
+    [48, 44, 0, -1],
+  ],
+);
+export const arenas = [...worlds, island];
+export const islandIndex = arenas.indexOf(island);

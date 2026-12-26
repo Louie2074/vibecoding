@@ -1,4 +1,4 @@
-import { worlds } from "../../../shared/worlds";
+import { arenas, island } from "../../../shared/worlds";
 import { venues } from "../../../shared/interiors";
 import { Texture } from "playcanvas";
 import { Color, Entity, StandardMaterial, type AppBase, type ContainerResource } from "playcanvas";
@@ -153,7 +153,7 @@ export async function buildCity(app: AppBase) {
   const pavingMat = surfaceMaterial(paving, 1);
   const grassMat = surfaceMaterial(grass, 1);
   function buildMap(index: number) {
-    const world = worlds[index];
+    const world = arenas[index];
     const root = new Entity(world.name);
     const scene = { root, graphicsDevice: app.graphicsDevice };
     const stock = new Map<string, Entity>();
@@ -165,14 +165,16 @@ export async function buildCity(app: AppBase) {
       m.update();
       return m;
     }
-    const trim = paint(["#ff8244", "#ff8244", "#ffb530", "#ff395b", "#45d5ff"][index]),
+    const trim = paint(["#ff8244", "#ff8244", "#ffb530", "#ff395b", "#45d5ff", "#57efcd"][index]),
       gold = paint("#ffcf58");
     box(
       scene,
       "ground",
       [WIDTH / 2, -0.05, HEIGHT / 2],
       [WIDTH, 0.1, HEIGHT],
-      surfaceMaterial(index === 1 ? paving : index >= 2 ? concrete : asphalt, 24),
+      world === island
+        ? paint("#e2b875")
+        : surfaceMaterial(index === 1 ? paving : index >= 2 ? concrete : asphalt, 24),
     );
     if (!index)
       for (let y = 0; y < HEIGHT; y++) {
@@ -195,6 +197,83 @@ export async function buildCity(app: AppBase) {
       rust = paint("#a94325"),
       cold = paint("#b4c8dc"),
       slate = paint("#273046");
+    if (world === island) {
+      const sea = paint("#087e92"),
+        foam = paint("#87e6dc"),
+        wood = paint("#754335");
+      const leaves = [paint("#176b48"), paint("#529946")];
+      box(scene, "sea", [32, -0.42, 26], [420, 0.2, 420], sea);
+      for (let i = 0; i < 56; i++) {
+        const angle = i * 2.4,
+          r = 43 + (i % 13) * 2;
+        box(
+          scene,
+          "whitecap",
+          [32 + Math.cos(angle) * r, -0.31, 26 + Math.sin(angle) * r],
+          [2 + (i % 5), 0.03, 0.24],
+          foam,
+        );
+      }
+      for (const [x, z] of [
+        [2, 0.5],
+        [14, 0.5],
+        [42, 0.5],
+        [61, 0.5],
+        [0.5, 17],
+        [0.5, 36],
+        [63.5, 15],
+        [63.5, 42],
+        [8, 51.5],
+        [27, 51.5],
+        [50, 51.5],
+        [19, 6],
+        [52, 11],
+        [58, 26],
+        [6, 20],
+        [34, 45],
+      ]) {
+        const h = 5 + ((x + z) % 3);
+        box(scene, "palm", [x, h / 2, z], [0.42, h, 0.42], wood);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3;
+          box(
+            scene,
+            "frond",
+            [x + 1.24 * Math.cos(a), h - 0.32, z + 1.24 * Math.sin(a)],
+            [2.8, 0.16, 0.82],
+            leaves[i % 2],
+          ).setLocalEulerAngles(0, -60 * i, -12 - (i % 2) * 9);
+        }
+      }
+      box(scene, "PA mast", [31, 5, 23], [0.35, 10, 0.35], wood);
+      for (const y of [7, 8.4]) {
+        box(scene, "horn", [31, y, 23.6], [1.7, 1, 1.3], gold);
+        box(scene, "speaker", [31, y, 24.26], [1.52, 0.82, 0.05], slate);
+        for (const dy of [-0.24, 0, 0.24]) box(scene, "grille", [31, y + dy, 24.3], [1.5, 0.04, 0.05], trim);
+      }
+      box(scene, "beacon", [31, 10, 23], [0.5, 0.5, 0.5], paint("#ff2814"));
+      // Paul's launch is offshore, beyond the playable beach.
+      box(scene, "hull", [24, 0, -9], [5, 1, 9], navy);
+      box(scene, "deck", [24, 0.55, -9], [5, 0.14, 9], foam);
+      box(scene, "cabin", [24, 1.6, -11], [4, 2, 3], foam);
+      box(scene, "windshield", [24, 2, -9.48], [3.8, 0.95, 0.08], navy);
+      const paul = { ...scene, root: new Entity("Paul") };
+      root.addChild(paul.root);
+      paul.root.setLocalPosition(24, 0.62, -8);
+      const suit = paint("#a52b49"),
+        mask = paint("#191d31");
+      box(paul, "jacket", [0, 1.13, 0], [0.55, 0.68, 0.32], suit);
+      box(paul, "hood", [0, 1.69, 0], [0.44, 0.48, 0.42], mask);
+      box(paul, "visor", [0, 1.73, 0.21], [0.46, 0.13, 0.04], gold);
+      box(paul, "headband", [0, 1.88, 0], [0.47, 0.08, 0.44], suit);
+      for (const d of [-1, 1]) {
+        box(paul, "boot", [d * 0.15, 0.43, 0], [0.23, 0.85, 0.28], mask);
+        box(paul, "sleeve", [d * 0.36, 1.23, 0], [0.18, 0.46, 0.28], suit);
+        box(paul, "glove", [d * 0.36, 1.08, 0.2], [0.16, 0.18, 0.42], mask);
+      }
+      box(paul, "radio", [0.35, 1.26, 0.39], [0.17, 0.37, 0.1], mask);
+      box(paul, "antenna", [0.39, 1.55, 0.39], [0.025, 0.25, 0.03], mask);
+    }
     if (index === 2) {
       for (const x of [13, 38, 56]) {
         box(scene, "gantry mast", [x, 5, 5], [1, 10, 1], gold);
@@ -318,7 +397,7 @@ export async function buildCity(app: AppBase) {
     }
 
     // The solid outer ring has four continuous faces. Avoid one draw per tile.
-    const h = BUILDING_HEIGHT["1"];
+    const h = world === island ? 0.56 : BUILDING_HEIGHT["1"];
     for (const y of [0.5, HEIGHT - 0.5])
       box(scene, "rim", [WIDTH / 2, h / 2, y], [WIDTH, h, 1], buildingMats["1"]);
     for (const x of [0.5, WIDTH - 0.5])
@@ -379,17 +458,20 @@ export async function buildCity(app: AppBase) {
     }
     if (index === 4) {
       // Mount the three transmitters on the bastions beside the ground controls.
-      for (const [x, z] of [[30, 5], [12, 20], [35.8, 34]]) {
+      for (const [x, z] of [
+        [30, 5],
+        [12, 20],
+        [35.8, 34],
+      ]) {
         box(scene, "mast", [x, 9.4, z], [0.26, 8.4, 0.26], slate);
         for (const h of [8, 10.5, 12.5]) {
           box(scene, "antenna", [x, h, z], [2.2, 0.15, 0.3], trim);
-          for (const dx of [-1, 1])
-            box(scene, "panel", [x + dx, h, z], [0.32, 1.35, 0.42], cold);
+          for (const dx of [-1, 1]) box(scene, "panel", [x + dx, h, z], [0.32, 1.35, 0.42], cold);
         }
         box(scene, "warning light", [x, 13.7, z], [0.36, 0.38, 0.36], gold);
       }
     }
-    const job = jobs[index];
+    const job = jobs[index] ?? jobs[0];
     const terminal = new Entity("side-job");
     root.addChild(terminal);
     terminal.setLocalPosition(job.x, 0, job.y);
@@ -400,7 +482,7 @@ export async function buildCity(app: AppBase) {
     const sign = lit(panel, "DEFEND", "#43ddff");
     for (const angle of [0, 90])
       box(panel, "side sign", [0, 1.55, 0], [1.12, 0.26, 0.05], sign).setLocalEulerAngles(0, angle, 0);
-    const drop = deadDrops[index];
+    const drop = deadDrops[index] ?? deadDrops[0];
     const stash = new Entity("hidden-case");
     root.addChild(stash);
     stash.setLocalPosition(drop.x, 0, drop.y);
@@ -408,7 +490,7 @@ export async function buildCity(app: AppBase) {
     box(caseScene, "case", [0, 0.18, 0], [0.72, 0.36, 0.43], trim);
     for (const offset of [-0.23, 0.23]) box(caseScene, "buckle", [offset, 0.2, 0], [0.065, 0.39, 0.45], gold);
     box(caseScene, "signal", [0, 0.55, 0], [0.07, 0.35, 0.07], gold);
-    const target = missions[index];
+    const target = missions[index] ?? missions[0];
     const marker = new Entity("mission");
     root.addChild(marker);
     if (target) {

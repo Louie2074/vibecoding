@@ -259,7 +259,7 @@ export class WeaponAudio {
       name === "reload"
         ? 1400
         : name === "step"
-          ? [105, 82, 202, 270, 170][map] * (sprint ? 1.2 : 1)
+          ? [105, 82, 202, 270, 170, 88][map] * (sprint ? 1.2 : 1)
           : steel
             ? 230
             : 160,

@@ -1,5 +1,6 @@
 # After the Sirens 2.0
 
+- Added Epstein’s Island, a standalone endless arena with a voiced fictional intro, 16 spawn gates and no evacuation.
 - Added Continue, checkpoint retries, five mission starts, chapter replays and local campaign saves. Existing controls, records and shop tiers stay in the same profile.
 - Added Blackwater Docks and Project Helix with rescue and containment objectives. The Citadel now has three shield towers. The Dredger and Mimic have distinct bodies, attack cues, counters and sound effects.
 - Added recovered intel, New Game+, personal weapon bests, badges and ranks. Expanded the perk pool to 25 and added armor, healing and two firearm modifications to the Blood Shop.

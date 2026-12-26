@@ -1135,3 +1135,8 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
   #film-chapter, #skip-film kbd {display: none}
   #cinema {background: linear-gradient(#06090c 0 12%, transparent 29% 62%, #06090c 84%)}
 }
+
+#briefing #island {border:1px solid #55daca;background:linear-gradient(110deg,#114444,#102332);color:#fff}
+#island span {color:#91ffea;font-size:.82em;margin-left:6px}
+#briefing #island:hover {background:#195956}
+@media(min-width:800px) and (min-height:600px){#menu-home #island{grid-column:1/-1}}

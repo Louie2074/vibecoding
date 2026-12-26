@@ -3,6 +3,7 @@ type Point = [number, number, number];
 type Actor = "graham" | "ben" | "doug" | "louis" | "meghan" | "aiden";
 type Blocking = [Actor, number, number, number, number];
 export interface Shot {
+  seconds?: number;
   speaker: string;
   radio?: boolean;
   line: string;
@@ -271,7 +272,7 @@ export const ending: Sequence = {
 };
 
 export function duration(shot: Shot) {
-  return Math.max(3.2, 0.85 + shot.line.length / 17);
+  return shot.seconds ?? Math.max(3.2, 0.85 + shot.line.length / 17);
 }
 
 export function frame(scene: Sequence, elapsed: number, reduced: boolean, aspect = 1) {
@@ -300,3 +301,36 @@ export function frame(scene: Sequence, elapsed: number, reduced: boolean, aspect
     time -= length;
   }
 }
+
+export const islandIntro: Sequence = {
+  chapter: 0,
+  title: "Epstein’s Island",
+  shots: [
+    {
+      speaker: "Paul · private channel",
+      line: "Jeffrey, it’s your old pal Paul. Trap Graham on the island! [evil laughter]",
+      seconds: 8.1,
+      radio: true,
+      from: [25.4, 2.7, -3.2],
+      to: [24.1, 2.16, -6.25],
+      focus: [24, 2.06, -8],
+      fov: 42,
+    },
+    {
+      speaker: "Jeffrey Epstein · fictional PA",
+      line: "Anything for a friend, Paul. Ferry’s gone, Graham. The waves never stop! [evil laughter]",
+      seconds: 8.1,
+      radio: true,
+      from: [31, 7.1, 31],
+      to: [35, 10, 45],
+      focus: [31, 5.4, 23],
+      fov: 51,
+      infected: [
+        [30, 28, 0],
+        [32, 29, 0.3],
+        [31, 30, 0],
+        [34, 28, -0.3],
+      ],
+    },
+  ],
+};

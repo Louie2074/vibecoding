@@ -1,5 +1,6 @@
+import { islandIndex } from "../../shared/worlds";
 import { Cutscene } from "./scenes/Cutscene";
-import { openings, rescue, ending, type Sequence } from "./scenes/story";
+import { islandIntro, openings, rescue, ending, type Sequence } from "./scenes/story";
 import { Gunfire } from "./game/gunfire";
 import { InfectedModels } from "./game/infected";
 import { encode, decode, storeRun, loadRun, clearRun } from "./checkpoints";
@@ -85,7 +86,7 @@ class Game {
   private mode: "cinema" | "menu" | "playing" | "paused" | "finished" = "menu";
   private film?: Cutscene;
   private playFilm(scene: Sequence) {
-    if (!cfg.cutscenes || this.campaign.mode !== "Campaign") return;
+    if (!cfg.cutscenes || (this.campaign.mode !== "Campaign" && !this.campaign.island)) return;
     this.lastCall = "";
     this.mode = "cinema";
     this.stepTime = 0;
@@ -582,6 +583,7 @@ class Game {
       this.startGame(run, chapter);
     };
     launch.onclick = () => begin();
+    el("island").onclick = () => begin(this.newIsland());
     const refresh = () => {
       const run = loadRun();
       const resume = el("continue");
@@ -736,7 +738,18 @@ class Game {
     if (training.selectedIndex > 0 && rank() <= training.selectedIndex) return;
     if (skill && c.mode === "Campaign") c.kit.perks.add(skill as keyof typeof perks);
   }
+  private newIsland() {
+    return new Campaign(
+      "Survival",
+      (el("level") as HTMLSelectElement).value as Difficulty,
+      undefined,
+      (el("slots") as HTMLSelectElement).value === "2 slots",
+      0,
+      islandIndex,
+    );
+  }
   startGame(restored?: Campaign, chapter = 1, replayOpening = false) {
+    if (!restored && this.mode === "finished" && this.campaign.island) restored = this.newIsland();
     if (
       !restored &&
       this.mode === "finished" &&
@@ -812,6 +825,7 @@ class Game {
     this.syncActors(0);
     this.persist(true, !restored);
     if (c.offers.length) this.upgrade();
+    else if (c.island) this.playFilm(islandIntro);
     else if (!restored || replayOpening) this.playFilm(openings[c.wave - 1]);
     if (!this.film) this.audio.effect("radio");
   }
@@ -1741,6 +1755,7 @@ function setDaylight(level: number) {
     ["#354458", "#617080", "#9eacba", "#ffcd79"],
     ["#151a2a", "#394152", "#c0d8e6", "#a4eaff"],
     ["#441927", "#764955", "#c4a5ac", "#ff9688"],
+    ["#ffa175", "#ffcf98", "#b2a5ac", "#ffdaaa"],
   ][level - 1];
   camera.camera!.clearColor = new Color().fromString(sky);
   app.scene.fog.color = new Color().fromString(fog);

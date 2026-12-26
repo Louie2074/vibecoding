@@ -1,4 +1,4 @@
-import { worlds } from "../../shared/worlds.js";
+import { worlds, arenas, islandIndex } from "../../shared/worlds.js";
 import { roomAt, rewards, boxes, type Supply } from "../../shared/interiors";
 import { Kit, ammo, perks, type Perk } from "./kit";
 import {
@@ -294,7 +294,7 @@ export class Campaign {
     return this.endless && this.arena === 2 ? dockTeam : ALLIES;
   }
   get world() {
-    return worlds[this.mapIndex];
+    return arenas[this.mapIndex];
   }
   get district() {
     return districts[this.level - 1];
@@ -366,10 +366,10 @@ export class Campaign {
       this.arena =
         mode === "Daily"
           ? Math.abs(seed + 3) % worlds.length
-          : Number.isInteger(arena) && worlds[arena]
+          : Number.isInteger(arena) && arenas[arena]
             ? arena
             : 0;
-      const { x, y } = districts[this.arena];
+      const { x, y } = this.island ? { x: 3.5, y: 29.5 } : districts[this.arena];
       Object.assign(this.graham, { x, y });
     }
     this.randomState = seed;
@@ -409,9 +409,13 @@ export class Campaign {
     while (options.length && this.offers.length < 3)
       this.offers.push(...options.splice(Math.floor(this.roll() * options.length), 1));
   }
+  get island() {
+    return this.mode === "Survival" && this.arena === islandIndex;
+  }
   get canEvacuate() {
     return (
       this.mode === "Survival" &&
+      !this.island &&
       this.wave > 1 &&
       (this.wave - 1) % 5 === 0 &&
       !!this.offers.length &&

@@ -1,5 +1,5 @@
 import { distancesFrom, cityCell, canPursue } from "../zombieRoutes";
-import { worlds, shop } from "../../../shared/worlds";
+import { arenas, shop } from "../../../shared/worlds";
 import { sites } from "../rules";
 import { CITY_MAP, streetKind } from "../../../shared/cityMap";
 import { MEGHAN } from "../../../shared/campaign";
@@ -7,12 +7,12 @@ import { MEGHAN } from "../../../shared/campaign";
 import { ALLIES, type Campaign } from "../Campaign";
 
 const SCALE = 4;
-const paths = worlds.map((w) => distancesFrom({ x: shop.x + 2.5, y: shop.y + 2.5 }, w.grid));
+const paths = arenas.map((w) => distancesFrom({ x: shop.x + 2.5, y: shop.y + 2.5 }, w.grid));
 const width = CITY_MAP[0].length;
 
 // Guide toward a walkable point along the route, even when the shop is behind a wall.
 export function shopRoute(world: Campaign["world"], player: { x: number; y: number }) {
-  const path = paths[worlds.indexOf(world)];
+  const path = paths[arenas.indexOf(world)];
   return route(world, player, path);
 }
 let last: { world: Campaign["world"]; cell: number; path: Int16Array } | undefined;
@@ -71,9 +71,9 @@ export class Minimap {
       for (let x = 0; x < row.length; x++) {
         ctx.fillStyle =
           row[x] === "0"
-            ? world === worlds[0]
+            ? world === arenas[0]
               ? streetColor(x + 0.5, y + 0.5)
-              : world === worlds[1]
+              : world === arenas[1]
                 ? "#956e50"
                 : "#51667c"
             : "#394858";

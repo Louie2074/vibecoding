@@ -1,4 +1,6 @@
 export const voiceLines: Record<string, string> = {
+  "Jeffrey, it’s your old pal Paul. Trap Graham on the island! [evil laughter]": "paul",
+  "Anything for a friend, Paul. Ferry’s gone, Graham. The waves never stop! [evil laughter]": "host",
   "Graham, keep your headphones on. The next siren isn’t a drill.": "meghan1",
   "The cultures were supposed to contain it. I hid the proof on the lab server.": "meghan2",
   "Graham? They locked me in here with the shutdown codes. Bad idea.": "meghan3",
