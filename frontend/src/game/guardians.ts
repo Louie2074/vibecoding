@@ -10,9 +10,9 @@ type Action = {
 type Part = "box" | "sphere" | "cylinder" | "cone";
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 // Local +Z is forward. All rigs use the same 2.05-unit skeleton as the hit test.
-export function buildGuardian(kind: "brute" | "spitter" | "boss") {
+export function buildGuardian(kind: "dredger" | "mimic" | "brute" | "spitter" | "boss") {
   const warden = kind === "brute";
-  const root = new Entity(kind === "boss" ? "siren" : warden ? "warden" : "bloom");
+  const root = new Entity(kind === "boss" ? "siren" : warden ? "warden" : kind === "spitter" ? "bloom" : kind);
   const paints = new Map<string, StandardMaterial>();
   root.once("destroy", () => {
     for (const m of paints.values()) m.destroy();
@@ -49,6 +49,45 @@ export function buildGuardian(kind: "brute" | "spitter" | "boss") {
     e.setLocalScale(w, h, d);
     e.setLocalEulerAngles(0, 0, angle);
     return e;
+  }
+  if (kind === "dredger" || kind === "mimic") {
+    const heavy = kind === "dredger",
+      body = joint(root, 0, 1, 0),
+      metal = heavy ? "a34922" : "372a59",
+      light = heavy ? "+ffa531" : "+ed6aff";
+    mesh(body, heavy ? "cylinder" : "sphere", metal, 0, 0.05, 0, heavy ? 1 : 0.58, 1, 0.65);
+    mesh(body, "sphere", "182235", 0, 0.67, 0.09, 0.59, 0.59, 0.56);
+    if (heavy) mesh(body, "cylinder", metal, 0, 0.78, 0.09, 0.78, 0.1, 0.78);
+    const arms = [-1, 1].map((s) => {
+      mesh(body, "box", light, 0.12 * s, 0.67, 0.35, 0.16, 0.07, 0.08, s * 19);
+      mesh(body, heavy ? "cylinder" : "cone", metal, 0.22 * s, -0.66, 0, heavy ? 0.34 : 0.16, 0.7, 0.34);
+      const arm = joint(body, 0.43 * s, 0.39, 0);
+      mesh(arm, "box", "253140", s * 0.13, -0.32, 0, heavy ? 0.35 : 0.15, 0.8, 0.26, s * 16);
+      if (heavy) {
+        mesh(arm, "box", metal, s * 0.24, -0.74, 0, 0.45, 0.45, 0.5);
+        mesh(arm, "box", light, s * 0.24, -0.74, 0, 0.47, 0.08, 0.51);
+      } else
+        for (let i = 0; i < 3; i++)
+          mesh(arm, "cone", light, s * (0.23 + i * 0.09), -0.91, 0, 0.07, 0.8, 0.08, 160 + s * i * 11);
+      return arm;
+    });
+    const chain = mesh(body, "box", light, 0.4, 0.1, 0, 0.045, 0.045, 1);
+    function pose(t: number, a: Action | undefined, rage: boolean) {
+      const w = a ? clamp(1 - (a.at - t) / a.duration) : 0;
+      body.setLocalPosition(0, 1 + Math.sin(t * (rage ? 10 : 5)) * (heavy ? 0.025 : 0.11) - w * 0.15, 0);
+      body.setLocalEulerAngles((heavy ? -18 : 42) * w, 0, heavy ? 0 : Math.sin(t * 7) * 9);
+      arms.forEach((arm, i) =>
+        arm.setLocalEulerAngles(-w * (heavy ? 155 : 88) + Math.sin(t * 6 + i * 3) * 18, 0, (i ? 1 : -1) * w * 24),
+      );
+      chain.enabled = heavy && !!a && a.distance > 3 && w > 0.74;
+      if (chain.enabled && a) {
+        const reach = (a.distance * (w - 0.74)) / 0.26;
+        chain.setLocalScale(0.045, 0.045, reach);
+        chain.setLocalPosition(0.4, 0.1 - reach * 0.15, reach / 2);
+        chain.setLocalEulerAngles(17, 0, 0);
+      }
+    }
+    return { root, pose };
   }
   if (kind === "boss") {
     // Suspended reactor with a rotating iris, folding shields and twin rail cannons.

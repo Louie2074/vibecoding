@@ -1,7 +1,7 @@
-import {storeRun, loadRun,clearRun} from "./checkpoints"
+import { storeRun, loadRun, clearRun } from "./checkpoints";
 import { buildGuardian } from "./game/guardians";
 import { customArm } from "./game/armory";
-import { profile, record, save } from "./profile";
+import { trackMastery, profile, record, save } from "./profile";
 import { el, options as buildOptions } from "./options";
 import { perks } from "./kit";
 import { districts, unlockTier, monsterSize, sites, type Difficulty, type Mode } from "./rules";
@@ -32,7 +32,7 @@ import { MEGHAN } from "../../shared/campaign";
 import { EPSTEIN } from "../../shared/enemies";
 import { eyeHeight, MOVEMENT_STEP } from "../../shared/movement";
 import { weaponStats } from "../../shared/weapons";
-import { ALLIES, Campaign } from "./Campaign";
+import { ALLIES, Campaign, missions } from "./Campaign";
 import { CombatHud } from "./scenes/CombatHud";
 import { WeaponAudio } from "./scenes/WeaponAudio";
 import { shortestAngle, smoothPose } from "./scenes/smoothPose";
@@ -95,7 +95,6 @@ class Game {
   private backhand = false;
   private connected = false;
   private shotFlash = 0;
-  private inBoss = false;
   private guardianRig?: ReturnType<typeof buildGuardian>;
   private hitFlash = 0;
   private hurtFlash = 0;
@@ -128,27 +127,34 @@ class Game {
   private aim = false;
   private captured = false;
   private recoil = 0;
-  private saveAt=0
- private milestone=""
- private persist(force=false,chapter=false){
- const c=this.campaign
- if(c.mode!=="Campaign"||c.finished||this.mode==="menu")return
- const key=[c.wave,c.stage,c.mission?.label,c.offers.length].join("/")
- const changed=this.milestone!==key
- if(!force&&!changed&&c.clock<this.saveAt)return
- const ok=storeRun(c,changed||chapter,chapter)
- this.saveAt=c.clock+5
- if(ok)this.milestone=key
- return ok
- }
- private pause() {
+  private saveAt = 0;
+  private milestone = "";
+  private persist(force = false, chapter = false) {
+    const c = this.campaign;
+    if (c.mode !== "Campaign" || c.finished || this.mode === "menu") return;
+    const key = [c.wave, c.stage, c.mission?.label, c.offers.length].join("/");
+    const changed = this.milestone !== key;
+    if (!force && !changed && c.clock < this.saveAt) return;
+    trackMastery(c);
+    const ok = storeRun(c, changed || chapter, chapter);
+    this.saveAt = c.clock + 5;
+    this.milestone = key;
+    return ok;
+  }
+  private pause() {
     if (this.mode !== "playing" || this.campaign.frozen) return;
     this.freeze();
-const story=this.campaign.mode==="Campaign"
- el("retry-save").hidden=!story||!loadRun("retry")
- el("restart").textContent=story?"Restart mission":"Restart"
- el("leave").textContent=story?"Save & return to menu":"Main menu"
- el("saved").textContent=story?(this.persist(true)?"Progress saved on this device":"Save unavailable · browser storage blocked or full"):"";
+    const story = this.campaign.mode === "Campaign";
+    el("intel").hidden = !story || !this.campaign.intel.size;
+    el("intel-log").textContent = [...this.campaign.intel.values()].join("\n");
+    el("retry-save").hidden = !story || !loadRun("retry");
+    el("restart").textContent = story ? "Restart mission" : "Restart";
+    el("leave").textContent = story ? "Save & return to menu" : "Main menu";
+    el("saved").textContent = story
+      ? this.persist(true)
+        ? "Progress saved on this device"
+        : "Save unavailable · browser storage blocked or full"
+      : "";
     (el("break") as HTMLDialogElement).showModal();
   }
   private freeze() {
@@ -194,13 +200,13 @@ const story=this.campaign.mode==="Campaign"
           : "Purchases equip immediately.";
       const list = el("catalog");
       list.replaceChildren();
-      for (const item of c.stock) {
+      for (const item of [...c.stock.slice(0, 1), ...c.equipment, ...c.stock.slice(1)]) {
         const button = document.createElement("button");
         const title = document.createElement("strong"),
           detail = document.createElement("small"),
           price = document.createElement("span");
         title.textContent = item.title;
-        if (item.id !== "upgrade")
+        if (item.id !== "upgrade" && !c.equipment.some((i) => i.id === item.id))
           button.style.borderLeft = "3px solid #" + weaponStats(item.id).color.toString(16).padStart(6, "0");
         detail.textContent = item.detail;
         price.textContent = item.locked || (item.cost ? item.cost + " BP" : "Equip");
@@ -208,7 +214,7 @@ const story=this.campaign.mode==="Campaign"
         button.disabled = !!item.locked || c.bloodPoints < item.cost;
         button.onclick = () => {
           if (c.buy(item.id)) {
-this.persist(true)
+            this.persist(true);
             draw(item.title + (item.cost ? " · −" + item.cost + " BP" : " equipped"));
             list.scrollTop = 0;
           }
@@ -248,7 +254,7 @@ this.persist(true)
       b.textContent = p ? perks[p] : "Continue without upgrade";
       b.onclick = () => {
         this.campaign.choose(p);
- this.persist(true,true);
+        this.persist(true, true);
         this.audio.setMusic("playing");
         if (story) {
           setDaylight(c.level);
@@ -278,7 +284,7 @@ this.persist(true)
       const n = level.selectedIndex;
       el("description").textContent =
         (mode.value === "Campaign"
-          ? "3 levels · Blood Shop tier " + profile.campaignTier + "/3"
+          ? districts.length + " missions · Blood Shop tier " + profile.campaignTier + "/3"
           : mode.value === "Daily"
             ? "UTC daily · endless"
             : "Endless waves") +
@@ -294,18 +300,31 @@ this.persist(true)
       dialog.close();
       this.resume();
     };
-    window.addEventListener("pagehide",()=>this.persist(true))
-    for (const name of ["leave", "restart","retry-save"])
+    window.addEventListener("pagehide", () => this.persist(true));
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        this.persist(true);
+        this.pause();
+      }
+    });
+    for (const name of ["leave", "restart", "retry-save"])
       el(name).onclick = () => {
-const story=this.campaign.mode==="Campaign"
- if(story&&name==="leave"){if(!this.persist(true)&&!confirm("Saving failed. Leave without saving?"))return}
- else if(!confirm(name==="retry-save"?"Return to the last checkpoint?":"Restart and lose current progress?"))return
- const restored=story?loadRun(name==="restart"?`chapter-${this.campaign.wave}`:"retry"):undefined
+        const story = this.campaign.mode === "Campaign";
+        if (story && name === "leave") {
+          if (!this.persist(true) && !confirm("Saving failed. Leave without saving?")) return;
+        } else if (
+          !confirm(name === "retry-save" ? "Return to the last checkpoint?" : "Restart and lose current progress?")
+        )
+          return;
+        const restored = story
+          ? loadRun(name === "restart" ? `chapter-${this.campaign.wave}` : "retry")
+          : undefined;
+        if (restored && name === "restart") storeRun(restored, true);
         dialog.close();
         this.audio.pause(false);
         this.mode = "finished";
         if (name === "leave") openMenu();
-        else this.startGame(restored,name==="restart"?this.campaign.wave:1);
+        else this.startGame(restored, name === "restart" ? this.campaign.wave : 1);
       };
     window.addEventListener("blur", () => this.pause());
     document.addEventListener("visibilitychange", () => {
@@ -344,46 +363,72 @@ const story=this.campaign.mode==="Campaign"
       event.preventDefault();
       if (home.hidden) show(home.id);
     };
-    const begin=(run?:Campaign,chapter=1)=>{
- if(!run && (el("mode") as HTMLSelectElement).value==="Campaign" && loadRun()&&!confirm("Replace your current campaign save?"))return
- menu.close();this.startGame(run,chapter)
- }
- launch.onclick=()=>begin()
- const refresh=()=>{
- const run=loadRun()
- const resume=el("continue")
- resume.hidden=!run
- if(run){
- resume.textContent="Continue · "+run.district.name+" · "+run.graham.health+" HP"
- resume.onclick=()=>begin(run)
- }
- const list=el("chapters-list")
- list.replaceChildren()
- districts.forEach((d,i)=>{
- const row=document.createElement("div")
- const entry=loadRun(`chapter-${i+1}`)
- const start=(saved?:Campaign)=>{
- if(loadRun()&&!confirm("Replace your current campaign save with this mission?"))return
- menu.close()
- ;(el("mode") as HTMLSelectElement).value="Campaign"
- this.startGame(saved,i+1)
- }
- const fresh=document.createElement("button")
- fresh.textContent=(i+1)+" · "+d.name+" / Fresh"
- fresh.onclick=()=>start()
- row.append(fresh)
- if(entry){
- const replay=document.createElement("button")
- replay.textContent="Replay · "+entry.bloodPoints+" BP"
- replay.onclick=()=>start(entry)
- row.append(replay)
- }
- list.append(row)
- })
- }
+    const begin = (run?: Campaign, chapter = 1) => {
+      if (
+        !run &&
+        (el("mode") as HTMLSelectElement).value === "Campaign" &&
+        loadRun() &&
+        !confirm("Replace your current campaign save?")
+      )
+        return;
+      menu.close();
+      this.startGame(run, chapter);
+    };
+    launch.onclick = () => begin();
+    const refresh = () => {
+      const run = loadRun();
+      const resume = el("continue");
+      resume.hidden = !run;
+      if (run) {
+        resume.textContent = "Continue · " + run.district.name + " · " + run.graham.health + " HP";
+        resume.onclick = () => begin(run);
+      }
+      const plus = el("plus");
+      plus.hidden = !profile.badges.includes("Rescuer");
+      plus.onclick = () => {
+        if (loadRun() && !confirm("Replace your campaign save with New Game+?")) return;
+        const c = new Campaign(
+          "Campaign",
+          "Nightmare",
+          undefined,
+          (el("slots") as HTMLSelectElement).selectedIndex === 1,
+          3,
+        );
+        c.plus = true;
+        c.bloodPoints = 150;
+        menu.close();
+        storeRun(c, true, true);
+        this.startGame(c);
+      };
+      const list = el("chapters-list");
+      list.replaceChildren();
+      districts.forEach((d, i) => {
+        const row = document.createElement("div");
+        const entry = loadRun(`chapter-${i + 1}`);
+        const start = (saved?: Campaign) => {
+          if (loadRun() && !confirm("Replace your current campaign save with this mission?")) return;
+          menu.close();
+          (el("mode") as HTMLSelectElement).value = "Campaign";
+          if (saved) storeRun(saved, true);
+          this.startGame(saved, i + 1);
+        };
+        const fresh = document.createElement("button");
+        fresh.textContent = i + 1 + " · " + d.name + " / Fresh";
+        fresh.onclick = () => start();
+        row.append(fresh);
+        if (entry) {
+          const replay = document.createElement("button");
+          replay.textContent = "Replay · " + entry.bloodPoints + " BP";
+          replay.onclick = () => start(entry);
+          row.append(replay);
+        }
+        list.append(row);
+      });
+    };
 
     const openMenu = () => {
       this.mode = "menu";
+      showMap(0);
       setDaylight(1);
       extractionVan.enabled = false;
       this.audio.saber(false);
@@ -405,7 +450,8 @@ const story=this.campaign.mode==="Campaign"
       this.touch.setPhase("menu");
       document.querySelector<HTMLElement>("#hud")!.hidden = true;
       el("mode").dispatchEvent(new Event("change"));
-      refresh();previous=el("continue").hidden?launch:el("continue") as HTMLButtonElement;
+      refresh();
+      previous = el("continue").hidden ? launch : (el("continue") as HTMLButtonElement);
       menu.showModal();
       show(home.id);
     };
@@ -414,38 +460,45 @@ const story=this.campaign.mode==="Campaign"
     openMenu();
   }
 
-  startGame(restored?:Campaign,chapter=1) {
- if(!restored&&this.mode==="finished"&&this.campaign.mode==="Campaign"&&this.campaign.stage==="overrun")restored=loadRun("retry")
+  startGame(restored?: Campaign, chapter = 1) {
+    if (
+      !restored &&
+      this.mode === "finished" &&
+      this.campaign.mode === "Campaign" &&
+      this.campaign.stage === "overrun"
+    )
+      restored = loadRun("retry");
     if (this.mode === "playing" || this.briefing.open) return;
     setDaylight(1);
     this.fallen.clear();
     this.guardianRig = undefined;
-    this.inBoss = false;
     for (const [id, e] of this.people)
       if (id.startsWith("zombie-") || id === EPSTEIN.id) {
         e.destroy();
         this.people.delete(id);
       }
-    this.campaign = restored??new Campaign(
-      (el("mode") as HTMLSelectElement).value as Mode,
-      (el("level") as HTMLSelectElement).value as Difficulty,
-      undefined,
-      (el("slots") as HTMLSelectElement).value === "2 slots",
-      profile.campaignTier,
-    );
-    const c=this.campaign
- if(restored){
- ;(el("mode") as HTMLSelectElement).value=c.mode
- ;(el("level") as HTMLSelectElement).value=c.difficulty
- ;(el("slots") as HTMLSelectElement).selectedIndex=c.twoSlots?1:0
- }else if(c.mode==="Campaign"&&chapter>1){
- c.wave=chapter
- c.undeadRemaining=c.rules.groups.slice(chapter-1).reduce((a,b)=>a+b,0)
- Object.assign(c.graham,{x:c.district.x,y:c.district.y})
- c.dispatch=c.district.brief
- }
- setDaylight(c.level)
- this.milestone=restored?[c.wave,c.stage,c.mission?.label,c.offers.length].join("/"):""
+    this.campaign =
+      restored ??
+      new Campaign(
+        (el("mode") as HTMLSelectElement).value as Mode,
+        (el("level") as HTMLSelectElement).value as Difficulty,
+        undefined,
+        (el("slots") as HTMLSelectElement).value === "2 slots",
+        profile.campaignTier,
+      );
+    const c = this.campaign;
+    if (restored) {
+      (el("mode") as HTMLSelectElement).value = c.mode;
+      (el("level") as HTMLSelectElement).value = c.difficulty;
+      (el("slots") as HTMLSelectElement).selectedIndex = c.twoSlots ? 1 : 0;
+    } else if (c.mode === "Campaign" && chapter > 1) {
+      c.wave = chapter;
+      c.undeadRemaining = c.rules.groups.slice(chapter - 1).reduce((a, b) => a + b, 0);
+      Object.assign(c.graham, { x: c.district.x, y: c.district.y });
+      c.dispatch = c.district.brief;
+    }
+    setDaylight(c.level);
+    this.milestone = restored ? [c.wave, c.stage, c.mission?.label, c.offers.length].join("/") : "";
     this.camera.camera!.fov = cfg.fov;
     this.recoil = 0;
     this.freeAim = false;
@@ -470,8 +523,8 @@ const story=this.campaign.mode==="Campaign"
     this.viewmodel.setVisible(true);
     this.crosshair.hidden = false;
     this.syncActors(0);
- this.persist(true,!restored)
- if(c.offers.length)this.upgrade()
+    this.persist(true, !restored);
+    if (c.offers.length) this.upgrade();
   }
 
   jump() {
@@ -609,13 +662,14 @@ const story=this.campaign.mode==="Campaign"
         if (document.pointerLockElement !== canvas && !(this.freeAim && event.target === canvas)) return;
         const player = this.campaign.graham;
         player.angle = shortestAngle(
-          player.angle + ((event.movementX * LOOK_SENSITIVITY * cfg.sensitivity) / 100) * (this.aim ? 0.55 : 1),
+          player.angle +
+            ((event.movementX * LOOK_SENSITIVITY * cfg.sensitivity) / 100) * (this.aim ? cfg.zoomSpeed / 100 : 1),
         );
         player.pitch = clamp(
           player.pitch -
             ((event.movementY * LOOK_SENSITIVITY * cfg.sensitivity) / 100) *
               (cfg.invert ? -1 : 1) *
-              (this.aim ? 0.55 : 1),
+              (this.aim ? cfg.zoomSpeed / 100 : 1),
           -MOUSE_PITCH_LIMIT,
           MOUSE_PITCH_LIMIT,
         );
@@ -701,6 +755,7 @@ const story=this.campaign.mode==="Campaign"
         key.textContent = keyName(key.dataset.bind!);
       el("action-key").textContent = keyName("Interact");
       setLayout(cfg.controls === "Auto" ? this.touchLayout : cfg.controls === "Touch");
+      document.documentElement.classList.toggle("contrast", cfg.highContrast);
       this.audio.mix(cfg.music, cfg.effects);
       sun.light!.castShadows = cfg.quality !== "Low";
       sun.light!.shadowResolution = cfg.quality === "High" ? 2048 : 1024;
@@ -757,7 +812,13 @@ const story=this.campaign.mode==="Campaign"
   swipe(dx: number, dy: number) {
     if (!this.touchLayout || this.mode !== "playing" || this.campaign.frozen) return;
     const p = this.campaign.graham;
-    const { yaw, pitch } = aimDelta(dx, dy, cfg.sensitivity, this.aim, cfg.invert);
+    const { yaw, pitch } = aimDelta(
+      dx,
+      dy,
+      cfg.sensitivity * (this.aim ? cfg.zoomSpeed / 50 : 1),
+      this.aim,
+      cfg.invert,
+    );
     p.angle = shortestAngle(p.angle + yaw);
     p.pitch = clamp(p.pitch + pitch, -MAX_PITCH, MAX_PITCH);
   }
@@ -770,7 +831,7 @@ const story=this.campaign.mode==="Campaign"
       forward: combine("Forward", "Back", touch.forward),
       strafe: combine("Right", "Left", touch.strafe),
       turn: 0,
-      sprint: this.sprint || touch.sprint,
+      sprint: this.sprint || (cfg.touchSprint && touch.sprint),
       aim: this.aim,
       jump: this.jumpRequested,
       thrust: this.held.has("Jump") || this.touch.jumping,
@@ -797,7 +858,7 @@ const story=this.campaign.mode==="Campaign"
     this.shotFlash = Math.max(0, this.shotFlash - delta);
     this.hitFlash = Math.max(0, this.hitFlash - delta);
     this.hurtFlash = Math.max(0, this.hurtFlash - delta);
-    if (this.touch.steering) this.swipe(this.touch.steering * delta * 335, 0);
+    if (cfg.edgeTurn && this.touch.steering) this.swipe(this.touch.steering * delta * 335, 0);
     this.stepTime += delta;
     const enemies = this.campaign.zombies.size;
     while (this.stepTime >= MOVEMENT_STEP) {
@@ -816,8 +877,15 @@ const story=this.campaign.mode==="Campaign"
     if (this.pointerFiring || this.touch.firing) this.fire();
     for (const cue of this.campaign.events.splice(0))
       if (cue !== "reload" || !customArm(this.campaign.graham.weaponType)) this.audio.cue(cue);
-    if (this.campaign.stage === "boss" && !this.inBoss) this.audio.setMusic("boss");
-    this.inBoss = this.campaign.stage === "boss";
+    this.audio.setMusic(
+      this.campaign.stage === "boss"
+        ? "boss"
+        : this.campaign.sheltered
+          ? "shelter"
+          : this.campaign.zombies.size >= 5
+            ? "horde"
+            : "playing",
+    );
     this.persist();
     if (this.campaign.offers.length) {
       this.upgrade();
@@ -863,9 +931,13 @@ const story=this.campaign.mode==="Campaign"
 
   private syncActors(delta: number) {
     const mapIndex = this.campaign.mode === "Campaign" ? this.campaign.level - 1 : 0;
-    scenes.forEach(({ root }, i) => (root.enabled = i === mapIndex));
-    const { stock, marker } = scenes[mapIndex];
-    marker.enabled = !!this.campaign.mission;
+    const { stock, marker } = showMap(mapIndex);
+    const goal = this.campaign.mission;
+    marker.enabled = !!goal;
+    if (goal) {
+      const base = missions[mapIndex];
+      marker.setLocalPosition(goal.x - base.x, 0, goal.y - base.y);
+    }
     for (const [id, lid] of stock) lid.enabled = !this.campaign.searched.has(id);
     for (const [id, e] of this.people) if (!id.startsWith("zombie-") && id !== EPSTEIN.id) e.enabled = false;
     for (const [id, ally] of Object.entries(ALLIES) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
@@ -884,7 +956,7 @@ const story=this.campaign.mode==="Campaign"
       marker.enabled = this.campaign.activeSite(name);
     }
     extractionVan.enabled = this.campaign.stage === "extract";
-    if (this.campaign.meghanLocated) {
+    if (this.campaign.meghanLocated && this.campaign.level === 5) {
       const extracting = this.campaign.stage === "extract";
       const location = extracting ? { x: ALLIES.aiden.x + 0.9, y: ALLIES.aiden.y } : MEGHAN;
       const meghan = this.person("meghan", "meghan");
@@ -916,7 +988,7 @@ const story=this.campaign.mode==="Campaign"
       const boss = id === EPSTEIN.id;
       if (zombie.elite || boss) {
         if (!this.guardianRig) {
-          this.guardianRig = buildGuardian(boss ? "boss" : zombie.kind === "brute" ? "brute" : "spitter");
+          this.guardianRig = buildGuardian(boss ? "boss" : this.campaign.guardian.kind);
           this.app.root.addChild(this.guardianRig.root);
           this.people.set(id, this.guardianRig.root);
         }
@@ -930,7 +1002,7 @@ const story=this.campaign.mode==="Campaign"
           root.lookAt(pose.x + a.dx, 0, pose.y + a.dy);
           root.rotate(0, 180, 0);
         } else this.facePlayer(root);
-        animate(this.campaign.clock, a, zombie.health <= 12, this.campaign.phase);
+        animate(this.campaign.clock, a, zombie.health <= this.campaign.guardian.health / 2, this.campaign.phase);
         continue;
       }
       const entity = this.person(
@@ -1125,7 +1197,11 @@ const story=this.campaign.mode==="Campaign"
     el("aim").setAttribute("aria-pressed", String(this.aim));
     const objective = {
       horde: c.mission
-        ? (c.level === 1 ? "Restart breaker" : "Hold beacon " + Math.ceil(6 - c.hold) + "s") +
+        ? (c.level >= 3
+            ? c.mission.label
+            : c.level === 1
+              ? "Restart breaker"
+              : "Hold beacon " + Math.ceil(6 - c.hold) + "s") +
           " · " +
           c.left +
           " left"
@@ -1134,11 +1210,13 @@ const story=this.campaign.mode==="Campaign"
           : `WAVE ${this.campaign.wave} / ${undeadRemaining} LEFT`,
       boss:
         guardian.id !== EPSTEIN.id
-          ? c.level === 1
-            ? "Sidestep rushes · Jump slams"
-            : boss && boss.health <= 12
-              ? "Wide volley · Keep moving"
-              : "Dodge the acid spray"
+          ? c.level >= 3
+            ? guardian.hint
+            : c.level === 1
+              ? "Sidestep rushes · Jump slams"
+              : boss && boss.health <= 12
+                ? "Wide volley · Keep moving"
+                : "Dodge the acid spray"
           : ["Strafe the salvo", "Sidestep the ram", "Jump the pulse"][c.phase - 1],
       rescue: "RESCUE MEGHAN  /  GREEN MARKER",
       extract: "MEET AIDEN AT THE VAN",
@@ -1177,10 +1255,13 @@ const story=this.campaign.mode==="Campaign"
   }
 
   private finishGame(won: boolean) {
-    if(this.campaign.mode==="Campaign"){
- if(won)clearRun()
- else {const retry=loadRun("retry");if(retry)storeRun(retry)}
- }
+    if (this.campaign.mode === "Campaign") {
+      if (won) clearRun();
+      else {
+        const retry = loadRun("retry");
+        if (retry) storeRun(retry);
+      }
+    }
     this.mode = "finished";
     this.audio.setMusic("finished");
     this.audio.effect(won ? "radio" : "growl", won ? 1.3 : 0.6);
@@ -1237,16 +1318,18 @@ function setDaylight(level: number) {
   const [sky, fog, ambient, light] = [
     ["#8cb3d6", "#9eb8cc", "#9ea3a8", "#fff5e0"],
     ["#ffa973", "#e9b396", "#ab9994", "#ffd192"],
-    ["#485181", "#777699", "#8588a4", "#ffb298"],
+    ["#354458", "#617080", "#9eacba", "#ffcd79"],
+    ["#151a2a", "#394152", "#c0d8e6", "#a4eaff"],
+    ["#441927", "#764955", "#c4a5ac", "#ff9688"],
   ][level - 1];
   camera.camera!.clearColor = new Color().fromString(sky);
   app.scene.fog.color = new Color().fromString(fog);
   app.scene.ambientLight = new Color().fromString(ambient);
   sun.light!.color = new Color().fromString(light);
-  sun.setEulerAngles(48 - (level - 1) * 14, 32 + 35 * (level - 1), 0);
+  sun.setEulerAngles(48 - (level - 1) * 8, 32 + 35 * (level - 1), 0);
 }
 
-const { scenes, extractionVan } = await buildCity(app);
+const { showMap, extractionVan } = await buildCity(app);
 const models = await loadCharacters(app);
 const viewmodels = await loadViewmodels(app);
 let game: Game;

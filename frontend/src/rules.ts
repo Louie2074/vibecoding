@@ -1,7 +1,7 @@
 export const presets = {
-  Story: { groups: [4, 4, 6], cap: 6, hurt: 0.75 },
-  Standard: { groups: [6, 9, 12], cap: 8, hurt: 1 },
-  Nightmare: { groups: [8, 12, 16], cap: 10, hurt: 1.35 },
+  Story: { groups: [4, 4, 5, 6, 7], cap: 6, hurt: 0.75 },
+  Standard: { groups: [6, 9, 10, 11, 12], cap: 8, hurt: 1 },
+  Nightmare: { groups: [8, 12, 13, 15, 16], cap: 10, hurt: 1.35 },
 };
 export type Difficulty = keyof typeof presets;
 export type Mode = "Campaign" | "Survival" | "Daily";
@@ -11,6 +11,8 @@ export const monsters = {
   runner: { hp: 2, speed: 1.65, height: 0.88, width: 0.78 },
   brute: { hp: 9, speed: 0.87, height: 1.28, width: 1.45 },
   spitter: { hp: 3, speed: 1.1, height: 1.08, width: 0.74 },
+  dredger: { hp: 30, speed: 1.2, height: 1.35, width: 1.32 },
+  mimic: { hp: 32, speed: 1.92, height: 1.08, width: 0.95 },
   boss: { hp: 48, speed: 1.35, height: 1.15, width: 1.3 },
 };
 export type Kind = keyof typeof monsters;
@@ -28,7 +30,19 @@ export const districts = [
     y: 29.5,
     brief: "Shop ahead. Hold the supply beacon for 6s and clear the market.",
   },
-  { name: "Citadel", x: 22.5, y: 16.5, brief: "Break the siege. Defeat the commander and extract Meghan." },
+  {
+    name: "Blackwater Docks",
+    x: 8.5,
+    y: 29.5,
+    brief: "Recover the manifest, start the cargo crane and free the dock crew.",
+  },
+  {
+    name: "Project Helix",
+    x: 16.5,
+    y: 25.5,
+    brief: "Override lockdown and copy the research. Louis has salvaged a flight suit.",
+  },
+  { name: "Citadel", x: 22.5, y: 16.5, brief: "Disable three towers. Destroy the Siren and extract Meghan." },
 ];
 export const unlockTier: Record<string, number> = {
   flechette: 2,

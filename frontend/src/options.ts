@@ -1,4 +1,4 @@
-import { profile, save, keys, defaults, validKey } from "./profile";
+import { career, profile, save, keys, defaults, validKey } from "./profile";
 export const el = (id: string) => document.getElementById(id)!;
 export function options(change: () => void) {
   const dialog = el("options") as HTMLDialogElement;
@@ -11,6 +11,10 @@ export function options(change: () => void) {
       label.textContent =
         (
           {
+            touchSprint: "Auto sprint on touch",
+            edgeTurn: "Turn at fire stick edge",
+            zoomSpeed: "Aim speed (%)",
+            highContrast: "High contrast HUD",
             reduced: "Reduced motion",
             invert: "Invert Y",
             toggleAim: "Toggle aim",
@@ -27,7 +31,7 @@ export function options(change: () => void) {
         input.checked = value;
       } else {
         input.type = "range";
-        input.min = key === "fov" ? "55" : key === "sensitivity" ? "10" : "0";
+        input.min = key === "fov" ? "55" : key === "sensitivity" || key === "zoomSpeed" ? "10" : "0";
         input.max = key === "fov" ? "95" : key === "sensitivity" ? "250" : "100";
         input.value = String(value);
       }
@@ -76,7 +80,12 @@ export function options(change: () => void) {
       list.append(b);
     }
     el("records").textContent =
-      "Local records · " +
+      career() +
+      " · 10 XP per personal best kill per weapon, 100 per badge\nWeapon bests · " +
+      (Object.entries(profile.mastery)
+        .map(([w, n]) => w + " " + n)
+        .join(" / ") || "None yet") +
+      "\nLocal records · " +
       Object.entries(profile.records)
         .map(([name, score]) => name + " " + score)
         .join(" / ") +
@@ -91,7 +100,8 @@ export function options(change: () => void) {
     render();
   };
   el("erase").onclick = () => {
-    if (confirm("Clear local scores, badges and tutorial progress?")) {
+    if (confirm("Clear local scores, weapon bests, badges and tutorial progress?")) {
+      profile.mastery = {};
       profile.records = {};
       profile.badges = [];
       profile.tutorial = false;

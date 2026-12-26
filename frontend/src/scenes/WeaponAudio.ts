@@ -133,7 +133,13 @@ export class WeaponAudio {
     if (name === "reward") return this.effect("radio");
     const ctx = this.app.soundManager?.context;
     if (!ctx || !this.effectsGain || this.muted || this.paused || document.hidden) return;
-    if (name.startsWith("siren-") || name.startsWith("warden-") || name.startsWith("bloom-"))
+    if (
+      name.startsWith("dredger-") ||
+      name.startsWith("mimic-") ||
+      name.startsWith("siren-") ||
+      name.startsWith("warden-") ||
+      name.startsWith("bloom-")
+    )
       return guardianSound(
         ctx,
         name,
@@ -160,8 +166,8 @@ export class WeaponAudio {
     const track = this.source.sound?.slot("streets");
     if (track) track.volume = this.musicLevel * this.musicGain;
   }
-  setMusic(scene: "menu" | "playing" | "boss" | "finished") {
-    this.target = { menu: 0.14, playing: 0.21, boss: 0.31, finished: 0.09 }[scene];
+  setMusic(scene: "shelter" | "horde" | "menu" | "playing" | "boss" | "finished") {
+    this.target = { shelter: 0.1, horde: 0.265, menu: 0.14, playing: 0.21, boss: 0.31, finished: 0.09 }[scene];
     this.syncMusic();
   }
 

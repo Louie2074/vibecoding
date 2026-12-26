@@ -64,7 +64,7 @@ test("levels stage NPCs and bank outstanding blood before departure", () => {
   assert.equal(c.level, 2);
   assert.equal(c.graham.y, 29.5);
   assert.deepEqual(present(), ["doug"]);
-  c.wave = 3;
+  c.wave = 4;
   assert.deepEqual(present(), ["louis"]);
   c.stage = "rescue";
   assert.deepEqual(present(), []);
@@ -76,7 +76,7 @@ import { worlds, shop } from "../../shared/worlds.ts";
 import { cityCell, distancesFrom } from "../src/zombieRoutes.ts";
 import { MOVEMENT_STEP } from "../../shared/movement.ts";
 test("separate maps connect gates and objectives while protecting the same shop", () => {
-  assert.equal(new Set(worlds.map((w) => w.grid.join(""))).size, 3);
+  assert.equal(new Set(worlds.map((w) => w.grid.join(""))).size, 5);
   const c = new Campaign();
   for (const [i, w] of worlds.entries()) {
     c.wave = i + 1;
@@ -148,7 +148,7 @@ for (const [wave, distance, cue, count] of [
 
 function citadelBoss(health) {
   const c = new Campaign("Campaign", "Standard", 42);
-  c.wave = 3;
+  c.wave = 5;
   c.startBossFight();
   Object.assign(c.graham, { x: 22.5, y: 16.5, angle: 0 });
   const z = c.zombies.get(c.guardian.id);

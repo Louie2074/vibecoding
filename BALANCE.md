@@ -8,24 +8,24 @@ discovery, distraction, kiting or the time spent choosing an upgrade.
 
 ## Standard campaign, seed 42
 
-| Three-map route | Result | Seconds | Damage received | Score |
+| Five-map route | Result | Seconds | Damage received | Score |
 | --- | --- | ---: | ---: | ---: |
-| Pistol | Extracted with 86 HP | 64 | 49 | 903 |
-| Blood Shop shotgun | Extracted with 78 HP | 82 | 152 | 891 |
-| Rifle | Extracted with 90 HP | 65 | 79 | 910 |
-| Side objective detour | Extracted with 77 HP | 67 | 63 | 959 |
+| Pistol | Extracted with 76 HP | 138 | 184 | 1580 |
+| Blood Shop shotgun | Extracted with 80 HP | 154 | 294 | 1560 |
+| Rifle | Extracted with 97 HP | 131 | 152 | 1604 |
+| Side objective detour | Extracted with 97 HP | 141 | 207 | 1635 |
 
-Standard now spawns six, nine and twelve enemies before the respective bosses.
+Standard now spawns 6, 9, 10, 11 and 12 regular enemies before the respective bosses.
 The first horde starts after 0.7 seconds. Later waves allow two seconds to regroup.
 Distant enemies close the gap faster, then slow to attack speed in sight within seven meters.
 The shotgun and rifle routes use earned BP to buy their weapons.
-The same seed in endless Standard reached wave seven with 91 HP and 1,263 points.
+The same seed in endless Standard reached wave seven with 100 HP and 1,263 points.
 The test stops there. Repeat on other seeds before drawing balance conclusions.
 
 ## Tuning map
 
 - `frontend/src/rules.ts` defines groups, simultaneous enemy caps, damage multipliers,
-  monster sizes and speeds, sites and seeds. Campaign totals are 14, 27 and 36.
+  monster sizes and speeds, sites and seeds. Campaign totals are 26, 48 and 64 before reinforcements.
 - `frontend/src/kit.ts` handles reloads, stamina
   and perks. Only reserve pistol ammo is unlimited among guns. A shell enters
   the shotgun only when its individual reload completes.
@@ -34,7 +34,7 @@ The test stops there. Repeat on other seeds before drawing balance conclusions.
   2× damage, or 1.3× against the boss. Shots fired, including melee swings,
   count once toward accuracy even if multiple enemies are hit.
 - `frontend/src/Campaign.ts` owns the director, interactions, attacks and scoring.
-  Base points are 10 per ordinary kill and 100 per boss. A lethal headshot earns
+  Base points are 10 per ordinary kill plus 50 per district guardian and 100 for the Siren. A lethal headshot earns
   5 extra, switching weapons between kills earns 3, and the five-second streak
   adds up to 8 per kill. The locker and relay award 30 and 50 once. Extraction
   adds 100, remaining health and at most 30 time points. Pauses and upgrade

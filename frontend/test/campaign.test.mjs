@@ -53,7 +53,7 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
   Object.assign(run.graham, { x: 2.5, y: 7.5 });
   approach(run, run.mission);
   run.interaction.perform();
-  for (let i = 0; i < 60 * 240 && (run.stage === "horde" || (run.level < 3 && run.stage === "boss")); i++) {
+  for (let i = 0; i < 60 * 240 && (run.stage === "horde" || (run.level < 5 && run.stage === "boss")); i++) {
     if (run.offers.length) {
       run.choose();
       assert.ok(!run.activeAlly("ben"));
@@ -67,11 +67,15 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
         assert.equal(run.graham.health, 80);
         assert.notEqual(run.interaction?.label, "Talk to Doug");
         approach(run, run.mission);
-      } else {
+      } else if (run.level === 4) {
         approach(run, ALLIES.louis);
         run.interaction.perform();
         assert.ok(run.meghanLocated && run.graham.suited);
       }
+    }
+    if (run.level >= 3 && run.mission) {
+      approach(run, run.mission);
+      run.interaction.perform();
     }
     run.graham.health = 100;
     run.advance(idle);
@@ -81,17 +85,21 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
     if (target && distance(target) < 8.9) shootAt(target);
   }
   assert.equal(run.undeadRemaining, 0);
-  assert.equal(run.graham.kills, HORDE_SIZE + 2);
+  assert.equal(run.graham.kills, HORDE_SIZE + 4 + 12);
   assert.equal(run.stage, "boss");
   assert.match(run.dispatch, /Sam Elstad.*Epstein/);
   for (let i = 0; i < 60 * 90 && run.stage === "boss"; i++) {
+    if (run.level >= 3 && run.mission) {
+      approach(run, run.mission);
+      run.interaction.perform();
+    }
     run.graham.health = 100;
     run.advance(idle);
     const boss = run.zombies.get(EPSTEIN.id);
     if (boss && distance(boss) < 8.9 && hasLineOfSight(run.graham, boss, run.world.grid)) shootAt(boss);
   }
   assert.equal(run.stage, "rescue");
-  assert.equal(run.stats.base, HORDE_SIZE * 10 + 100 + EPSTEIN.points);
+  assert.equal(run.stats.base, (HORDE_SIZE + 12) * 10 + 200 + EPSTEIN.points);
 
   approach(run, ALLIES.aiden);
   assert.equal(run.interaction, undefined);
@@ -201,7 +209,7 @@ test("Louis grants flight and the Blood Shop sells the palm beam", () => {
   assert.equal(run.graham.suited, false);
   assert.equal(run.graham.altitude, 0);
 
-  run.wave = 3;
+  run.wave = 4;
   approach(run, ALLIES.louis);
   run.interaction.perform();
   assert.equal(run.graham.suited, true);
@@ -223,8 +231,8 @@ test("Louis grants flight and the Blood Shop sells the palm beam", () => {
   assert.equal(run.graham.altitude, 0);
   assert.ok(peak <= 6.4);
 
-  Object.assign(run.graham, { x: 2.5, y: 7.5, angle: 0, pitch: 0, altitude: 0 });
-  const far = { x: 13.5, y: 7.5, health: 3, nextAttackAt: 99 };
+  Object.assign(run.graham, { x: 2.5, y: 1.5, angle: 0, pitch: 0, altitude: 0 });
+  const far = { x: 13.5, y: 1.5, health: 3, nextAttackAt: 99 };
   run.zombies.set("laser-target", far);
   assert.equal(hasLineOfSight(run.graham, far), true);
   assert.equal(run.fire().hit, true);
@@ -242,7 +250,7 @@ test("Louis grants flight and the Blood Shop sells the palm beam", () => {
 
 test("flying keeps Graham out of reach of zombies on the ground", () => {
   const run = new Campaign("Campaign", "Story", 42);
-  run.wave = 3;
+  run.wave = 4;
   approach(run, ALLIES.louis);
   run.interaction.perform();
   tick(run, 13);

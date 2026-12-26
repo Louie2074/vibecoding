@@ -144,7 +144,7 @@ export class Minimap {
     if (campaign.stage === "extract") {
       ctx.fillStyle = "#bdf894";
       ctx.fillRect(ALLIES.aiden.x * SCALE - 3, ALLIES.aiden.y * SCALE - 3, 6, 6);
-    } else if (campaign.meghanLocated) {
+    } else if (campaign.meghanLocated && campaign.level === 5) {
       ctx.fillStyle = campaign.stage === "rescue" ? "#bdf894" : "#639a71";
       ctx.beginPath();
       ctx.arc(MEGHAN.x * SCALE, MEGHAN.y * SCALE, 3.5, 0, Math.PI * 2);

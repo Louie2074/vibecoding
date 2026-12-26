@@ -3,6 +3,10 @@ export const defaults = {
   controls: "Auto",
   quality: "Medium",
   sensitivity: 100,
+  touchSprint: true,
+  edgeTurn: true,
+  zoomSpeed: 50,
+  highContrast: false,
   fov: 68,
   invert: false,
   reduced: false,
@@ -28,6 +32,7 @@ export function readProfile(raw: string) {
   const data = {
     settings: { ...defaults },
     bindings: { ...keys },
+    mastery: {} as Record<string, number>,
     records: {} as Record<string, number>,
     badges: [] as string[],
     tutorial: false,
@@ -46,7 +51,7 @@ export function readProfile(raw: string) {
       if (
         typeof n === "number" &&
         (!Number.isFinite(n) ||
-          n < (k === "fov" ? 55 : k === "sensitivity" ? 10 : 0) ||
+          n < (k === "fov" ? 55 : k === "sensitivity" || k === "zoomSpeed" ? 10 : 0) ||
           n > (k === "fov" ? 95 : k === "sensitivity" ? 250 : 100))
       )
         continue;
@@ -62,6 +67,8 @@ export function readProfile(raw: string) {
       Object.keys(keys).forEach((k, i) => (data.bindings[k] = codes[i]));
     for (const [k, v] of Object.entries(value.records ?? {}))
       if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) data.records[k] = v;
+    for (const [k, n] of Object.entries(value.mastery ?? {}))
+      if (typeof n === "number" && Number.isSafeInteger(n) && n > 0 && /^[a-z]+$/.test(k)) data.mastery[k] = n;
     if (Array.isArray(value.badges)) data.badges = value.badges.filter((b: unknown) => typeof b === "string");
     if (value.campaignTier === 2 || value.campaignTier === 3) data.campaignTier = value.campaignTier;
     data.tutorial = value.tutorial === true;
@@ -84,16 +91,36 @@ export function save() {
     localStorage.setItem(key, JSON.stringify({ ...profile, version: 2 }));
   } catch {}
 }
+export function career() {
+  const xp = Object.values(profile.mastery).reduce((a, n) => a + n * 10, 0) + profile.badges.length * 100;
+  return "Rank " + (1 + Math.floor(xp / 500)) + " · " + xp + " XP";
+}
+export function trackMastery(run: Campaign) {
+  let changed = false;
+  for (const [name, n] of Object.entries(run.mastery))
+    if (n > (profile.mastery[name] ?? 0)) {
+      profile.mastery[name] = n;
+      changed = true;
+    }
+  if (changed) save();
+}
 export function record(run: Campaign) {
+  trackMastery(run);
   const label =
     run.mode +
+    (run.plus ? " +" : "") +
     " " +
     run.difficulty +
     (run.twoSlots ? " · 2 slots" : "") +
     (run.mode === "Daily" ? " " + (run.seed - 100000000) : "");
   const best = (profile.records[label] = Math.max(profile.records[label] ?? 0, run.graham.points));
   const earned = [
+    run.intel.size >= 3 ? "Archivist" : "",
     run.stage === "cleared" ? "Rescuer" : "",
+    run.stage === "cleared" && run.plus ? "Aftershock" : "",
+    run.stage === "cleared" && run.difficulty === "Nightmare" ? "Night shift" : "",
+    Object.values(run.mastery).some((n) => n >= 30) ? "Specialist" : "",
+    Object.keys(run.mastery).length >= 4 ? "Arsenal" : "",
     run.stats.heads >= 5 ? "Sharpshooter" : "",
     run.stats.best >= 5 ? "Unstoppable" : "",
     run.wave >= 6 ? "Last survivor" : "",

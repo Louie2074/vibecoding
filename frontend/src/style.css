@@ -1015,8 +1015,11 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
 #briefing #chapters-list button {font-size:14px;flex:1;padding:8px}
 #briefing #chapters-list button+button {color:#85efca;flex:.7}
 @media(max-height:480px) and (min-width:560px){
- #briefing #menu-home:not([hidden]) {grid-template-rows:repeat(7,auto);gap:4px 14px}
+ #briefing #menu-home:not([hidden]) {grid-auto-flow:row dense;grid-template-rows:repeat(7,auto);gap:4px 14px}
  #briefing #menu-home button {grid-area:auto/2;margin:0;min-height:36px;padding:5px 10px;font-size:13px}
  #briefing #menu-home :is(.briefing-kicker,h1,.selectors,#description){grid-column:1}
  #briefing #menu-home h1 {grid-row:2/4}
 }
+#intel summary {cursor:pointer;padding:10px;color:#88f4d5}
+#intel-log {white-space:pre-line;line-height:1.6}
+.contrast #hud :is(.hud-panel,.hud-mission,#notice,.hud-boss),.contrast #tools button,.contrast #touch-ui button {background-color:#02060b;color:white;border:1px solid white;text-shadow:0 1px 2px black}

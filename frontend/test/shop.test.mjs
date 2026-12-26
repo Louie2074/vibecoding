@@ -83,9 +83,9 @@ test("the same 15 shop weapons can be bought, fired and reloaded in every mode",
       assert.ok(run.buy(item.id), item.id);
       assert.equal(run.bloodPoints, 0);
       run.shopping = false;
-      Object.assign(run.graham, { x: 2.5, y: 7.5, angle: 0 });
+      Object.assign(run.graham, { x: 2.5, y: 1.5, angle: 0 });
       tick(run, 14);
-      const target = { x: 4, y: 7.5, health: 50, nextAttackAt: 20 };
+      const target = { x: 4, y: 1.5, health: 50, nextAttackAt: 20 };
       run.zombies.set("test", target);
       const gun = run.kit.current,
         mag = gun.mag;
@@ -134,7 +134,7 @@ test("railgun pierces lined-up targets but stops at walls", () => {
 test("Louis grants flight without bypassing the shop in any mode", () => {
   for (const mode of ["Campaign", "Survival", "Daily"]) {
     const run = new Campaign(mode);
-    run.wave = 3;
+    run.wave = 4;
     Object.assign(run.graham, { x: 25.5, y: 16.5 });
     run.interaction.perform();
     assert.ok(run.graham.suited);
@@ -146,7 +146,7 @@ test("Louis grants flight without bypassing the shop in any mode", () => {
 });
 
 test("the shop arrow leads from each spawn to an open shop with zero Blood Points", () => {
-  for (const wave of [1, 2, 3]) {
+  for (const wave of [1, 2, 3, 4, 5]) {
     const c = new Campaign();
     c.wave = wave;
     const p = c.graham;

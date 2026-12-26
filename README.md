@@ -15,21 +15,33 @@ Campaign, Survival and Daily start with the same pistol. The Blood Shop is
 the only source of additional weapons. The green $ marks the safehouse.
 Enemies and hostile shots cannot enter. You cannot shoot or shove inside.
 
+## Returning to a campaign
+
+Use **Pause → Save & return to menu** and choose **Continue** in the same browser on the same site. Campaign autosaves every five seconds of play, after shopping, at mission milestones and when the page goes into the background. Continue restores position, threats, health, equipment and objectives. Defeat returns you to the latest checkpoint. Pause also offers Retry checkpoint and Restart mission.
+
+**Mission select** lets you start any of the five missions with a pistol or replay a saved chapter entry with its original loadout and difficulty. Starting another campaign replaces the active save after confirmation. A fresh start in a chapter replaces that chapter’s entry. Winning clears Continue and retains chapter entries. After extraction, Mission select offers New Game+ on Nightmare with 150 BP and a fully unlocked shop.
+
+Saves use browser storage. Clearing site data or closing a private session can remove them. Survival and Daily are single-session and leave the campaign save alone.
+
 ## Campaign levels
 
 | Level | Contact | Newly available in the Blood Shop |
 | --- | --- | --- |
 | 1 · West Gate | Ben gives armor | Revolver, Machine Pistol, SMG, Sawed-Off, Shotgun, Carbine, Rifle |
 | 2 · South Market | Doug heals injuries | Flechette, Marksman, Hurricane, Lightsaber |
-| 3 · Citadel | Louis gives flight | LMG, Railgun, Laser, Shredder |
+| 3 · Blackwater Docks | Rescue the dock crew | LMG, Railgun, Laser, Shredder |
+| 4 · Project Helix | Louis gives flight | Full catalog |
+| 5 · Citadel | Meghan and Aiden | Full catalog |
 
 Clear each map’s horde and complete its objective to challenge the boss.
 
 - West Gate — Restart the street breaker, then sidestep the Warden’s rush and jump its slam.
 - South Market — Hold the beacon among the stalls for six seconds. Step out to dodge and resume where you left off. Bloom fires wider acid volleys at half health.
-- Citadel — Break the fortress siege and destroy the Siren. Reach Meghan, then meet Aiden at the van.
+- Blackwater Docks — Find the manifest, move the cargo and open the hatch. Sidestep the Dredger’s hook and jump the anchor.
+- Project Helix — Lift lockdown, download the evidence and open containment. Move across the Mimic’s line of attack when its eyes lock on.
+- Citadel — Shut down all three towers and destroy the Siren. Reach Meghan, then meet Aiden at the van.
 
-Choose a perk after each of the first two bosses to travel. Your weapons, upgrades
+Choose a perk after each of the first four bosses to travel. Your weapons, upgrades
 and BP carry over. Uncollected blood is banked before departure. Look for the
 green $ on each map for the same protected shop and prices.
 
@@ -41,7 +53,7 @@ Louis remains the contact in endless modes.
 ## Play
 
 Choose Campaign, Survival or Daily and a difficulty. Standard introduces the special
-enemies over three waves. Story has 14 walkers. Nightmare starts mixing threats
+enemies across five missions. Story has 26 regular enemies plus reinforcements. Nightmare starts mixing threats
 earlier and has less recovery. Survival and Daily are endless, with an elite every
 fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in this browser.
 
@@ -57,6 +69,12 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 | Shove or parry | V | Shove / Parry |
 | Pause | Esc | Pause |
 | Retry after defeat | R | Retry |
+
+### Progress and equipment
+
+The first successful supply search on each map reveals a note under Pause → Recovered intel. Settings & records tracks your best single-run kills per weapon. Each personal-best kill counts for 10 XP, and each badge adds 100 XP. Every 500 XP raises your rank. Replaying the same save cannot repeatedly bank those kills.
+
+The shop sells armor plates for 45 BP, a trauma kit for 35 BP, a speed loader for 65 BP and an extended barrel for 55 BP. Attachments apply to the equipped firearm for the run. Choose from a pool of 25 perks between maps.
 
 ### Safehouse armory
 

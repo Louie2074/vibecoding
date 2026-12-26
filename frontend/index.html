@@ -93,6 +93,7 @@
       <dialog id="break">
         <p class="briefing-kicker">AFTER THE SIRENS</p>
         <h2>Paused</h2>
+        <details id="intel" hidden><summary>Recovered intel</summary><p id="intel-log"></p></details>
         <p id="saved"></p><button id="retry-save">Retry checkpoint</button><button id="resume">Resume</button><button class="options">Settings &amp; records</button
         ><button id="pause-mute">Toggle sound</button><button id="restart">Restart</button
         ><button id="leave">Main menu</button>
@@ -137,7 +138,7 @@
               <option>2 slots</option>
             </select>
           </div>
-          <small id="description">3 levels · West Gate → South Market → Citadel</small>
+          <small id="description">5 missions · West Gate to Citadel</small>
           <button id="continue" hidden></button><button data-page="chapters">Mission select</button>
           <button id="launch" autofocus>Start campaign <span>→</span></button>
           <button data-page="mission">Mission briefing</button>
@@ -149,6 +150,7 @@
           <p class="briefing-kicker">Campaign / Mission select</p>
           <h2>Choose your entry point</h2>
           <p>Replay with your chapter loadout, or start fresh with a pistol. Saves stay in this browser.</p>
+          <button id="plus" hidden>New Game+ · Nightmare · 150 BP · Full shop</button>
           <div id="chapters-list"></div>
           <button data-page="menu-home">← Back</button>
         </div>
@@ -161,7 +163,7 @@
           <p>
             Sam Elstad picks up the signal. “Restart the West Gate breaker and take down the Warden.
             Hold the South Market beacon for six seconds and watch for Bloom’s acid.
-            Destroy the Siren in the Citadel. Look for the green $ to spend blood points on every map.”
+            Follow the shipment through Blackwater Docks to Project Helix. Cut power to the Citadel towers and destroy Epstein’s Siren. Look for the green $ to spend blood points on every map.”
           </p>
           <p>Aiden Regan is keeping the van running. Find Meghan, then get to Aiden for the ride out.</p>
           <button data-page="menu-home">← Back</button>

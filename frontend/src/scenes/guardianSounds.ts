@@ -40,6 +40,23 @@ export function guardianSound(ctx: AudioContext, cue: string, destination: Audio
       osc.stop(end);
     }
   }
+  if (cue.startsWith("dredger-") || cue.startsWith("mimic-")) {
+    const deep = cue.startsWith("dredger"),
+      f = deep ? 95 : 670,
+      wind = cue.endsWith("wind"),
+      fall = cue.endsWith("fall");
+    layer(
+      deep ? "triangle" : "sawtooth",
+      f,
+      wind ? f * 2.3 : fall ? 30 : f * 0.48,
+      fall ? 1.1 : wind ? 0.67 : 0.32,
+      deep ? 0.45 : 0.13,
+      0,
+      wind ? 0.2 : 0.005,
+    );
+    layer("noise", deep ? 900 : 4400, wind ? 2500 : 130, wind ? 0.55 : 0.35, 0.4);
+    return;
+  }
   switch (cue) {
     case "siren-start":
     case "siren-shift":

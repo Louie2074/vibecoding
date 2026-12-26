@@ -63,25 +63,65 @@ type Projectile = Point & { acid?: boolean; left?: number; dx: number; dy: numbe
 const guardians = [
   { id: "zombie-warden", name: "WARDEN", health: 16, kind: "brute", hint: "Dodge the rush · jump the slam" },
   { id: "zombie-bloom", name: "BLOOM", health: 24, kind: "spitter", hint: "Keep moving · avoid acid fans" },
+  {
+    id: "zombie-dredger",
+    name: "DREDGER",
+    health: 30,
+    kind: "dredger",
+    hint: "Sidestep the hook · jump the anchor",
+  },
+  { id: "zombie-mimic", name: "MIMIC", health: 32, kind: "mimic", hint: "Track the bright eyes · dodge lunges" },
   { id: EPSTEIN.id, name: "SIREN", health: EPSTEIN.health, kind: "boss", hint: "Dodge shots and charges" },
 ] as const;
 export const missions = [
   { x: 8.5, y: 11.5, label: "Breaker" },
   { x: 8.5, y: 22.5, label: "Beacon" },
+  { x: 8.5, y: 18.5, label: "Manifest" },
+  { x: 16.5, y: 16.5, label: "Lockdown" },
+  { x: 25.5, y: 8.5, label: "Tower A" },
+];
+export const operations = [
+  [missions[0]],
+  [missions[1]],
+  [missions[2], { x: 24.5, y: 18.5, label: "Crane" }, { x: 35.5, y: 31.5, label: "Crew hatch" }],
+  [missions[3], { x: 25.5, y: 7.5, label: "Server" }, { x: 32.5, y: 16.5, label: "Containment" }],
+  [missions[4], { x: 9.5, y: 24.5, label: "Tower B" }, { x: 31.5, y: 33.5, label: "Tower C" }],
+];
+const reports = [
+  ["Ben: The Warden sealed the gate after the first broadcast."],
+  ["Doug: The growth feeds on the signal. Bloom is its source."],
+  [
+    "Sam: Helix shipped the cultures here. Power the crane.",
+    "Sam: Container clear. Free the crew at the hatch.",
+    "Crew: The Dredger was our crane operator. Watch his hook.",
+  ],
+  [
+    "Louis: I salvaged a suit. Find me near containment.",
+    "Meghan: I hid the evidence in that download. Cut the lock.",
+    "Meghan: The Mimic copies what it sees. Watch for bright eyes.",
+  ],
+  [
+    "Meghan: One tower down. I can hear you.",
+    "Meghan: I cut the reserve line. One tower left.",
+    "Meghan: The shield is down. Finish this.",
+  ],
 ];
 export function sirenPhase(hp: number) {
   return hp > 32 ? 1 : hp > 16 ? 2 : 3;
 }
 export class Campaign {
+  intel = new Map<number, string>();
+  task = 0;
   private powered = false;
   hold = 0;
   get mission() {
     if (this.endless || this.stage !== "horde") return;
     if (this.level === 1 && !this.powered) return missions[0];
     if (this.level === 2 && this.hold < 6) return missions[1];
+    if (this.level >= 3) return operations[this.level - 1][this.task];
   }
   get guardian() {
-    return guardians[this.endless ? 2 : this.level - 1];
+    return guardians[this.endless ? guardians.length - 1 : this.level - 1];
   }
   private checkGuardian() {
     if (!this.endless && this.stage === "horde" && !this.left && !this.mission) this.startBossFight();
@@ -129,6 +169,12 @@ export class Campaign {
     | "siren-pulse"
     | "siren-shift"
     | "siren-fall"
+    | "dredger-wind"
+    | "mimic-wind"
+    | "dredger-hit"
+    | "mimic-hit"
+    | "dredger-fall"
+    | "mimic-fall"
     | "warden-entry"
     | "warden-wind"
     | "warden-smash"
@@ -176,7 +222,7 @@ export class Campaign {
     );
   }
   get level() {
-    return Math.min(3, this.wave);
+    return Math.min(this.endless ? 3 : districts.length, this.wave);
   }
   get world() {
     return worlds[this.endless ? 0 : this.level - 1];
@@ -185,7 +231,7 @@ export class Campaign {
     return districts[this.level - 1];
   }
   get tier() {
-    return this.endless ? this.level : Math.max(this.level, this.savedTier);
+    return this.endless ? this.level : Math.min(3, Math.max(this.level, this.savedTier));
   }
   get left() {
     return this.quota - this.inWave;
@@ -193,7 +239,7 @@ export class Campaign {
   activeAlly(id: string) {
     if (this.stage === "extract") return id === "aiden";
     if (this.stage !== "horde" && this.stage !== "boss") return false;
-    return id === ["ben", "doug", "louis"][this.level - 1];
+    return id === (this.endless ? ["ben", "doug", "louis"] : ["ben", "doug", "", "louis", ""])[this.level - 1];
   }
   activeSite(name: string) {
     return name === "locker" ? !this.locker : this.level >= 2 && this.relay < 6;
@@ -261,8 +307,9 @@ export class Campaign {
   }
   choose(p?: Perk) {
     if (!this.offers.length || (p && !this.offers.includes(p))) return;
-    if (p === "armor") this.kit.armor = 35;
+    if (p === "armor") this.kit.armor = Math.max(this.kit.armor, 35);
     else if (p === "medic") this.graham.health = Math.min(100, this.graham.health + 45);
+    else if (p === "credit") this.bloodPoints += 60;
     else if (p) this.kit.perks.add(p);
     this.offers = [];
   }
@@ -278,7 +325,7 @@ export class Campaign {
   private alert(
     message: string,
     seconds = 1,
-    cue: "danger" | "siren-lock" | "warden-wind" | "bloom-wind" = "danger",
+    cue: "dredger-wind" | "mimic-wind" | "danger" | "siren-lock" | "warden-wind" | "bloom-wind" = "danger",
   ) {
     if (this.warningUntil > this.elapsed && message.endsWith("GATE")) return;
     this.warning = message;
@@ -320,23 +367,31 @@ export class Campaign {
       progress: Math.min(1, 1 - left / a.duration),
       counter: left > 0 && left <= 0.22 && pushable && !this.pushWait,
       hint:
-        a.attack === "pulse"
-          ? left > 0.42
-            ? "PULSE · GET READY"
-            : "JUMP NOW"
-          : a.attack === "salvo"
-            ? "STRAFE · SALVO"
-            : pushable && !this.pushWait
-              ? "SHOVE"
-              : a.swipe
-                ? "BACK AWAY"
-                : first.kind === "brute"
-                  ? first.elite && a.distance > 2.25
-                    ? "SIDESTEP"
-                    : "JUMP SLAM"
-                  : first.kind === "spitter"
-                    ? "MOVE · ACID"
-                    : "SIDESTEP",
+        first.kind === "dredger"
+          ? a.distance > 3
+            ? "SIDESTEP HOOK"
+            : left > 0.42
+              ? "ANCHOR · READY"
+              : "JUMP NOW"
+          : first.kind === "mimic"
+            ? "DODGE LUNGE"
+            : a.attack === "pulse"
+              ? left > 0.42
+                ? "PULSE · GET READY"
+                : "JUMP NOW"
+              : a.attack === "salvo"
+                ? "STRAFE · SALVO"
+                : pushable && !this.pushWait
+                  ? "SHOVE"
+                  : a.swipe
+                    ? "BACK AWAY"
+                    : first.kind === "brute"
+                      ? first.elite && a.distance > 2.25
+                        ? "SIDESTEP"
+                        : "JUMP SLAM"
+                      : first.kind === "spitter"
+                        ? "MOVE · ACID"
+                        : "SIDESTEP",
     };
   }
   private interrupt(z: Zombie, seconds: number) {
@@ -355,13 +410,14 @@ export class Campaign {
       const counter = left > 0 && left <= 0.22;
       perfect ||= counter;
       const angle = Math.atan2(z.y - this.graham.y, z.x - this.graham.x);
-      this.interrupt(z, counter ? 1.7 : 0.72);
+      this.interrupt(z, (counter ? 1.7 : 0.72) * (this.kit.perks.has("stun") ? 2 : 1));
       const force = z.kind === "brute" ? 0.045 : 0.105;
       for (let i = 0; i < (counter ? 16 : 10); i++)
         moveInCity(z, Math.cos(angle) * force, Math.sin(angle) * force, this.world.enemies);
       count++;
     }
-    this.pushAt = this.elapsed + (perfect ? 0.65 : 1.8);
+    if (perfect && this.kit.perks.has("riposte")) this.graham.health = Math.min(100, this.graham.health + 8);
+    this.pushAt = this.elapsed + (perfect ? 0.65 : 1.8) * (this.kit.perks.has("boxer") ? 0.5 : 1);
     this.warning = "";
     this.feedback(perfect ? "COUNTER · STUNNED" : count ? "SHOVED ×" + count : "SHOVE · OUT OF REACH");
     this.events.push(perfect ? "counter" : count ? "shove" : "miss");
@@ -369,8 +425,8 @@ export class Campaign {
   }
   private hurt(n: number, source: Point) {
     if (this.sheltered || this.elapsed < this.immune || this.finished) return;
-    this.immune = this.elapsed + 0.72;
-    const raw = Math.max(5, Math.ceil(n * this.rules.hurt)),
+    this.immune = this.elapsed + (this.kit.perks.has("guard") ? 1.15 : 0.72);
+    const raw = Math.ceil(Math.max(5, n * this.rules.hurt) * (this.kit.perks.has("grit") ? 0.8 : 1)),
       absorbed = Math.min(this.kit.armor, raw);
     this.damageUntil = this.elapsed + 0.65;
     this.damageAngle = Math.atan2(source.y - this.graham.y, source.x - this.graham.x);
@@ -423,6 +479,7 @@ export class Campaign {
   private nextWave() {
     this.lastKill = -10;
     this.wave++;
+    this.task = 0;
     this.inWave = 0;
     this.spawned = 0;
     this.stage = "horde";
@@ -476,7 +533,10 @@ export class Campaign {
     }
     this.spawn(kind);
     this.lastSpawn = this.elapsed;
-    this.nextSpawnAt = this.elapsed + Math.max(0.75, 1.35 - 0.12 * tier);
+    this.nextSpawnAt =
+      this.elapsed +
+      Math.max(0.75, 1.35 - 0.12 * tier) +
+      (this.graham.health < 30 && this.zombies.size >= 3 ? 0.75 : 0);
   }
   private sirenAttack(z: Zombie, visible: boolean, d: number) {
     const t = this.elapsed,
@@ -533,6 +593,57 @@ export class Campaign {
   private special(z: Zombie, kind: Kind, visible: boolean) {
     const t = this.elapsed,
       d = this.distanceTo(z);
+    if (kind === "dredger" || kind === "mimic") {
+      const a = z.action,
+        heavy = kind === "dredger",
+        rage = z.health <= this.guardian.health / 2;
+      if (!a) {
+        if ((z.rest ?? 0) > t) return true;
+        if (!visible || d > 8 || t < z.nextAttackAt) return false;
+        const duration = (heavy ? 0.94 : 0.7) - (rage ? 0.12 : 0);
+        z.action = {
+          dx: (this.graham.x - z.x) / (d || 1),
+          dy: (this.graham.y - z.y) / (d || 1),
+          distance: d,
+          duration,
+          at: t + duration,
+        };
+        this.alert(
+          heavy ? (d > 3 ? "HOOK · SIDESTEP" : "ANCHOR · JUMP") : "LUNGE · SIDESTEP",
+          duration,
+          heavy ? "dredger-wind" : "mimic-wind",
+        );
+        return true;
+      }
+      if (t < a.at) return true;
+      if (!a.released) this.events.push(heavy ? "dredger-hit" : "mimic-hit");
+      a.released = true;
+      if (heavy) {
+        const p = this.graham;
+        if (a.distance <= 3) {
+          if (visible && d < 3.2 && !this.airborne()) this.hurt(20, z);
+        } else if (
+          visible &&
+          d < 9 &&
+          Math.abs((p.x - z.x) * a.dy - (p.y - z.y) * a.dx) < 0.75 &&
+          (p.x - z.x) * a.dx + (p.y - z.y) * a.dy > 0
+        ) {
+          this.hurt(8, z);
+          for (let i = 0; i < 32 && this.distanceTo(z) > 1.4; i++)
+            moveInCity(p, -a.dx * 0.14, -a.dy * 0.14, this.world.grid);
+        }
+      } else if (t < a.at + 0.55) {
+        if (d < 1.15 && visible && !this.airborne()) this.hurt(13, z);
+        else {
+          moveInCity(z, a.dx * 0.21, a.dy * 0.21, this.world.enemies);
+          return true;
+        }
+      }
+      z.action = undefined;
+      z.rest = t + (rage ? 0.4 : 0.75);
+      z.nextAttackAt = t + (rage ? 0.85 : 1.45);
+      return true;
+    }
     if (kind === "boss") return this.sirenAttack(z, visible, d);
     const rush = z.elite && kind === "brute" && (z.action?.distance ?? d) > 2.25;
     if (rush) kind = "runner";
@@ -628,7 +739,15 @@ export class Campaign {
       {
         ...input,
         jump: player.suited ? false : input.jump,
-        speed: this.kit.aim ? 0.72 : this.kit.sprint ? 1.35 : 1,
+        speed: this.kit.aim
+          ? this.kit.perks.has("steady")
+            ? 0.95
+            : 0.72
+          : this.kit.sprint
+            ? this.kit.perks.has("stride")
+              ? 1.55
+              : 1.35
+            : 1,
       },
       MOVEMENT_STEP,
       this.world.grid,
@@ -645,7 +764,7 @@ export class Campaign {
       this.hold = Math.min(6, this.hold + MOVEMENT_STEP);
       if (this.hold >= 6) {
         this.events.push("reward");
-        this.dispatch = "Supply beacon secured. Finish the horde.";
+        this.dispatch = reports[1][0];
         this.checkGuardian();
       }
     }
@@ -768,13 +887,14 @@ export class Campaign {
       }
     }
     this.stats.shots++;
-    this.nextShotAt = this.elapsed + w.cooldown;
+    this.nextShotAt = this.elapsed + w.cooldown * (this.kit.perks.has("burst") ? 0.9 : 1);
     const targets = new Map<string, { z: Zombie; damage: number; head: boolean }>();
     const eye = eyeHeight(p);
     for (const offset of buck
       ? Array.from({ length: w.pellets }, (_, i) => ((2 * i) / (w.pellets - 1) - 1) * w.spread)
       : [0]) {
-      let nearest = w.range as number;
+      let nearest =
+        w.range * (this.kit.barrels.has(name) ? 1.25 : 1) * (!blade && this.kit.perks.has("reach") ? 1.2 : 1);
       let selected = "";
       const hits = [];
       for (const [id, z] of this.zombies) {
@@ -814,7 +934,12 @@ export class Campaign {
       critical = false;
     for (const [id, { z, damage, head }] of targets) {
       const before = sirenPhase(z.health);
-      z.health -= damage;
+      const perks = this.kit.perks;
+      z.health -=
+        damage *
+        (perks.has("marksman") && head ? 1.25 : 1) *
+        (perks.has("hunter") && (z.elite || id === EPSTEIN.id) ? 1.2 : 1) *
+        (perks.has("fury") && p.health < 35 ? 1.4 : 1);
       if (id === EPSTEIN.id && sirenPhase(z.health) !== before) {
         z.health = before === 1 ? 32 : 16;
         this.strike = 0;
@@ -854,6 +979,10 @@ export class Campaign {
           z.elite || id === EPSTEIN.id ? 50 : z.kind === "brute" ? 25 : z.kind && z.kind !== "walker" ? 15 : 10,
       });
       p.kills++;
+      this.mastery[name] = (this.mastery[name] ?? 0) + 1;
+      if (perks.has("bounty")) this.bloodPoints += 3;
+      if (perks.has("siphon")) p.health = Math.min(100, p.health + 2);
+      if (perks.has("plating") && this.kit.armor < 35) this.kit.armor = Math.min(35, this.kit.armor + 2);
       this.streak = this.elapsed - this.lastKill < 5 ? Math.min(5, this.streak + 1) : 1;
       this.stats.best = Math.max(this.stats.best, this.streak);
       this.award("base", id === EPSTEIN.id ? EPSTEIN.points : z.elite ? 50 : ZOMBIE_POINTS);
@@ -864,7 +993,15 @@ export class Campaign {
       this.previous = name;
       this.lastKill = this.elapsed;
       if (z.elite && id !== EPSTEIN.id) {
-        this.events.push(z.kind === "brute" ? "warden-fall" : "bloom-fall");
+        this.events.push(
+          z.kind === "mimic"
+            ? "mimic-fall"
+            : z.kind === "dredger"
+              ? "dredger-fall"
+              : z.kind === "brute"
+                ? "warden-fall"
+                : "bloom-fall",
+        );
         this.nextWave();
         break;
       }
@@ -923,6 +1060,8 @@ export class Campaign {
     return room && this.world.rooms.includes(room) ? room : undefined;
   }
 
+  plus = false;
+  mastery: Record<string, number> = {};
   bloodPoints = 0;
   readonly bloodDrops: (Point & { value: number; born: number })[] = [];
   readonly ranks = new Map<string, number>();
@@ -965,12 +1104,53 @@ export class Campaign {
     }
     return items;
   }
+  get equipment() {
+    const name = this.graham.weaponType;
+    return [
+      {
+        id: "plates",
+        title: "Armor plates",
+        detail: "Repair 25 armor up to 50",
+        cost: 45,
+        locked: this.kit.armor >= 50 ? "Full" : "",
+      },
+      {
+        id: "trauma",
+        title: "Trauma kit",
+        detail: "Recover 30 HP",
+        cost: 35,
+        locked: this.graham.health >= 100 ? "Full" : "",
+      },
+      ...(!Number.isFinite(this.kit.current.mag)
+        ? []
+        : [
+            {
+              id: "magwell",
+              title: name.toUpperCase() + " · Speed loader",
+              detail: "20% faster reloads on this weapon",
+              cost: 65,
+              locked: this.kit.loaders.has(name) ? "Installed" : "",
+            },
+            {
+              id: "barrel",
+              title: name.toUpperCase() + " · Extended barrel",
+              detail: "25% longer effective range",
+              cost: 55,
+              locked: this.kit.barrels.has(name) ? "Installed" : "",
+            },
+          ]),
+    ];
+  }
   buy(id: string) {
     if (!this.shopping || !this.atShop || this.finished) return false;
-    const item = this.stock.find((i) => i.id === id);
+    const item = [...this.stock, ...this.equipment].find((i) => i.id === id);
     if (!item || item.locked || item.cost > this.bloodPoints) return false;
     const name = this.graham.weaponType;
-    if (id === "upgrade") this.ranks.set(name, (this.ranks.get(name) ?? 0) + 1);
+    if (id === "plates") this.kit.armor = Math.min(50, this.kit.armor + 25);
+    else if (id === "trauma") this.graham.health = Math.min(100, this.graham.health + 30);
+    else if (id === "magwell") this.kit.loaders.add(name);
+    else if (id === "barrel") this.kit.barrels.add(name);
+    else if (id === "upgrade") this.ranks.set(name, (this.ranks.get(name) ?? 0) + 1);
     else this.takeWeapon(id);
     this.bloodPoints -= item.cost;
     return true;
@@ -1063,6 +1243,18 @@ export class Campaign {
     this.searched.add(box.id);
     this.award("side", 10);
     this.dispatch = "Recovered · " + label;
+    if (!this.endless && !this.intel.has(this.level)) {
+      const note = [
+        "Gate log — The Warden ordered the gates welded shut from outside.",
+        "Triage — Doug counted six seconds between pulses. The beacon can jam them.",
+        "Manifest — The cultures left Helix under a vaccine label. The crew never knew.",
+        "Server copy — Meghan saved the evidence on the emergency network.",
+        "Tower log — Aiden kept the escape route quiet by cutting the van radio.",
+      ][this.level - 1];
+      this.intel.set(this.level, note);
+      this.dispatch = note;
+      this.feedback("Intel recovered · Read in pause menu");
+    }
     this.feedback("+10 · " + label);
   }
   feedbackText = "";
@@ -1073,6 +1265,19 @@ export class Campaign {
   }
   get interaction() {
     if (this.frozen) return;
+    const goal = this.mission;
+    if (goal && this.level >= 3 && this.canReach(goal, 1.6))
+      return {
+        label: "Activate " + goal.label,
+        perform: () => {
+          if (this.frozen || this.mission !== goal || !this.canReach(goal, 1.6)) return;
+          this.dispatch = reports[this.level - 1][this.task++];
+          this.feedback(goal.label + " · complete");
+          this.events.push("reward");
+          if (this.mission) this.patrol += 2;
+          this.checkGuardian();
+        },
+      };
     if (this.mission === missions[0] && this.canReach(missions[0], 1.6))
       return {
         label: "Restart breaker",
@@ -1080,7 +1285,7 @@ export class Campaign {
           if (this.frozen || this.mission !== missions[0] || !this.canReach(missions[0], 1.6)) return;
           this.powered = true;
           this.events.push("reward");
-          this.dispatch = "Gate powered. Finish the horde.";
+          this.dispatch = reports[0][0];
           this.checkGuardian();
         },
       };
@@ -1197,7 +1402,16 @@ export class Campaign {
     const guardian = this.guardian;
     this.spawn(guardian.kind, false, true);
     if (guardian.kind === "boss") this.events.push("siren-start");
-    else this.events.push(guardian.kind === "brute" ? "warden-entry" : "bloom-entry");
+    else
+      this.events.push(
+        guardian.kind === "mimic"
+          ? "mimic-wind"
+          : guardian.kind === "dredger"
+            ? "dredger-wind"
+            : guardian.kind === "brute"
+              ? "warden-entry"
+              : "bloom-entry",
+      );
     if (guardian.id !== EPSTEIN.id) this.dispatch = guardian.name + " · " + guardian.hint;
 
     if (this.endless) this.dispatch = "Elite wave · dodge the shots, punish the charge.";

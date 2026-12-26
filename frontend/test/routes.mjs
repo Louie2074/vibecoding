@@ -1,10 +1,11 @@
+import { encode, decode } from "../src/checkpoints.ts";
 import { Campaign, ALLIES } from "../src/Campaign.ts";
 import { MEGHAN } from "../../shared/campaign.ts";
 import { hasLineOfSight } from "../../shared/cityMap.ts";
 import { chaseWaypoint, cityCell, distancesFrom } from "../src/zombieRoutes.ts";
 import { sites } from "../src/rules.ts";
-export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
-  const c = new Campaign(mode, difficulty, seed),
+export function play(mode, difficulty, seed, route = "pistol", limit = 300, reload = false) {
+  let c = new Campaign(mode, difficulty, seed),
     p = c.graham;
   const goals = route === "detour" ? [ALLIES.ben, sites.locker, sites.relay] : [];
   let shopped = false;
@@ -13,6 +14,11 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
     peak = 0;
   const weapons = new Set();
   for (let frame = 0; frame < 60 * limit && !c.finished; frame++) {
+    if (reload && (frame % 120 === 0 || c.offers.length)) {
+      c = decode(encode(c));
+      if (!c) throw Error("Save failed at frame " + frame);
+      p = c.graham;
+    }
     if (c.offers.length) c.choose(c.offers.includes("armor") ? "armor" : c.offers[0]);
     if (!shopped && ["rifle", "shotgun"].includes(route) && c.bloodPoints >= (route === "rifle" ? 55 : 45)) {
       shopped = true;
@@ -32,7 +38,7 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
         Math.hypot(p.x - target.x, p.y - target.y) < (target.shop ? 0.25 : 0.95) &&
         hasLineOfSight(p, target, c.world.grid)
       ) {
-        if (target !== c.mission || c.level === 1) c.interaction?.perform();
+        if (target !== c.mission || c.level !== 2) c.interaction?.perform();
         if (c.shopping) {
           c.buy(route);
           c.shopping = false;

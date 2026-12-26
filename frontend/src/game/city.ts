@@ -147,7 +147,8 @@ export async function buildCity(app: AppBase) {
 
   const pavingMat = surfaceMaterial(paving, 1);
   const grassMat = surfaceMaterial(grass, 1);
-  const scenes = worlds.map((world, index) => {
+  function buildMap(index: number) {
+    const world = worlds[index];
     const root = new Entity(world.name);
     const scene = { root, graphicsDevice: app.graphicsDevice };
     const stock = new Map<string, Entity>();
@@ -159,14 +160,14 @@ export async function buildCity(app: AppBase) {
       m.update();
       return m;
     }
-    const trim = paint(index === 2 ? "#45d5ff" : "#ff8244"),
+    const trim = paint(["#ff8244", "#ff8244", "#ffb530", "#ff395b", "#45d5ff"][index]),
       gold = paint("#ffcf58");
     box(
       scene,
       "ground",
       [WIDTH / 2, -0.05, HEIGHT / 2],
       [WIDTH, 0.1, HEIGHT],
-      surfaceMaterial(index === 1 ? paving : index === 2 ? concrete : asphalt, 24),
+      surfaceMaterial(index === 1 ? paving : index >= 2 ? concrete : asphalt, 24),
     );
     if (!index)
       for (let y = 0; y < HEIGHT; y++) {
@@ -185,11 +186,55 @@ export async function buildCity(app: AppBase) {
       ]),
     ) as Record<string, StandardMaterial>;
 
+    const navy = paint("#12354d"),
+      rust = paint("#a94325"),
+      cold = paint("#b4c8dc"),
+      slate = paint("#273046");
+    if (index === 2) {
+      for (const x of [13, 38, 56]) {
+        box(scene, "gantry mast", [x, 5, 5], [1, 10, 1], gold);
+        box(scene, "crane beam", [x, 10, 11], [0.75, 0.64, 16], gold);
+        box(scene, "cable", [x, 8, 18], [0.12, 4, 0.12], slate);
+        box(scene, "hook", [x, 6, 18], [0.72, 0.6, 0.5], gold);
+      }
+      for (let x = 4; x < 61; x += 4) box(scene, "pier markings", [x, 0.02, 33], [2, 0.04, 0.15], gold);
+    }
+    if (index === 3) {
+      box(scene, "vault ceiling", [32, 9.5, 26], [64, 0.2, 52], slate);
+      for (let z = 3; z < 51; z += 5) box(scene, "overhead strip", [32, 8.9, z], [61, 0.18, 0.32], cold);
+    }
     for (const [left, top, right, bottom, tile] of world.blocks) {
       const width = right - left;
       const depth = bottom - top;
       const height = BUILDING_HEIGHT[tile];
       const room = world.rooms.find((v) => v.x === left && v.y === top);
+      if (tile === "7" || tile === "8") {
+        const x = left + width / 2,
+          z = top + depth / 2,
+          lab = tile === "8";
+        const h = lab ? 9 : 3.1;
+        box(
+          scene,
+          lab ? "isolation block" : "freight",
+          [x, h / 2, z],
+          [width, h, depth],
+          lab ? cold : left % 2 ? navy : rust,
+        );
+        for (const y of lab ? [0.28, 1.5, 4] : [0.16, 2.94])
+          box(scene, "stripe", [x, y, z], [width + 0.04, 0.13, depth + 0.04], lab && y !== 1.5 ? slate : trim);
+        if (!lab) {
+          const wide = width > depth;
+          for (let j = 1; j < Math.max(width, depth); j += 2)
+            box(
+              scene,
+              "rib",
+              [wide ? left + j : x, 1.55, wide ? z : top + j],
+              wide ? [0.12, 3, depth + 0.1] : [width + 0.1, 3, 0.12],
+              slate,
+            );
+        }
+        continue;
+      }
       if (tile === "5" || tile === "6") {
         const x = left + width / 2,
           z = top + depth / 2;
@@ -310,7 +355,7 @@ export async function buildCity(app: AppBase) {
       const { x, y, label } = target;
       box(ctx, "terminal", [x, 0.64, y], [0.6, 1.28, 0.6], buildingMats["1"]);
       box(ctx, "target", [x, 1.4, y], [0.68, 0.28, 0.68], gold);
-      const screen = lit(ctx, label.toUpperCase(), "#ffcf58");
+      const screen = lit(ctx, index >= 2 ? "OBJECTIVE" : label.toUpperCase(), "#ffcf58");
       for (const angle of [0, 90])
         box(ctx, "objective sign", [x, 2.12, y], [1.8, 0.4, 0.05], screen).setLocalEulerAngles(0, angle, 0);
       if (index === 1)
@@ -328,8 +373,21 @@ export async function buildCity(app: AppBase) {
     root.enabled = index === 0;
     app.root.addChild(root);
     return { root, stock, marker };
-  });
+  }
+  const scenes = new Map<number, ReturnType<typeof buildMap>>();
+  let active = -1;
+  function showMap(index: number) {
+    if (active !== index) {
+      const previous = scenes.get(active);
+      if (previous) previous.root.enabled = false;
+      if (!scenes.has(index)) scenes.set(index, buildMap(index));
+      active = index;
+      scenes.get(index)!.root.enabled = true;
+    }
+    return scenes.get(index)!;
+  }
+  showMap(0);
   const extractionVan = addModel(app, van, "van", [ALLIES.aiden.x + 1.2, 0, ALLIES.aiden.y], [1.1, 1.1, 1.1], 90);
   extractionVan.enabled = false;
-  return { scenes, extractionVan };
+  return { showMap, extractionVan };
 }
