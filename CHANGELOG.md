@@ -53,3 +53,8 @@
 - Added the synchronized first pulse, a reunion before the escape clock starts counting down and a moving van for the finale. Fixed the parked van overlapping Aiden and Meghan.
 - Added rooftop transmitters, a Helix archive and crane hooks as story landmarks.
 - Added a saved cutscene toggle and fixed-camera playback with reduced motion. Continue and Retry bypass introductions. The game records victory before the final sequence.
+
+## Voice cast
+
+- Added 65 original spoken clips generated with Sound for eight roles. Campaign scenes, chapter reports, dispatch calls, discoveries and the post-credits transmission use the same cast.
+- Added independent voice volume, radio filtering, music ducking and a bounded cache. Wave calls use reusable wording with the number on screen.

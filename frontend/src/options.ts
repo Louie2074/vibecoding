@@ -14,7 +14,7 @@ export function options(change: () => void) {
       "Look & combat": "controls sensitivity zoomSpeed invert toggleAim toggleSprint autoReload autoAmmo",
       "Touch layout": "vertical touchSize fireSize opacity leftHand assist autoFire touchSprint edgeTurn",
       "Display & feedback": "quality fov reticle feedback subtitles cutscenes shake reduced blood highContrast",
-      "Sound mixer": "master music effects weapons enemies environment interface radio",
+      "Sound mixer": "master music effects weapons enemies environment interface radio dialogue",
       Keyboard: "",
     };
     const panels = Object.entries(groups).map(([title, fields]) => {
@@ -43,6 +43,7 @@ export function options(change: () => void) {
             reticle: "Crosshair size",
             shake: "Camera kick",
             radio: "Radio cues",
+            dialogue: "Voice acting",
             environment: "Footsteps & landing",
             touchSprint: "Auto sprint on touch",
             edgeTurn: "Turn at fire stick edge",

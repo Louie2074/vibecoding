@@ -24,6 +24,7 @@ export const defaults = {
   enemies: 100,
   environment: 100,
   radio: 100,
+  dialogue: 100,
   interface: 100,
   touchSprint: true,
   edgeTurn: true,

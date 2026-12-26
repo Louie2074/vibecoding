@@ -8,6 +8,7 @@ const element = (id: string) => document.getElementById(id)!;
 export class Cutscene {
   private readonly fill = new Entity("portrait light");
   private elapsed = 0;
+  private hold = 0;
   private lastFrame = performance.now();
   private pulsed = false;
   private current?: Shot;
@@ -25,6 +26,7 @@ export class Cutscene {
     private readonly actor: (id: CharacterId) => Entity,
     private readonly walker: (id: string) => ReturnType<InfectedModels["create"]>,
     private readonly cue: (name: "radio" | "growl") => void,
+    private readonly speak: (line: string, radio: boolean) => void,
     private readonly reduced: boolean,
   ) {
     this.fill.addComponent("light", {
@@ -49,7 +51,7 @@ export class Cutscene {
     this.lastFrame = performance.now();
   }
 
-  update() {
+  update(speaking = false) {
     // PlayCanvas clamps simulation steps to 100 ms. Time captions separately on slow GPUs.
     const now = performance.now();
     const seconds = Math.min(0.75, (now - this.lastFrame) / 1000);
@@ -57,6 +59,12 @@ export class Cutscene {
     if (!document.hidden) this.elapsed += seconds;
     const aspect = this.overlay.clientWidth / Math.max(1, this.overlay.clientHeight);
     const pose = frame(this.scene, this.elapsed, this.reduced, aspect);
+    // Let a slightly late recording finish without blocking on unavailable audio.
+    if (speaking && pose?.shot !== this.current && this.hold < 1.5 && !document.hidden) {
+      this.elapsed -= seconds;
+      this.hold += seconds;
+      return true;
+    }
     if (!pose) return false;
     const { shot, position, drive } = pose;
     if (shot !== this.current) {
@@ -79,7 +87,9 @@ export class Cutscene {
       this.fill.enabled = !!shot.cast;
       element("film-speaker").textContent = shot.speaker;
       element("film-line").textContent = shot.line;
+      this.speak(shot.line, !!shot.radio);
       if (shot.radio) this.cue("radio");
+      this.hold = 0;
       this.current = shot;
     }
     // The entire street responds to one pulse, independent of live combat and its RNG.

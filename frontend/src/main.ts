@@ -86,6 +86,7 @@ class Game {
   private film?: Cutscene;
   private playFilm(scene: Sequence) {
     if (!cfg.cutscenes || this.campaign.mode !== "Campaign") return;
+    this.lastCall = "";
     this.mode = "cinema";
     this.stepTime = 0;
     this.clearInput();
@@ -101,12 +102,14 @@ class Game {
       (id) => createPerson(this.app, id, this.models),
       (id) => (this.infectedModels ??= new InfectedModels(this.app)).create("walker", id),
       (cue) => this.audio.effect(cue),
+      (line, radio) => this.audio.speak(line, radio),
       cfg.reduced,
     );
   }
 
   private endFilm() {
     if (!this.film) return;
+    this.audio.stopVoice();
     this.film.close();
     this.film = undefined;
     this.clearInput();
@@ -130,6 +133,7 @@ class Game {
   private saberDraw = 0;
   private backhand = false;
   private connected = false;
+  private lastCall = "";
   private message = "";
   private messageEnd = 0;
   private badgeUntil = 0;
@@ -395,16 +399,16 @@ class Game {
     el("next-district").textContent = story
       ? "Level " + c.wave + " / " + c.district.name
       : "Wave " + c.wave + " · " + c.modifier;
-    el("level-brief").textContent = story
+    const report = story
       ? [
           "Ben: Gate’s open. Doug needs us at the market.",
           "Doug: Bloom’s dead. Trace those samples back to the docks.",
           "Crew: Hook’s down! We found a way into Helix.",
           "Meghan: The Mimic is gone. I can cut the backup line.",
-        ][c.wave - 2] +
-        " " +
-        c.district.brief
-      : "Choose an upgrade to continue.";
+        ][c.wave - 2]
+      : "";
+    el("level-brief").textContent = report ? report + " " + c.district.brief : "Choose an upgrade to continue.";
+    if (report) this.audio.speak(report);
     el("level-unlock").textContent = newGear ? "New in the shop · " + names : "";
     if (story && newGear) {
       profile.campaignTier = c.wave;
@@ -427,6 +431,7 @@ class Game {
       const b = document.createElement("button");
       b.textContent = p ? perks[p] : "Continue without upgrade";
       b.onclick = () => {
+        this.audio.stopVoice();
         this.campaign.choose(p);
         this.persist(true, true);
         this.audio.setMusic("playing");
@@ -534,6 +539,10 @@ class Game {
   }
   start() {
     this.bindInput();
+    el("after-credits").ontoggle = () => {
+      if (!(el("after-credits") as HTMLDetailsElement).open) return;
+      this.audio.speak("Aiden, you said you pulled the van radio. So what’s counting down in the glove box?");
+    };
     el("skip-film").onclick = () => this.endFilm();
     window.addEventListener("resize", () => this.clearInput());
     this.app.on("update", (dt: number) => this.update(dt));
@@ -687,6 +696,7 @@ class Game {
     };
     const openMenu = () => {
       this.resetEffects();
+      this.audio.stopVoice();
       this.mode = "menu";
       showMap(0);
       setDaylight(1);
@@ -773,6 +783,7 @@ class Game {
     this.freeAim = false;
     this.captured = false;
 
+    this.audio.stopVoice();
     this.mode = "playing";
     void this.captureMouse();
     this.audio.setMusic("playing");
@@ -780,6 +791,7 @@ class Game {
     this.touch.setPhase("playing");
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     this.stepTime = 0;
+    this.lastCall = "";
     this.message = "";
     this.messageEnd = 0;
     this.badgeUntil = 0;
@@ -1170,7 +1182,7 @@ class Game {
     this.hud.layout(width, height);
     this.audio.fade(Math.min(0.05, deltaMs));
     if (this.film) {
-      if (!this.film.update()) this.endFilm();
+      if (!this.film.update(this.audio.speaking)) this.endFilm();
       return;
     }
     if (this.mode !== "playing") {
@@ -1247,6 +1259,10 @@ class Game {
       this.mapAt = this.campaign.clock + (cfg.quality === "Low" ? 1 / 20 : 1 / 30);
     }
     this.updateHud();
+    if (this.lastCall !== this.campaign.dispatch && !this.campaign.finished) {
+      this.lastCall = this.campaign.dispatch;
+      this.audio.speak(this.lastCall);
+    }
     if (this.campaign.finished) this.finishGame(this.campaign.stage === "cleared");
   }
 
@@ -1652,6 +1668,7 @@ class Game {
         if (retry) storeRun(retry);
       }
     }
+    this.audio.stopVoice();
     this.mode = "finished";
     this.resetEffects();
     this.audio.setMusic("finished");

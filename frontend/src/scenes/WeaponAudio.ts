@@ -1,3 +1,4 @@
+import { dialogueClips } from "./voiceLines";
 import { guardianSound } from "./guardianSounds";
 import { customArm, type ArmId } from "../game/armory";
 import { synthesize, reloadStage } from "./armSounds";
@@ -37,6 +38,7 @@ export class WeaponAudio {
     const menuAudio = document.querySelector<HTMLButtonElement>("#menu-audio")!;
     const apply = (muted: boolean) => {
       this.muted = muted;
+      if (muted) this.stopVoice();
       if (this.app.soundManager) this.app.soundManager.volume = muted ? 0 : 1;
       button.setAttribute("aria-pressed", String(muted));
       button.textContent = muted ? "Sound off" : "Sound on";
@@ -116,14 +118,95 @@ export class WeaponAudio {
   private effectsGain = 1;
   pause(value: boolean) {
     this.paused = value;
+    if (value) this.stopVoice();
     this.syncMusic();
     this.syncBeam();
   }
   private enemyGain = 1;
+  private voice?: AudioBufferSourceNode;
+  private voiceToken = 0;
+  private pendingVoice = false;
+  get speaking() {
+    return this.pendingVoice || !!this.voice;
+  }
+  private voiceGain = 1;
+  private voiceBus?: GainNode;
+  private recordings = new Map<string, Promise<AudioBuffer>>();
+
+  stopVoice() {
+    this.voiceToken++;
+    this.pendingVoice = false;
+    this.voice?.stop();
+    this.voice = undefined;
+    this.syncMusic();
+  }
+
+  speak(line: string, radio = true) {
+    const clips = dialogueClips(line);
+    const ctx = this.app.soundManager?.context;
+    if (!clips.length || !ctx || !this.voiceGain || this.muted || document.hidden) return;
+    this.stopVoice();
+    this.pendingVoice = true;
+    const token = this.voiceToken;
+    const next = async () => {
+      if (token !== this.voiceToken) return;
+      const id = clips.shift();
+      if (!id) {
+        this.voice = undefined;
+        this.syncMusic();
+        return;
+      }
+      try {
+        let pending = this.recordings.get(id);
+        if (!pending) {
+          pending = fetch(import.meta.env.BASE_URL + "audio/voice/" + id + ".mp3")
+            .then((res) => {
+              if (!res.ok) throw new Error(res.statusText);
+              return res.arrayBuffer();
+            })
+            .then((data) => ctx.decodeAudioData(data));
+          if (this.recordings.size >= 10) this.recordings.delete(this.recordings.keys().next().value!);
+          this.recordings.set(id, pending);
+        }
+        const buffer = await pending;
+        // Ignore late downloads after a skip, a new call, or a return to menu.
+        if (token !== this.voiceToken) return;
+        this.pendingVoice = false;
+        if (document.hidden) return this.stopVoice();
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        const gain = ctx.createGain();
+        this.voiceBus = gain;
+        gain.gain.value = this.voiceGain;
+        if (radio) {
+          const filter = ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.value = 3900;
+          source.connect(filter).connect(gain);
+        } else source.connect(gain);
+        gain.connect(ctx.destination);
+        source.onended = () => {
+          source.disconnect();
+          gain.disconnect();
+          void next();
+        };
+        this.voice = source;
+        this.syncMusic();
+        source.start();
+      } catch {
+        this.recordings.delete(id);
+        if (token === this.voiceToken) this.stopVoice();
+      }
+    };
+    void next();
+  }
+
   private radioGain = 1;
   private stepGain = 1;
   private uiGain = 1;
   mix(cfg: typeof import("../profile").defaults) {
+    this.voiceGain = (cfg.master * cfg.dialogue) / 10000;
+    if (this.voiceBus) this.voiceBus.gain.value = this.voiceGain;
     this.musicGain = (cfg.music * cfg.master) / 10000;
     const scale = (cfg.master * cfg.effects) / 1000000;
     this.effectsGain = cfg.weapons * scale;
@@ -246,6 +329,7 @@ export class WeaponAudio {
     } else if (!laser.isPlaying) laser.play();
   }
   private syncMusic() {
+    if (this.voiceBus) this.voiceBus.gain.value = this.muted || document.hidden ? 0 : this.voiceGain;
     if (this.armBus)
       this.armBus.gain.value = this.muted || this.paused || document.hidden ? 0 : this.effectsGain;
     this.syncHum();
@@ -253,7 +337,7 @@ export class WeaponAudio {
     for (const name of ["streets", "overdrive"]) {
       const track = this.source.sound?.slot(name);
       if (!track) continue;
-      track.volume = this.musicLevel * this.musicGain * (name === "streets" ? 1 - this.blend : this.blend);
+      track.volume = this.musicLevel * this.musicGain * (this.voice ? 0.4 : 1) * (name === "streets" ? 1 - this.blend : this.blend);
       if (!track.volume || this.paused || this.muted || document.hidden) {
         if (track.isPlaying) track.pause();
       } else if (this.unlocked && !track.isPlaying) {
