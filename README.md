@@ -47,16 +47,15 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
-| Move and look | WASD and mouse | Move and Turn pads |
-| Shoot and aim | Left click and right click or F | Fire and Aim |
-| Sprint and jump | Hold Shift and press Space to jump | Run and Jump |
+| Move and look | WASD and mouse | Left stick and swipe the right side |
+| Shoot and aim | Left click and right click or F | Hold and drag Fire to track targets. Pull farther sideways to keep turning. Tap Aim for precision |
+| Sprint and jump | Hold Shift and press Space to jump | Push past the top of the stick to sprint. Tap Jump |
 | Fly in the suit | Hold Space to rise, release to descend | Hold Fly |
 | Reload | R | Load |
 | Switch weapons | Q, tap Shift, wheel or 1–9 by slot | Switch |
 | Interact | E | Context action |
 | Shove or parry | V | Shove / Parry |
-| Pause | Esc | Shove or parry | V | Shove / Parry |
-| Pause |
+| Pause | Esc | Pause |
 | Retry after defeat | R | Retry |
 
 ### Safehouse armory

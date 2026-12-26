@@ -4,6 +4,7 @@ type Actions = {
   start: () => void;
   pickup: () => void;
   fire: () => void;
+  look: (dx: number, dy: number) => void;
   jump: () => void;
   switchWeapon: () => void;
 };
@@ -22,35 +23,63 @@ export function acceptsMouseCombat(touchLayout: boolean, pointerType: string) {
   return !touchLayout && pointerType === "mouse";
 }
 
+export function aimDelta(dx: number, dy: number, sensitivity: number, zoom: boolean, invert: boolean) {
+  const scale = ((0.008 * sensitivity) / 100) * (zoom ? 0.5 : 1);
+  return { yaw: dx * scale, pitch: dy * scale * (invert ? 1 : -1) * 0.78 };
+}
+
+// Keep tracking a target when the firing thumb runs out of room to swipe.
+export function fireSteer(offset: number) {
+  return Math.sign(offset) * Math.max(0, Math.min(1, (Math.abs(offset) - 42) / 24));
+}
+
 class Stick {
+  sprint = false;
   private pointer?: number;
   vector = CENTER;
 
-  constructor(private readonly pad: HTMLElement, signal: AbortSignal, horizontal = false) {
+  constructor(
+    private readonly pad: HTMLElement,
+    signal: AbortSignal,
+  ) {
     const update = (event: PointerEvent) => {
       const { width, height, left, top } = this.pad.getBoundingClientRect();
       const radius = Math.min(width, height) * 0.36;
       if (!radius) return;
       this.vector = stickVector(
         (event.clientX - left - width / 2) / radius,
-        horizontal ? 0 : (event.clientY - top - height / 2) / radius,
+        (event.clientY - top - height / 2) / radius,
       );
+      this.sprint = event.clientY < top + height / 2 - radius * 1.3 && this.vector.y < -0.65;
+      this.pad.classList.toggle("running", this.sprint);
       this.pad.style.setProperty("--stick-x", `${this.vector.x * radius}px`);
       this.pad.style.setProperty("--stick-y", `${this.vector.y * radius}px`);
     };
-    pad.addEventListener("pointerdown", (event) => {
-      if (this.pointer !== undefined || event.button !== 0) return;
-      this.pointer = event.pointerId;
-      pad.setPointerCapture(event.pointerId);
-      update(event);
-    }, { signal });
-    pad.addEventListener("pointermove", (event) => {
-      if (event.pointerId === this.pointer) update(event);
-    }, { signal });
+    pad.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (this.pointer !== undefined || event.button !== 0) return;
+        this.pointer = event.pointerId;
+        pad.setPointerCapture(event.pointerId);
+        update(event);
+      },
+      { signal },
+    );
+    pad.addEventListener(
+      "pointermove",
+      (event) => {
+        if (event.pointerId === this.pointer) update(event);
+      },
+      { signal },
+    );
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-      pad.addEventListener(type, (event) => {
-        if (event.pointerId === this.pointer) this.reset();
-      }, { signal });
+      pad.addEventListener(
+        type,
+        (event) => {
+          if (event.pointerId === this.pointer) this.reset();
+        },
+        { signal },
+      );
     }
   }
 
@@ -61,6 +90,8 @@ class Stick {
       this.pad.releasePointerCapture(pointer);
     }
     this.vector = CENTER;
+    this.sprint = false;
+    this.pad.classList.remove("running");
     this.pad.style.removeProperty("--stick-x");
     this.pad.style.removeProperty("--stick-y");
   }
@@ -70,52 +101,116 @@ export class TouchControls {
   private readonly shell = document.querySelector<HTMLElement>("#game-shell")!;
   private readonly root = this.shell.querySelector<HTMLElement>("#touch-ui")!;
   private readonly phases = [...this.root.querySelectorAll<HTMLElement>("[data-phase-panel]")];
-  private readonly status = this.root.querySelector<HTMLElement>("[data-combat-status]")!;
+
   private readonly pickup = this.root.querySelector<HTMLButtonElement>("[data-pickup]")!;
   private readonly switchButton = this.shell.querySelector<HTMLButtonElement>("[data-switch]")!;
   private readonly fireButton = this.root.querySelector<HTMLButtonElement>("[data-fire]")!;
   private readonly jumpButton = this.root.querySelector<HTMLButtonElement>("[data-jump]")!;
   private readonly events = new AbortController();
   private readonly move: Stick;
-  private readonly turn: Stick;
+  private readonly drags = new Map<number, Vector>();
   private firingPointer?: number;
+  private fireStartX = 0;
+  steering = 0;
   private jumpPointer?: number;
 
   constructor(actions: Actions) {
     const { signal } = this.events;
     this.move = new Stick(this.root.querySelector<HTMLElement>("[data-move]")!, signal);
-    this.turn = new Stick(this.root.querySelector<HTMLElement>("[data-turn]")!, signal);
+    const surface = this.root.querySelector<HTMLElement>("[data-turn]")!;
+    // Track both aim surfaces independently so releasing Move never stops Fire.
+    for (const pad of [surface, this.fireButton]) {
+      pad.addEventListener(
+        "pointerdown",
+        (e) => {
+          if (e.button !== 0 || (pad === this.fireButton && this.firingPointer !== undefined)) return;
+          pad.setPointerCapture(e.pointerId);
+          this.drags.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pad === this.fireButton) {
+            this.firingPointer = e.pointerId;
+            this.fireStartX = e.clientX;
+            pad.classList.add("firing");
+            actions.fire();
+          }
+        },
+        { signal },
+      );
+      pad.addEventListener(
+        "pointermove",
+        (e) => {
+          const last = this.drags.get(e.pointerId);
+          if (!last) return;
+          actions.look(e.clientX - last.x, e.clientY - last.y);
+          if (e.pointerId === this.firingPointer) this.steering = fireSteer(e.clientX - this.fireStartX);
+          last.x = e.clientX;
+          last.y = e.clientY;
+        },
+        { signal },
+      );
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const)
+        pad.addEventListener(
+          type,
+          (e) => {
+            this.drags.delete(e.pointerId);
+            if (this.firingPointer === e.pointerId) this.stopFire();
+          },
+          { signal },
+        );
+    }
+    window.addEventListener("orientationchange", () => this.reset(), { signal });
+    // Secondary fingers do not reliably generate click while the stick is held.
+    for (const button of [
+      this.pickup,
+      this.switchButton,
+      ...this.shell.querySelectorAll<HTMLButtonElement>("#aim,#reload,#pause"),
+    ]) {
+      button.addEventListener(
+        "pointerdown",
+        (e) => {
+          if (e.pointerType === "touch" && !e.isPrimary && !button.disabled) {
+            e.preventDefault();
+            button.click();
+          }
+        },
+        { signal },
+      );
+    }
     this.root.querySelector("[data-retry]")!.addEventListener("click", actions.start, { signal });
     this.pickup.addEventListener("click", actions.pickup, { signal });
     this.switchButton.addEventListener("click", actions.switchWeapon, { signal });
-    this.jumpButton.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || this.jumpButton.disabled) return;
-      this.jumpPointer = event.pointerId;
-      this.jumpButton.setPointerCapture(event.pointerId);
-      actions.jump();
-    }, { signal });
-    this.jumpButton.addEventListener("click", (event) => {
-      if (event.detail === 0) actions.jump();
-    }, { signal });
+    this.jumpButton.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.button !== 0 || this.jumpPointer !== undefined || this.jumpButton.disabled) return;
+        this.jumpPointer = event.pointerId;
+        this.jumpButton.setPointerCapture(event.pointerId);
+        actions.jump();
+      },
+      { signal },
+    );
+    this.jumpButton.addEventListener(
+      "click",
+      (event) => {
+        if (event.detail === 0) actions.jump();
+      },
+      { signal },
+    );
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-      this.jumpButton.addEventListener(type, (event) => {
-        if (event.pointerId === this.jumpPointer) this.stopJump();
-      }, { signal });
+      this.jumpButton.addEventListener(
+        type,
+        (event) => {
+          if (event.pointerId === this.jumpPointer) this.stopJump();
+        },
+        { signal },
+      );
     }
-    this.fireButton.addEventListener("pointerdown", (event) => {
-      if (this.firingPointer !== undefined || event.button !== 0) return;
-      this.firingPointer = event.pointerId;
-      this.fireButton.setPointerCapture(event.pointerId);
-      actions.fire();
-    }, { signal });
-    this.fireButton.addEventListener("click", (event) => {
-      if (event.detail === 0) actions.fire();
-    }, { signal });
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-      this.fireButton.addEventListener(type, (event) => {
-        if (event.pointerId === this.firingPointer) this.stopFire();
-      }, { signal });
-    }
+    this.fireButton.addEventListener(
+      "click",
+      (event) => {
+        if (event.detail === 0) actions.fire();
+      },
+      { signal },
+    );
     this.setPhase("menu");
   }
 
@@ -123,8 +218,7 @@ export class TouchControls {
     return {
       forward: -this.move.vector.y,
       strafe: this.move.vector.x,
-      turn: this.turn.vector.x,
-      look: -this.turn.vector.y,
+      sprint: this.move.sprint && !this.firing,
     };
   }
 
@@ -142,13 +236,11 @@ export class TouchControls {
     for (const panel of this.phases) panel.hidden = panel.dataset.phasePanel !== phase;
   }
 
-  updateCombat(text: string, alive: boolean, action?: string, canSwitch = false, flying = false) {
-    const status = alive ? text : "Graham is down.";
-    if (this.status.textContent !== status) this.status.textContent = status;
+  updateCombat(alive: boolean, action?: string, canSwitch = false, flying = false) {
     const label = action ?? "Interact";
     if (this.pickup.textContent !== label) this.pickup.textContent = label;
-    this.pickup.disabled = !alive || !action;
-    this.switchButton.disabled = !alive || !canSwitch;
+    this.pickup.hidden = this.pickup.disabled = !alive || !action;
+    this.switchButton.hidden = this.switchButton.disabled = !alive || !canSwitch;
     if (!alive) this.reset();
     this.fireButton.disabled = !alive;
     this.jumpButton.disabled = !alive;
@@ -158,7 +250,7 @@ export class TouchControls {
 
   reset() {
     this.move.reset();
-    this.turn.reset();
+    this.drags.clear();
     this.stopFire();
     this.stopJump();
   }
@@ -171,7 +263,9 @@ export class TouchControls {
 
   private stopFire() {
     const pointer = this.firingPointer;
+    this.steering = 0;
     this.firingPointer = undefined;
+    this.fireButton.classList.remove("firing");
     if (pointer !== undefined && this.fireButton.hasPointerCapture(pointer)) {
       this.fireButton.releasePointerCapture(pointer);
     }

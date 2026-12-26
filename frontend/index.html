@@ -63,19 +63,15 @@
       </div>
       <section id="touch-ui" aria-label="Touch controls">
         <div class="touch-combat" data-phase-panel="playing" hidden>
-          <p class="touch-status" data-combat-status></p>
+          <div data-turn aria-label="Swipe to look"></div>
           <div class="touch-stick touch-move" data-move aria-label="Drag to move">
             <span class="stick-knob" aria-hidden="true"></span>
             <span class="stick-label">Move</span>
           </div>
-          <div class="touch-stick touch-turn" data-turn aria-label="Drag to look">
-            <span class="stick-knob" aria-hidden="true"></span>
-            <span class="stick-label">Turn</span>
-          </div>
           <div class="touch-actions">
-            <button type="button" data-pickup disabled>Interact</button>
+            <button type="button" data-pickup hidden disabled>Interact</button>
             <button type="button" data-jump>Jump</button>
-            <button type="button" class="touch-primary" data-fire>Fire</button>
+            <button type="button" class="touch-primary" data-fire aria-label="Hold to fire and drag to aim">Fire<small>Drag to aim</small></button>
           </div>
         </div>
         <div class="touch-result" data-phase-panel="finished" hidden>
@@ -92,7 +88,7 @@
           ><span id="swap-help"><kbd data-bind="Swap"></kbd> Switch</span>
         </div>
         <button id="pause"><kbd>Esc</kbd> Pause</button><button id="cycle" data-switch>Switch</button
-        ><button id="reload">Load</button><button id="aim">Aim</button><button id="shove">Shove</button><button id="run">Run</button>
+        ><button id="reload">Load</button><button id="aim">Aim</button><button id="shove">Shove</button>
       </div>
       <dialog id="break">
         <p class="briefing-kicker">AFTER THE SIRENS</p>
@@ -177,7 +173,7 @@
           </p>
           <h3>Touch</h3>
           <p>
-            Drag Move and Turn. Tap Fire or Jump and use the action button near allies, supplies and the shop. After visiting Louis, hold Fly to rise. Equip the laser and hold Fire for a continuous beam. Tap Retry after
+            Move with the left stick. Push past its top edge to sprint. Swipe the right side to look or drag on Fire to aim while shooting. Pull Fire farther sideways to keep turning. Tap Aim for precision. Action buttons appear near allies, supplies and the shop. After visiting Louis, hold Fly to rise. Equip the laser and hold Fire for a continuous beam. Tap Retry after
             a run. For the best experience, add the site to your home screen and play in landscape.
           </p>
           <button data-page="menu-home">← Back</button>

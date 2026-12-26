@@ -35,7 +35,7 @@ import { ALLIES, Campaign } from "./Campaign";
 import { CombatHud } from "./scenes/CombatHud";
 import { WeaponAudio } from "./scenes/WeaponAudio";
 import { shortestAngle, smoothPose } from "./scenes/smoothPose";
-import { acceptsMouseCombat, TouchControls } from "./touchControls";
+import { acceptsMouseCombat, aimDelta, TouchControls } from "./touchControls";
 import {
   ZOMBIE_SCALE,
   createBossShot,
@@ -292,7 +292,6 @@ class Game {
       if (this.mode === "playing") this.campaign.shove();
     };
     el("aim").onclick = () => (this.aim = !this.aim);
-    el("run").onclick = () => (this.sprint = !this.sprint);
   }
   start() {
     this.bindInput();
@@ -680,6 +679,13 @@ class Game {
     this.touch.reset();
   }
 
+  swipe(dx: number, dy: number) {
+    if (!this.touchLayout || this.mode !== "playing" || this.campaign.frozen) return;
+    const p = this.campaign.graham;
+    const { yaw, pitch } = aimDelta(dx, dy, cfg.sensitivity, this.aim, cfg.invert);
+    p.angle = shortestAngle(p.angle + yaw);
+    p.pitch = clamp(p.pitch + pitch, -MAX_PITCH, MAX_PITCH);
+  }
   private readInput() {
     const touch = this.touch.input;
 
@@ -688,8 +694,8 @@ class Game {
     return {
       forward: combine("Forward", "Back", touch.forward),
       strafe: combine("Right", "Left", touch.strafe),
-      turn: touch.turn,
-      sprint: this.sprint,
+      turn: 0,
+      sprint: this.sprint || touch.sprint,
       aim: this.aim,
       jump: this.jumpRequested,
       thrust: this.held.has("Jump") || this.touch.jumping,
@@ -716,6 +722,7 @@ class Game {
     this.shotFlash = Math.max(0, this.shotFlash - delta);
     this.hitFlash = Math.max(0, this.hitFlash - delta);
     this.hurtFlash = Math.max(0, this.hurtFlash - delta);
+    if (this.touch.steering) this.swipe(this.touch.steering * delta * 335, 0);
     this.stepTime += delta;
     const enemies = this.campaign.zombies.size;
     while (this.stepTime >= MOVEMENT_STEP) {
@@ -739,14 +746,6 @@ class Game {
     if (this.campaign.offers.length) {
       this.upgrade();
       return;
-    }
-    if (this.touchLayout) {
-      const look = this.touch.input.look;
-      this.campaign.graham.pitch = clamp(
-        (this.campaign.graham.pitch ?? 0) + (look * delta * 2.2 * (cfg.invert ? -1 : 1) * cfg.sensitivity) / 100,
-        -MAX_PITCH,
-        MAX_PITCH,
-      );
     }
     this.placeCamera(this.campaign.graham);
     this.syncActors(delta);
@@ -1047,7 +1046,7 @@ class Game {
     banner.classList.toggle("navigating", navigating);
     if (navigating) banner.style.setProperty("--heading", bearing + "rad");
     el("aim").classList.toggle("active", this.aim);
-    el("run").classList.toggle("active", this.sprint);
+    el("aim").setAttribute("aria-pressed", String(this.aim));
     const objective = {
       horde: c.mission
         ? (c.level === 1 ? "Restart breaker" : "Hold beacon " + Math.ceil(6 - c.hold) + "s") +
@@ -1072,13 +1071,7 @@ class Game {
     }[stage];
     const alive = graham.health > 0;
     if (this.touchLayout) {
-      this.touch.updateCombat(
-        `${graham.weaponType.toUpperCase()} · ${graham.health} HP · ${graham.points} PTS\n${objective}\n${dispatch}`,
-        alive,
-        action,
-        graham.weapons.length > 1,
-        graham.suited,
-      );
+      this.touch.updateCombat(alive, action, graham.weapons.length > 1, graham.suited);
     }
     this.hud.render({
       health: graham.health,
@@ -1181,6 +1174,7 @@ const touch = new TouchControls({
   start: () => game.startGame(),
   pickup: () => game.interact(),
   fire: () => game.fire(),
+  look: (dx, dy) => game.swipe(dx, dy),
   jump: () => game.jump(),
   switchWeapon: () => game.cycle(),
 });

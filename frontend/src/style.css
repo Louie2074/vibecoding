@@ -410,217 +410,61 @@ body {
     grid-column: 2;
   }
 }
-:where(html.touch-mode) {
-  #game-shell {
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-      env(safe-area-inset-left);
-    overflow: hidden;
-  }
-
-  #touch-ui {
-    display: block;
-    color: #f4f1e8;
-  }
-
-  #touch-ui button {
-    appearance: none;
-    min-height: 46px;
-    padding: 8px 14px;
-    border: 1px solid #52647b;
-    border-radius: 12px;
-    background: #203042;
-    color: inherit;
-    font:
-      700 15px system-ui,
-      sans-serif;
-    touch-action: manipulation;
-  }
-
-  #touch-ui button:disabled {
-    opacity: 0.54;
-  }
-
-  #touch-ui button:focus-visible {
-    outline: 2px solid #ffd08a;
-    outline-offset: 2px;
-  }
-
-  #touch-ui .touch-primary {
-    background: #efb46c;
-    border-color: #efb46c;
-    color: #21180f;
-  }
-
-  .touch-result,
-  .touch-combat {
-    display: grid;
-    gap: 12px;
-  }
-
-  .touch-status {
-    margin: 0;
-  }
-
-  .touch-combat,
-  .touch-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .touch-status,
-  .touch-actions {
-    grid-column: 1 / -1;
-  }
-
-  .touch-actions {
-    grid-template-columns: 1.2fr 0.8fr 1fr;
-  }
-
-  .touch-status {
-    font-size: 14px;
-    font-weight: 700;
-    color: #e0e9ef;
-    white-space: pre-line;
-  }
-
-  .touch-stick {
-    position: relative;
-    justify-self: center;
-    display: grid;
-    place-items: center;
-    width: min(34vw, 132px);
-    aspect-ratio: 1;
-    border: 2px solid #6b8198;
-    border-radius: 50%;
-    background: #172639;
-    color: #eaf1f8;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  .stick-knob {
-    width: 44%;
-    aspect-ratio: 1;
-    border: 2px solid #92a9bb;
-    border-radius: 50%;
-    background: #465c72;
-    transform: translate(var(--stick-x, 0px), var(--stick-y, 0px));
-    pointer-events: none;
-  }
-
-  .stick-label {
-    position: absolute;
-    bottom: 8%;
-    font-size: 12px;
-    font-weight: 700;
-    pointer-events: none;
-  }
-
-  #touch-ui [data-fire] {
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  @media (orientation: portrait) {
-    #sound-toggle {
-      position: static;
-      flex: none;
-      align-self: end;
-      margin: 0 12px max(8px, env(safe-area-inset-bottom));
-    }
-
-    #game-shell {
-      display: flex;
-      flex-direction: column;
-      background: #111b27;
-      height: 100dvh;
-      overflow: hidden;
-      touch-action: manipulation;
-    }
-
-    #game {
-      flex: 1 1 auto;
-      min-height: 132px;
-      height: auto;
-    }
-
-    #touch-ui {
-      flex: none;
-      width: min(100%, 520px);
-      margin-inline: auto;
-      padding: 10px 12px 8px;
-    }
-
-    .touch-stick {
-      width: min(30vw, 112px);
-    }
-
-    .touch-combat,
-    .touch-result {
-      gap: 8px;
-    }
-  }
-
-  @media (orientation: landscape) {
-    #sound-toggle {
-      left: calc(env(safe-area-inset-left) + 16px);
-      right: auto;
-      bottom: calc(env(safe-area-inset-bottom) + clamp(78px, 28dvh, 124px) + 22px);
-    }
-
-    #touch-ui {
-      position: absolute;
-      inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-        env(safe-area-inset-left);
-      pointer-events: none;
-    }
-
-    #touch-ui .touch-status {
-      display: none;
-    }
-
-    .touch-stick,
-    #touch-ui button {
-      pointer-events: auto;
-    }
-
-    .touch-stick {
-      position: absolute;
-      bottom: 12px;
-      width: clamp(78px, 28dvh, 124px);
-      background: #172639bc;
-    }
-
-    .touch-move {
-      left: 16px;
-    }
-    .touch-turn {
-      right: 16px;
-    }
-
-    .touch-actions {
-      position: absolute;
-      right: 16px;
-      bottom: calc(clamp(78px, 28dvh, 124px) + 22px);
-      display: flex;
-      gap: 8px;
-    }
-
-    .touch-actions button {
-      min-width: 72px;
-    }
-
-    .touch-result {
-      position: absolute;
-      left: 50%;
-      bottom: 18px;
-      transform: translateX(-50%);
-    }
-  }
+/* Two-thumb layout. The aim surface sits behind individually captured controls. */
+.touch-mode #game-shell {
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  height:100dvh;
+  touch-action:none;
 }
+.touch-mode #touch-ui {
+  display:block;
+  position:absolute;
+  inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  pointer-events:none;
+  --base:clamp(22px,8dvh,60px);
+  --stick:clamp(92px,29dvh,128px);
+  --edge:clamp(16px,4vw,54px);
+}
+.touch-mode #touch-ui :is(button,[data-turn],[data-move]) {
+  position:absolute;pointer-events:auto;touch-action:none;
+}
+[data-turn] {inset:0 0 0 35%}
+.touch-stick {
+  display:grid;place-items:center;left:var(--edge);bottom:var(--base);
+  width:var(--stick);aspect-ratio:1;border:2px solid #d8efff80;
+  background:#06182768;border-radius:50%;
+}
+.stick-knob {
+  width:45%;aspect-ratio:1;background:#c6e8ff70;border:2px solid #e6ffffaa;
+  transform:translate(var(--stick-x,0),var(--stick-y,0));border-radius:50%;
+}
+.stick-label,.touch-stick::before {
+  position:absolute;bottom:6%;font:700 11px system-ui;color:white;text-shadow:0 1px 3px black;
+}
+.touch-stick::before {content:"⌃";top:3%;bottom:auto;font-size:20px}
+.touch-stick.running {border-color:#72ffcb}
+.touch-stick.running::before {content:"SPRINT";top:-20px;color:#83ffd4;font-size:12px}
+.touch-mode #touch-ui button {
+  min-height:46px; padding:6px 10px; border:1px solid #ffffff66;
+  border-radius:14px;color:white;background:#10222dd9;font:700 13px system-ui;
+}
+.touch-mode #touch-ui [data-fire] {
+  width:clamp(84px,24dvh,112px);aspect-ratio:1;
+  right:var(--edge);bottom:var(--base);border-radius:50%;
+  color:#291a0b;background:#ffbd69eb;border:2px solid #ffe5bc;
+  box-shadow:0 0 0 5px #ffbd693b;font-size:19px;
+}
+[data-fire] small {display:block;white-space:nowrap;font-size:10px}
+.touch-mode #touch-ui [data-fire].firing {background:#ffe3ad;box-shadow:0 0 0 7px #ffa03170}
+.touch-mode #touch-ui [data-jump] {
+  bottom:calc(var(--base) + 54px);right:calc(var(--edge) + clamp(84px,24dvh,112px) + 12px);
+  border-radius:50%;width:56px;height:56px;
+}
+.touch-mode #touch-ui [data-pickup],.touch-mode #touch-ui [data-retry] {
+  bottom:74px;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:36%;background:#83f4ca;color:#0d3027;
+}
+.touch-mode #touch-ui [data-retry] {bottom:20px;width:150px}
 #loading,
 #tools,
 #notice {
@@ -767,13 +611,6 @@ dialog:not(#briefing) button {
   font-size: 11px;
 }
 @media (orientation: portrait) {
-  .touch-mode #tools {
-    position: relative;
-    bottom: auto;
-    justify-content: center;
-    padding: 5px;
-  }
-
   .touch-mode #sound-toggle {
     position: absolute;
     right: 8px;
@@ -856,25 +693,13 @@ dialog:not(#briefing) button {
 @media (orientation: landscape) {
   .touch-mode #hud .hud-panel {
     width: 116px !important;
-    top: 57px !important;
+    top: 62px !important;
   }
   .touch-mode #hud .hud-weapon {
-    left: 134px !important;
+    left: 146px !important;
   }
   .touch-mode #hud [data-score] {
     font-size: 10px;
-  }
-  .touch-mode .touch-actions {
-    max-width: 48%;
-    align-items: end;
-  }
-  .touch-mode .touch-actions button {
-    min-width: 56px;
-    padding: 6px 8px !important;
-    font-size: 13px !important;
-  }
-  .touch-mode [data-pickup] {
-    overflow-wrap: anywhere;
   }
   .touch-mode #hud .hud-mission {
     padding: 5px 8px;
@@ -896,9 +721,7 @@ dialog:not(#briefing) button {
   }
 }
 @media (orientation: portrait) {
-  .touch-mode .touch-status {
-    display: none;
-  }
+
   .touch-mode #hud #notice {
     top: 62px;
     left: 36%;
@@ -951,21 +774,6 @@ dialog button:focus-visible {
   outline-offset: 2px;
 }
 @media (orientation: landscape) and (max-width: 600px) {
-  .touch-mode #tools {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
-    bottom: 3px;
-  }
-  .touch-mode [data-phase="menu"] #tools,
-  .touch-mode [data-phase="finished"] #tools {
-    display: none;
-  }
-  .touch-mode #tools button {
-    padding: 3px 5px;
-    min-height: 38px;
-  }
-
   .touch-mode #hud #notice {
     left: 61%;
     max-width: 24%;
@@ -1143,7 +951,7 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
 #hud[data-touch="true"] #notice {font-size:11px;padding:5px 8px}
 #hud[data-touch="true"] .hud-mission [data-objective] {font-size:12px}
 @media(orientation:portrait){
- .touch-mode #hud .hud-panel {top:auto!important;bottom:10px!important}
+
  .touch-mode #hud:has(.hud-boss:not([hidden])) #notice {top:105px;left:31%;max-width:54%}
 }
 #briefing button, #briefing select, dialog:not(#briefing) button {border-radius:8px}
@@ -1185,3 +993,18 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
 }
 #hud[data-touch="true"] #shop-guide {font-size:11px;padding:3px 6px}
 #hud[data-touch="true"] #blood-total {font-size:14px}
+.touch-mode #tools {gap:5px;bottom:calc(10px + env(safe-area-inset-bottom))}
+.touch-mode #tools button {min-width:48px;min-height:44px;border-radius:13px;background:#081922c9;border-color:#ffffff45;touch-action:none}
+.touch-mode #tools button.active {background:#83f4ca;color:#0d3027}
+@media (orientation:portrait) {
+  .touch-mode #touch-ui {--base:78px;--stick:min(29vw,115px)}
+  .touch-mode #touch-ui [data-jump] {bottom:calc(var(--base) + 121px);right:var(--edge);height:48px;width:56px;border-radius:14px}
+  .touch-mode #touch-ui [data-pickup] {bottom:calc(var(--base) + 122px);left:12px;transform:none;max-width:70%}
+  .touch-mode #hud .hud-panel {top:138px!important;bottom:auto!important}
+  .touch-mode #touch-ui [data-fire] {width:min(26vw,102px)}
+}
+@media (orientation:landscape) and (max-width:650px) {
+  .touch-mode #touch-ui {--base:56px;--edge:12px;--stick:88px}
+  .touch-mode #touch-ui [data-jump] {bottom:var(--base);right:115px}
+  .touch-mode #touch-ui [data-pickup] {bottom:60px;max-width:32%;font-size:11px}
+}
