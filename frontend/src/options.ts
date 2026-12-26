@@ -1,6 +1,6 @@
 import { achievements } from "./achievements";
 import { Campaign } from "./Campaign";
-import { serviceRecord, career, profile, save, keys, defaults, validKey } from "./profile";
+import { limits, serviceRecord, career, profile, save, keys, defaults, validKey } from "./profile";
 export const el = (id: string) => document.getElementById(id)!;
 export function options(change: () => void) {
   const dialog = el("options") as HTMLDialogElement;
@@ -8,11 +8,31 @@ export function options(change: () => void) {
     const list = el("fields");
     list.replaceChildren();
     const settings = profile.settings;
+    const groups = {
+      "Look & combat": "controls sensitivity zoomSpeed invert toggleAim toggleSprint autoReload autoAmmo",
+      "Touch layout": "vertical touchSize fireSize opacity leftHand assist autoFire touchSprint edgeTurn",
+      "Display & feedback": "quality fov reticle feedback shake reduced blood highContrast",
+      "Sound mixer": "master music effects weapons enemies environment interface radio",
+      "Keyboard": "",
+    };
+    const panels = Object.entries(groups).map(([title,fields]) => {
+      const section = document.createElement("details");
+      const heading = document.createElement("summary");
+      heading.textContent = title;
+      section.append(heading);
+      list.append(section);
+      return {section,keys:fields.split(" ")};
+    });
     for (const [key, value] of Object.entries(settings)) {
       const label = document.createElement("label");
       label.textContent =
         (
           {
+            vertical:"Touch vertical speed (%)", touchSize:"Move stick size", fireSize:"Fire button size",
+            opacity:"Touch opacity", leftHand:"Left-handed touch", assist:"Touch aim assist",
+            autoFire:"Touch auto fire", autoAmmo:"Auto loot ammo boxes", autoReload:"Automatic reload",
+            feedback:"Damage numbers", reticle:"Crosshair size", shake:"Camera kick", radio:"Radio cues",
+            environment:"Footsteps & landing",
             touchSprint: "Auto sprint on touch",
             edgeTurn: "Turn at fire stick edge",
             zoomSpeed: "Aim speed (%)",
@@ -34,8 +54,8 @@ export function options(change: () => void) {
         input.checked = value;
       } else {
         input.type = "range";
-        input.min = key === "fov" ? "55" : key === "sensitivity" || key === "zoomSpeed" ? "10" : "0";
-        input.max = key === "fov" ? "95" : key === "sensitivity" ? "250" : "100";
+        input.min = String(limits(key)[0]);
+        input.max = String(limits(key)[1]);
         input.value = String(value);
       }
       const out = document.createElement("small");
@@ -53,7 +73,7 @@ export function options(change: () => void) {
         save();
       };
       label.append(input, out);
-      list.append(label);
+      panels.find(panel => panel.keys.includes(key))!.section.append(label);
     }
     for (const name of Object.keys(keys)) {
       const b = document.createElement("button");
@@ -80,7 +100,7 @@ export function options(change: () => void) {
         b.onkeydown = null;
         b.textContent = name + " · " + profile.bindings[name];
       };
-      list.append(b);
+      panels[panels.length-1].section.append(b);
     }
     const rows = achievements(new Campaign("Campaign", "Standard", 0));
     el("award-title").textContent = "Achievements · " + rows.filter(([name]) => profile.badges.includes(name)).length + "/" + rows.length;
@@ -102,6 +122,18 @@ export function options(change: () => void) {
       "\nBadges · " +
       profile.badges.join(" / ");
   };
+  el("tutorial-reset").onclick = () => {
+    profile.tutorial = false;
+    save();
+    el("tutorial-reset").textContent = "Hints enabled for the next fresh start";
+  };
+  el("fullscreen").onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { el("fullscreen").textContent = "Fullscreen unavailable"; }
+  };
+  el("fullscreen").hidden = !document.fullscreenEnabled;
   el("restore").onclick = () => {
     Object.assign(profile.settings, defaults);
     Object.assign(profile.bindings, keys);

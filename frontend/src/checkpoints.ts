@@ -21,7 +21,7 @@ function hydrate(target: object, data: Record<string, unknown>) {
   for (const [k, original] of Object.entries(fields(target))) {
     const value = data[k];
     if (value === undefined) {
-      if (["secrets", "called", "guardiansDown", "arena"].includes(k) || original === undefined) continue;
+      if (["secrets", "called", "guardiansDown", "arena", "noiseUntil", "noiseRadius", "mods", "tracking", "escapeAt"].includes(k) || original === undefined) continue;
       throw Error("Incomplete snapshot");
     }
     if (typeof value === "number" && !Number.isFinite(value)) throw Error("Invalid number");
@@ -79,6 +79,12 @@ export function decode(raw: string): Campaign | undefined {
     if (!Number.isInteger(c.guardiansDown) || c.guardiansDown < 0 || c.guardiansDown > 5 ||
         c.secrets.size > 5 || [...c.secrets].some(i => !Number.isInteger(i) || i < 1 || i > c.wave) ||
         [...c.kit.loaders, ...c.kit.barrels].some(w => !Object.hasOwn(WEAPONS, w))) return;
+    for (const [name,id] of c.mods) {
+      if (!Object.hasOwn(WEAPONS,name) || !["piercer","suppressor","coolant"].includes(id) ||
+          name === "lightsaber" || (id==="coolant") !== (name==="laser")) return;
+      const w = WEAPONS[name as keyof typeof WEAPONS];
+      if (id==="suppressor" && (w.pierce || w.pellets>1)) return;
+    }
     const p = c.graham;
     if (
       !(p.health > 0 && p.health <= 100) ||
@@ -99,6 +105,7 @@ export function decode(raw: string): Campaign | undefined {
         typeof id !== "string" ||
         !Number.isFinite(z.x + z.y + z.health) ||
         z.health <= 0 ||
+        (z.latched !== undefined && (z.kind !== "leech" || !Number.isFinite(z.latched))) ||
         !Object.hasOwn(monsters, z.kind ?? "walker") ||
         (z.action && !Number.isFinite(z.action.at + z.action.dx + z.action.dy + z.action.duration))
       )

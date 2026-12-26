@@ -51,7 +51,7 @@
             <div><i id="shop-arrow" aria-hidden="true"></i>Blood Shop <span id="shop-distance"></span></div>
           </aside>
           <div id="hurt-flash" hidden></div>
-          <div id="crosshair" hidden></div>
+          <div id="crosshair" hidden><span id="damage-number"></span></div>
           <div class="hud-result" data-result hidden>
             <p class="hud-kicker">OPERATION 01 / DEBRIEF</p>
             <h2 data-result-title></h2>
@@ -92,10 +92,11 @@
       <dialog id="break">
         <p class="briefing-kicker">AFTER THE SIRENS</p>
         <h2>Paused</h2>
-        <details id="field-map"><summary id="map-title"></summary><canvas id="atlas"></canvas><p id="clue"></p><small>White · You　 Gold · Objective　 Green · Blood Shop　 Red · Threat</small>
- <p>Blue armor absorbs body shots. Aim high. Interrupt pink Howlers before they call help. Green carriers leave acid.</p></details>
+        <details id="field-map"><summary id="map-title"></summary><canvas id="atlas"></canvas><select id="tracker" aria-label="Track destination"><option value="mission">Mission</option><option value="case">Hidden case</option><option value="ally">Available ally</option></select>
+        <b id="tracking"></b><p id="clue"></p><small>White · You　 Gold · Objective　 Green · Blood Shop　 ● Threat　▲ Ranged / Howler　■ Armor / Boss　○ Acid</small>
+ <p>Blue armor absorbs body shots. Aim high. Interrupt pink Howlers before they call help. Green carriers leave acid. Aim low at blue Crawlers. Watch your flanks for violet Stalkers. Shove or jump if a pink Leech grabs you.</p></details>
  <details id="intel" hidden><summary>Recovered intel</summary><p id="intel-log"></p></details>
-        <details><summary>Active perks</summary><p id="perks-list"></p></details><p id="saved"></p><button id="retry-save">Retry checkpoint</button><button id="resume">Resume</button><button class="options">Settings &amp; records</button
+        <details><summary>Radio · latest message</summary><p id="dispatch-log"></p></details><details><summary>Active perks</summary><p id="perks-list"></p></details><p id="saved"></p><button id="retry-save">Retry checkpoint</button><button id="resume">Resume</button><button class="options">Settings &amp; records</button
         ><button id="pause-mute">Toggle sound</button><button id="restart">Restart</button
         ><button id="leave">Main menu</button>
       </dialog>
@@ -117,7 +118,7 @@
         <details><summary id="award-title">Achievements</summary><p id="awards"></p></details>
         <details><summary>Career &amp; weapon mastery</summary><p id="service"></p></details>
         <div id="fields"></div>
-        <button id="restore">Restore defaults</button>
+        <button id="fullscreen">Toggle fullscreen</button><button id="tutorial-reset">Replay starter hints</button><button id="restore">Restore defaults</button>
         <p id="records"></p>
         <button id="erase">Clear records</button>
       </dialog>
@@ -165,15 +166,19 @@
         <div id="mission" hidden>
           <h2>Get Meghan home.</h2>
           <p>
-            Graham hears his girlfriend’s voice over the radio just before the line cuts out. Jeffrey Epstein has
-            taken Meghan and unleashed a zombie army to keep anyone from reaching her.
+            “Graham, keep those headphones on.” Meghan’s warning saves you from the first pulse.
+            Epstein hijacked the emergency network. His Siren triggered the Helix cultures meant to contain the outbreak.
+            The infected follow its signal. Each relay has warped one host into a guardian.
+            Meghan stole the shutdown codes, so Epstein took her to the Citadel. She needs you outside to cut the towers.
           </p>
           <p>
             Sam Elstad picks up the signal. “Restart the West Gate breaker and take down the Warden.
             Hold the South Market beacon for six seconds and watch for Bloom’s acid.
             Follow the shipment through Blackwater Docks to Project Helix. Cut power to the Citadel towers and destroy Epstein’s Siren. Look for the green $ to spend blood points on every map.”
           </p>
-          <p>Aiden Regan is keeping the van running. Find Meghan, then get to Aiden for the ride out.</p>
+          <p>Sam runs dispatch from a shielded booth. Ben guards evacuation, Doug runs triage and Louis raided the Helix flight lab.
+            The Blood Shop scans infected samples and pays bounties in BP. Even the vending machines have a job.
+            Aiden Regan drives the last shielded van. Find Meghan, then get to Aiden for the ride out.</p>
           <button data-page="menu-home">← Back</button>
         </div>
         <div id="controls" hidden>
@@ -191,7 +196,7 @@
           </p>
           <h3>Touch</h3>
           <p>
-            Move with the left stick. Push past its top edge to sprint. Swipe the right side to look or drag on Fire to aim while shooting. Pull Fire farther sideways to keep turning. Tap Aim for precision. Action buttons appear near allies, supplies and the shop. After visiting Louis, hold Fly to rise. Equip the laser and hold Fire for a continuous beam. Tap Retry after
+            Move with the left stick. Push past its top edge to sprint. Swipe the opposite side to look or drag on Fire to aim while shooting. Pull Fire farther sideways to keep turning. Tap Aim for precision. Action buttons appear near allies, supplies and the shop. After visiting Louis, hold Fly to rise. Equip the laser and hold Fire for a continuous beam. Touch aim assist and auto fire are optional and disabled in Daily. Tap Retry after
             a run. For the best experience, add the site to your home screen and play in landscape.
           </p>
           <button data-page="menu-home">← Back</button>

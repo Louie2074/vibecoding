@@ -85,7 +85,7 @@ export class Kit {
     this.rest = 0.4;
     return true;
   }
-  tick(dt: number, run: boolean, aim: boolean) {
+  tick(dt: number, run: boolean, aim: boolean, autoReload = true) {
     this.aim = aim;
     this.switching = Math.max(0, this.switching - dt);
     this.rest -= dt;
@@ -98,7 +98,7 @@ export class Kit {
         this.rest = 0.8;
       }
     } else if (this.rest <= 0) this.stamina = Math.min(4, this.stamina + dt * (this.perks.has("wind") ? 2 : 1));
-    if (!this.reloadTime) return !this.current.mag && this.reload();
+    if (!this.reloadTime) return autoReload && !this.current.mag && this.reload();
     this.reloadTime = Math.max(0, this.reloadTime - dt);
     if (this.reloadTime) return false;
     const gun = this.current,

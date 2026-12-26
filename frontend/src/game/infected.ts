@@ -9,6 +9,9 @@ const black = 0x161323,
   blood = 0x951e36,
   steel = 0x495670;
 const palettes = {
+  crawler: [0x818dc9, 0x283445, 0xa2fcff],
+  leech: [0xd8557a, 0x45112b, 0xffc48b],
+  stalker: [0x66537e, 0x231a38, 0xea95ff],
   walker: [0xb8c998, 0x314754, 0xffb132],
   runner: [0xc86356, 0x491e33, 0xff5426],
   brute: [0xad7258, 0x442d32, 0xff9d14],
@@ -154,6 +157,7 @@ export class InfectedModels {
     const seed = [...id].reduce((n, c) => (31 * n + c.charCodeAt(0)) >>> 0, 0);
     const phase = (seed % 37) * 2.4,
       side = seed % 2 ? 1 : -1;
+    const crawler = kind === "crawler", stalker = kind === "stalker", leech = kind === "leech";
     const brute = kind === "brute",
       runner = kind === "runner",
       plate = kind === "plated",
@@ -210,6 +214,16 @@ export class InfectedModels {
     const chest = part(hips, "ribs", 0, 0.07, 0, (f) => {
       f(coat, 0, 0.31, 0, 0.2, 0.61, 0.155, 1.42);
       f(skin, 0, 0.64, 0.045, 0.105, 0.23, 0.11);
+      for (const side of [-1,1]) {
+        if (crawler) for (let i=0;i<4;i++)
+          f(i%2 ? glow : bone, side*.18, .3+i*.09, -.18, .05, .12, .27, .55, side*.06);
+        if (stalker) {
+          f(black, side*.24, .57, -.08, .14, .45, .19, .5, side*.18);
+          f(glow, side*.32, .78, -.08, .035, .25, .04, .25, side*.09);
+        }
+        if (leech) for (let i=0;i<3;i++)
+          f(i===1 ? glow : blood, side*.19, .24+i*.14, .055, .105, .16, .13);
+      }
       if (plate) {
         f(steel, 0, 0.38, 0.025, 0.34, 0.5, 0.23, 1.14);
         for (let i = 0; i < 3; i++) f(0x376aaa, 0, 0.23 + i * 0.12, 0.19, 0.26 + i * 0.025, 0.105, 0.076);
@@ -234,6 +248,14 @@ export class InfectedModels {
     chest.setLocalScale(bulk, 1, 1);
     const head = part(chest, "skull", 0, 0.72, 0.085, (f) => {
       f(skin, 0, 0.13, 0.04, 0.197, 0.344, 0.17, 1.07);
+      if (leech) {
+        f(black,0,-.016,.21,.15,.26,.15);
+        for(let i=0;i<10;i++) {
+          const a=i*Math.PI/5;
+          f(bone,.112*Math.cos(a),.104*Math.sin(a),.317,.028,.055,.076);
+        }
+      }
+      if (stalker) f(cloth,0,.272,-.02,.245,.31,.204,.76);
       f(black, 0, 0.096, 0.184, 0.183, 0.108, 0.045);
       for (const s of [-1, 1]) {
         if (plate) {
@@ -419,7 +441,7 @@ export class InfectedModels {
       const resting = (state?.rest ?? 0) > t;
       const speed = Math.min(1, distance / Math.max(0.001, dt * 0.78));
       pace += (speed - pace) * (1 - Math.exp(-dt * 16));
-      walk += Math.min(distance, 0.17) * (runner ? 5.6 : brute ? 3.85 : 4.95);
+      walk += Math.min(distance, 0.17) * (crawler ? 7 : runner ? 5.6 : brute ? 3.85 : 4.95);
       const stride = pace * (1 - flinch) * (1 - dying) * (1 - load);
       const step = Math.sin(walk) * stride;
       const breath = Math.sin(t * (bomb ? 4 : 2.8) + phase);
@@ -427,8 +449,8 @@ export class InfectedModels {
       const lunge = hit * (slam ? 37 : spit ? 23 : cry ? -20 : runner ? 7 : 14);
       const slump = resting ? 16 * ease(((state?.rest ?? 0) - t) / 0.21) * (1 - flinch) * (1 - hit) : 0;
       const stagger = kind === "walker" ? Math.max(0, step * side) : 0;
-      const sway = bomb ? 10 : plate ? 2 : howl ? 8 : 5;
-      const hunch = runner ? 19 : brute ? 12 : acid ? 14 : plate ? 2 : 6;
+      const sway = stalker ? 17 : crawler ? 11 : bomb ? 10 : plate ? 2 : howl ? 8 : 5;
+      const hunch = crawler ? 38 : stalker ? 16 : leech ? 14 + load * 12 : runner ? 19 : brute ? 12 : acid ? 14 : plate ? 2 : 6;
       const tremor = howl && !reduced ? Math.sin(t * 32) * load * 7 : 0;
       const hipY = 0.829 - (runner ? 0.084 : 0.052) * step * step - 0.084 * load - 0.065 * hit;
       shadow.setLocalScale(1 - sink, 1, 1 - sink);
@@ -475,7 +497,7 @@ export class InfectedModels {
                 : active
                   ? 31 * load + 94 * swing
                   : -19 * load + 25 * swing;
-        const pump = swingLeg * (runner ? 49 : bomb ? 9 : 19) * (1 - hit);
+        const pump = swingLeg * (crawler ? 56 : leech ? 34 : runner ? 49 : bomb ? 9 : 19) * (1 - hit);
         const guard =
           (1 - load - hit) * (kind === "walker" && active ? 44 : plate && !active ? 52 : acid ? 17 : 0);
         arm.setLocalEulerAngles(

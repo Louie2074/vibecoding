@@ -1030,3 +1030,20 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
 }
 #service,#awards,#perks-list {white-space:pre-line;font-size:13px;line-height:1.65} #options summary,#break summary {padding:8px;color:#8ce7c9;cursor:pointer}
 #arena:not([hidden]) {display:block;width:100%;background:#102433;color:white;padding:8px;border:1px solid #497181;border-radius:8px}
+#fields {display:block}
+#fields details {border-bottom:1px solid #ffffff20;padding:4px 0}
+#fields label {font-size:14px}
+#fields input[type=range] {max-width:38%}
+#options form {z-index:2;background:#10222d}
+#damage-number {position:absolute;left:36px;top:-12px;color:#ffe3a3;font:bold 16px monospace;text-shadow:0 1px 3px black;white-space:nowrap}
+.touch-stick {width:calc(var(--stick) * var(--move-size,1))}
+.touch-mode #touch-ui [data-fire] {transform-origin:bottom right;transform:scale(var(--fire-size,1))}
+#touch-ui.southpaw [data-turn] {inset:0 35% 0 0}
+#touch-ui.southpaw [data-move] {left:auto;right:var(--edge)}
+.touch-mode #touch-ui.southpaw [data-fire] {right:auto;left:var(--edge);transform-origin:bottom left}
+.touch-mode #touch-ui.southpaw [data-jump] {right:auto;left:calc(var(--edge) + clamp(84px,24dvh,112px) * var(--fire-size,1) + 12px)}
+@media(orientation:portrait) {
+  .touch-mode #touch-ui.southpaw [data-jump] {left:var(--edge)}
+  .touch-mode #touch-ui.southpaw [data-pickup] {right:12px;left:auto}
+}
+#shop #catalog h3 {grid-column:1/-1;font:700 13px/1.45 system-ui;color:#81eac8;margin:8px 0 2px} #shop #catalog h3:first-child + button{grid-column:1/-1} #catalog button small {overflow-wrap:anywhere} #tracker {padding:6px;background:#102533;color:white} #tracking {font-size:13px}

@@ -158,6 +158,18 @@ class Game {
     map.width = source.width;
     map.height = source.height;
     map.getContext("2d")!.drawImage(source, 0, 0);
+    const tracker = el("tracker") as HTMLSelectElement;
+    tracker.hidden = c.stage === "rescue" || c.stage === "extract";
+    tracker.options[1].disabled = !c.deadDrop;
+    tracker.value = c.tracking;
+    tracker.onchange = () => {
+      c.tracking = tracker.value;
+      this.minimap.draw(c);
+      map.getContext("2d")!.drawImage(source,0,0);
+      el("tracking").textContent = c.destination?.label ?? "Clear remaining threats";
+    };
+    el("tracking").textContent = c.destination?.label ?? "Clear remaining threats";
+    el("dispatch-log").textContent = c.dispatch;
     el("clue").textContent = story ? (c.deadDrop?.hint ?? "Hidden case recovered") : "";
     el("map-title").textContent = story
       ? c.district.name +
@@ -171,8 +183,8 @@ class Game {
                 ? "Meet Aiden"
                 : "Find Meghan"))
       : "Wave " + c.wave + " · " + c.modifier;
-    el("intel").hidden = !story || !this.campaign.intel.size;
-    el("intel-log").textContent = [...this.campaign.intel.values()].join("\n");
+    el("intel").hidden = !story;
+    el("intel-log").textContent = c.intel.size + "/5 reports · " + c.secrets.size + "/5 cases · " + (c.secrets.size+c.intel.size)*10 + "%\n" + [...c.intel.values()].join("\n");
     el("retry-save").hidden = !story || loadRun("retry")?.seed !== c.seed;
     el("restart").textContent = story ? "Restart mission" : "Restart";
     el("leave").textContent = story ? "Save & return to menu" : "Main menu";
@@ -224,20 +236,39 @@ class Game {
           : "Purchases equip immediately.";
       const list = el("catalog");
       list.replaceChildren();
-      for (const item of [...c.stock.slice(0, 1), ...c.equipment, ...c.stock.slice(1)]) {
+      const [upgrade,...weapons] = c.stock;
+      const gear = c.equipment;
+      const groups = [
+        ["Weapons",weapons.filter(i=>i.cost && i.locked!=="Owned")],
+        ["Owned & stored",weapons.filter(i=>!i.cost || i.locked==="Owned")],
+        ["Ammunition",gear.filter(i=>["refill","charge"].includes(i.id))],
+        ["Armor & medical",gear.filter(i=>["plates","trauma"].includes(i.id))],
+        ["Attachments",gear.filter(i=>!["refill","charge","plates","trauma"].includes(i.id))],
+      ] as const;
+      const current = c.graham.weaponType;
+      const header = (text:string) => {
+        const h = document.createElement("h3");
+        h.textContent = text;
+        list.append(h);
+      };
+      header("Equipped · "+current.toUpperCase()+" · "+c.gunCard(current));
+      const add = (item:typeof upgrade) => {
         const button = document.createElement("button");
         const title = document.createElement("strong"),
           detail = document.createElement("small"),
           price = document.createElement("span");
         title.textContent = item.title;
-        if (item.id !== "upgrade" && !c.equipment.some((i) => i.id === item.id))
+        const weapon = weapons.includes(item);
+        if (weapon)
           button.style.borderLeft = "3px solid #" + weaponStats(item.id).color.toString(16).padStart(6, "0");
-        detail.textContent = item.detail;
+        detail.textContent = item.detail + (weapon ? " · " + c.gunCard(item.id) : "") +
+          (!item.locked && c.bloodPoints < item.cost ? " · Need " + (item.cost-c.bloodPoints) + " BP more" : "");
         price.textContent = item.locked || (item.cost ? item.cost + " BP" : "Equip");
         button.append(title, detail, price);
         button.disabled = !!item.locked || c.bloodPoints < item.cost;
         button.onclick = () => {
           if (c.buy(item.id)) {
+            this.audio.cue("reward");
             trackMastery(c);
             this.persist(true);
             draw(item.title + (item.cost ? " · −" + item.cost + " BP" : " equipped"));
@@ -245,6 +276,11 @@ class Game {
           }
         };
         list.append(button);
+      };
+      add(upgrade);
+      for(const [title,items] of groups) if(items.length) {
+        header(title);
+        items.forEach(add);
       }
     };
     draw();
@@ -270,7 +306,12 @@ class Game {
     el("next-district").textContent = story
       ? "Level " + c.wave + " / " + c.district.name
       : "Wave " + c.wave + " · " + c.modifier;
-    el("level-brief").textContent = story ? c.district.brief : "Choose an upgrade to continue.";
+    el("level-brief").textContent = story ? [
+      "Ben: Gate’s open. Doug needs us at the market.",
+      "Doug: Bloom’s dead. Trace those samples back to the docks.",
+      "Crew: Hook’s down! We found a way into Helix.",
+      "Meghan: The Mimic is gone. I can cut the backup line."
+    ][c.wave-2] + " " + c.district.brief : "Choose an upgrade to continue.";
     el("level-unlock").textContent = newGear ? "New in the shop · " + names : "";
     if (story && newGear) {
       profile.campaignTier = c.wave;
@@ -624,6 +665,7 @@ class Game {
     this.stepTime = 0;
     this.shotFlash = 0;
     this.hitFlash = 0;
+    el("damage-number").textContent = "";
     this.hurtFlash = 0;
     this.lastHealth = this.campaign.graham.health;
     this.hurt.hidden = true;
@@ -662,11 +704,13 @@ class Game {
       this.audio.effect("slash", this.backhand ? 1.12 : 0.96);
     }
     this.recoil =
-      blade || laser || cfg.reduced ? 0 : Math.min(0.05, this.recoil + (this.campaign.kit.aim ? 0.008 : 0.018));
+      blade || laser || cfg.reduced ? 0 : Math.min(0.05, this.recoil + (cfg.shake/100) * (this.campaign.kit.aim ? 0.008 : 0.018));
     this.crosshair.dataset.marker = shot.kill ? "×" : shot.critical ? "!" : "";
     this.shotFlash = blade || laser ? 0 : 0.09;
     if (shot.hit) {
       this.hitFlash = 0.16;
+      if (cfg.feedback) el("damage-number").textContent =
+        (shot.critical ? "◆ " : "") + String(+shot.impacts.reduce((total,h) => total+h.damage,0).toFixed(2));
       if (!laser || shot.kill)
         this.audio.effect(blade ? "strike" : "impact", shot.kill ? 0.8 : shot.critical ? 1.45 : 1);
     }
@@ -869,7 +913,13 @@ class Game {
       setLayout(cfg.controls === "Auto" ? this.touchLayout : cfg.controls === "Touch");
       if (!cfg.blood || cfg.reduced) this.resetEffects();
       document.documentElement.classList.toggle("contrast", cfg.highContrast);
-      this.audio.mix(cfg.music, cfg.effects);
+      this.audio.mix(cfg);
+      const touch = el("touch-ui");
+      touch.style.setProperty("--move-size",String(cfg.touchSize/100));
+      touch.style.setProperty("--fire-size",String(cfg.fireSize/100));
+      touch.style.opacity = String(cfg.opacity/100);
+      touch.classList.toggle("southpaw",cfg.leftHand);
+      this.crosshair.style.transform = "translate(-50%, -50%) scale(" + cfg.reticle/100 + ")";
       sun.light!.castShadows = cfg.quality !== "Low";
       sun.light!.shadowResolution = cfg.quality === "High" ? 2048 : 1024;
       this.app.graphicsDevice.maxPixelRatio =
@@ -927,7 +977,7 @@ class Game {
     const p = this.campaign.graham;
     const { yaw, pitch } = aimDelta(
       dx,
-      dy,
+      dy * cfg.vertical / 100,
       cfg.sensitivity * (this.aim ? cfg.zoomSpeed / 50 : 1),
       this.aim,
       cfg.invert,
@@ -970,12 +1020,13 @@ class Game {
     const delta = Math.min(deltaMs, 0.05);
     this.shotFlash = Math.max(0, this.shotFlash - delta);
     this.hitFlash = Math.max(0, this.hitFlash - delta);
+    if (!this.hitFlash && el("damage-number").textContent) el("damage-number").textContent = "";
     this.hurtFlash = Math.max(0, this.hurtFlash - delta);
     if (cfg.edgeTurn && this.touch.steering) this.swipe(this.touch.steering * delta * 335, 0);
     this.stepTime += delta;
     const enemies = this.campaign.zombies.size;
     while (this.stepTime >= MOVEMENT_STEP) {
-      this.campaign.advance(this.readInput());
+      this.campaign.advance(this.readInput(),cfg.autoReload,cfg.autoAmmo);
       this.jumpRequested = false;
       this.stepTime -= MOVEMENT_STEP;
     }
@@ -987,7 +1038,16 @@ class Game {
       this.audio.effect("impact", 0.65);
     }
     this.lastHealth = this.campaign.graham.health;
-    if (this.pointerFiring || this.touch.firing) this.fire();
+    let automatic = false;
+    if (this.touchLayout && (cfg.assist || cfg.autoFire) && this.campaign.mode !== "Daily") {
+      const deltaAngle = this.campaign.aimTarget();
+      if (deltaAngle !== undefined) {
+        if (cfg.assist && (this.aim || this.touch.firing))
+          this.campaign.graham.angle += deltaAngle*(1-Math.exp(-delta*6));
+        automatic = cfg.autoFire && Math.abs(deltaAngle) < .035 && !this.campaign.kit.reloadTime;
+      }
+    }
+    if (automatic || this.pointerFiring || this.touch.firing) this.fire();
     for (const cue of this.campaign.events.splice(0))
       if (cue !== "reload" || !customArm(this.campaign.graham.weaponType)) this.audio.cue(cue);
     this.audio.setMusic(
@@ -1192,7 +1252,7 @@ class Game {
       this.saberAge = 1;
     }
     this.viewmodel.show(this.campaign.graham.weaponType);
-    const holding = (this.pointerFiring || this.touch.firing) && this.campaign.graham.health > 0;
+    const holding = (this.pointerFiring || this.touch.firing || this.campaign.firingLaser) && this.campaign.graham.health > 0;
     const beaming = holding && this.campaign.firingLaser;
     this.viewmodel.setBeam(beaming);
     this.audio.beam(beaming);
@@ -1248,12 +1308,12 @@ class Game {
           ? gun.mag + "/" + (Number.isFinite(gun.reserve) ? gun.reserve : "∞")
           : "MELEE";
     const info = k.reloadTime ? "RELOAD " + Math.floor((1 - k.reloadTime / k.duration) * 100) + "%" : ammo;
-    const destination = stage === "rescue" ? MEGHAN : stage === "extract" ? ALLIES.aiden : c.mission;
+    const destination = c.destination;
     const path = missionRoute(c);
     const turn = path?.target ?? destination;
     const bearing = turn ? Math.atan2(turn.y - graham.y, turn.x - graham.x) - graham.angle : 0;
     const waypoint = destination
-      ? (c.mission ? c.mission.label : stage === "rescue" ? "Meghan" : "Van") +
+      ? destination.label +
         " · " +
         (path?.points.length || Math.ceil(Math.hypot(destination.x - graham.x, destination.y - graham.y))) +
         " m"
@@ -1328,7 +1388,7 @@ class Game {
                 : "Dodge the acid spray"
           : ["Strafe the salvo", "Sidestep the ram", "Jump the pulse", "Jump between shots"][c.phase - 1],
       rescue: "RESCUE MEGHAN  /  GREEN MARKER",
-      extract: "MEET AIDEN AT THE VAN",
+      extract: "AIDEN’S VAN" + (c.escapeAt ? " · " + Math.ceil(c.escapeAt-c.clock)+"s" : ""),
       cleared: "EXTRACTED",
       overrun: "GRAHAM IS DOWN",
     }[stage];
@@ -1391,7 +1451,9 @@ class Game {
       this.campaign.mode.toUpperCase() + " / DEBRIEF";
     if (this.campaign.mode !== "Campaign")
       document.querySelector("[data-result-title]")!.textContent = "WAVE " + this.campaign.wave + " REACHED";
-    document.querySelector("[data-result-details]")!.textContent = record(this.campaign);
+    document.querySelector("[data-result-details]")!.textContent =
+      (won ? "Meghan uploads the evidence as Aiden clears the runway. For once, the radio is quiet.\n" :
+        this.campaign.dispatch==="Runway collapsed" ? "Runway collapsed · Retry the escape checkpoint.\n" : "") + record(this.campaign);
   }
 }
 

@@ -17,7 +17,7 @@ export function shopRoute(world: Campaign["world"], player: { x: number; y: numb
 }
 let last: { world: Campaign["world"]; cell: number; path: Int16Array } | undefined;
 export function missionRoute(c: Campaign) {
-  const destination = c.stage === "rescue" ? MEGHAN : c.stage === "extract" ? ALLIES.aiden : c.mission;
+  const destination = c.destination;
   if (!destination) return;
   const cell = cityCell(destination);
   if (!last || last.world !== c.world || last.cell !== cell)
@@ -160,6 +160,12 @@ export class Minimap {
     }
     const boss = campaign.zombies.get(campaign.guardian.id);
     ctx.fillStyle = "#ff7a3a";
+    for(const pool of campaign.pools) {
+      ctx.strokeStyle="#eeff56";
+      ctx.beginPath();
+      ctx.arc(pool.x*SCALE,pool.y*SCALE,1.15*SCALE,0,Math.PI*2);
+      ctx.stroke();
+    }
     for (const shot of campaign.projectiles) {
       ctx.beginPath();
       ctx.arc(shot.x * SCALE, shot.y * SCALE, 1.8, 0, Math.PI * 2);
@@ -183,7 +189,15 @@ export class Minimap {
     for (const z of campaign.zombies.values()) {
       const elite = z === boss;
       ctx.beginPath();
-      ctx.arc(z.x * SCALE, z.y * SCALE, elite ? 5 : 3.3, 0, 2 * Math.PI);
+      if (elite || z.kind === "plated") {
+        const r = elite ? 6 : 3.5;
+        ctx.rect(z.x*SCALE-r,z.y*SCALE-r,r*2,r*2);
+      } else if (z.kind === "spitter" || z.kind === "howler") {
+        ctx.moveTo(z.x*SCALE,z.y*SCALE-5);
+        ctx.lineTo(z.x*SCALE+4,z.y*SCALE+3);
+        ctx.lineTo(z.x*SCALE-4,z.y*SCALE+3);
+        ctx.closePath();
+      } else ctx.arc(z.x * SCALE, z.y * SCALE, 3.3, 0, 2 * Math.PI);
       ctx.strokeStyle = elite ? "#ffe39b" : "#350716";
       ctx.lineWidth = 1.6;
       ctx.fillStyle = elite ? "#ff2377" : "#ff505a";

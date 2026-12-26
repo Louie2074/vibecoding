@@ -5,6 +5,24 @@ export const defaults = {
   controls: "Auto",
   quality: "Medium",
   sensitivity: 100,
+  vertical: 100,
+  touchSize: 100,
+  fireSize: 100,
+  opacity: 100,
+  leftHand: false,
+  assist: false,
+  autoFire: false,
+  autoAmmo: false,
+  autoReload: true,
+  feedback: false,
+  reticle: 100,
+  shake: 100,
+  master: 100,
+  weapons: 100,
+  enemies: 100,
+  environment: 100,
+  radio: 100,
+  interface: 100,
   touchSprint: true,
   edgeTurn: true,
   zoomSpeed: 50,
@@ -18,6 +36,14 @@ export const defaults = {
   music: 75,
   effects: 90,
 };
+export function limits(key: string): [number, number] {
+  if (key === "fov") return [55,95];
+  if (key === "sensitivity" || key === "vertical") return [10,250];
+  if (key === "zoomSpeed") return [10,100];
+  if (key === "touchSize" || key === "fireSize") return [80,115];
+  if (key === "reticle") return [60,165];
+  return [key === "opacity" ? 35 : 0,100];
+}
 export const keys: Record<string, string> = {
   Forward: "KeyW",
   Back: "KeyS",
@@ -56,8 +82,7 @@ export function readProfile(raw: string) {
       if (
         typeof n === "number" &&
         (!Number.isFinite(n) ||
-          n < (k === "fov" ? 55 : k === "sensitivity" || k === "zoomSpeed" ? 10 : 0) ||
-          n > (k === "fov" ? 95 : k === "sensitivity" ? 250 : 100))
+          n < limits(k)[0] || n > limits(k)[1])
       )
         continue;
       if (typeof n === "string" && !options[k]?.includes(n)) continue;

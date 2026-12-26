@@ -119,21 +119,34 @@ export class WeaponAudio {
     this.syncMusic();
     this.syncBeam();
   }
-  mix(music: number, effects: number) {
-    this.musicGain = music / 100;
-    this.effectsGain = effects / 100;
+  private enemyGain = 1;
+  private radioGain = 1;
+  private stepGain = 1;
+  private uiGain = 1;
+  mix(cfg: typeof import("../profile").defaults) {
+    this.musicGain = cfg.music * cfg.master / 10000;
+    const scale = cfg.master * cfg.effects / 1000000;
+    this.effectsGain = cfg.weapons * scale;
+    this.enemyGain = cfg.enemies * scale;
+    this.radioGain = cfg.radio * scale;
+    this.stepGain = cfg.environment * scale;
+    this.uiGain = cfg.interface * scale;
     this.syncMusic();
     this.syncBeam();
   }
   cue(name: string) {
+    if (name === "leech") return this.effect("growl", 2.1);
+    if (name === "stalker") return this.effect("growl", .58);
+    if (name === "crawler") return this.effect("growl", 1.14);
     if (name === "swipe") return this.effect("growl", 1.6);
     if (name === "counter") return this.effect("strike", 1.26);
     if (name === "shove") return this.effect("impact", 0.8);
     if (name === "miss") return this.effect("slash", 0.74);
     if (name === "danger") return this.effect("growl", 1.3);
-    if (name === "reward") return this.effect("radio");
+    if (name === "reward") return this.effect("radio",1.28,this.uiGain);
     const ctx = this.app.soundManager?.context;
-    if (!ctx || !this.effectsGain || this.muted || this.paused || document.hidden) return;
+    const level = name === "reload" ? this.effectsGain : name === "step" || name === "land" ? this.stepGain : this.enemyGain;
+    if (!ctx || !level || this.muted || this.paused || document.hidden) return;
     if (
       name.startsWith("dredger-") ||
       name.startsWith("mimic-") ||
@@ -144,8 +157,8 @@ export class WeaponAudio {
       return guardianSound(
         ctx,
         name,
-        name.endsWith("-fall") ? ctx.destination : this.effectBus(ctx),
-        name.endsWith("-fall") ? this.effectsGain : 1,
+        ctx.destination,
+        level,
       );
     const osc = ctx.createOscillator(),
       gain = ctx.createGain();
@@ -153,7 +166,7 @@ export class WeaponAudio {
     osc.type = name === "reload" ? "triangle" : "sine";
     osc.frequency.setValueAtTime(name === "reload" ? 1400 : name === "step" ? 105 : 160, start);
     osc.frequency.exponentialRampToValueAtTime(45, start + 0.09);
-    gain.gain.setValueAtTime(this.effectsGain * (name === "land" ? 0.14 : 0.055), start);
+    gain.gain.setValueAtTime(level * (name === "land" ? 0.14 : 0.055), start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -224,10 +237,10 @@ export class WeaponAudio {
     }
   }
 
-  effect(name: keyof typeof EFFECTS, pitch = 1) {
+  effect(name: keyof typeof EFFECTS, pitch = 1, level = name === "radio" ? this.radioGain : name === "growl" ? this.enemyGain : this.effectsGain) {
     const slot = this.source.sound?.slot(name);
     if (!slot || this.muted || document.hidden) return;
-    slot.volume = EFFECTS[name] * this.effectsGain;
+    slot.volume = EFFECTS[name] * level;
     slot.pitch = pitch;
     slot.play();
   }
