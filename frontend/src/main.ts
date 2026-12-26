@@ -1,3 +1,4 @@
+import { InfectedModels } from "./game/infected";
 import { encode, decode, storeRun, loadRun, clearRun } from "./checkpoints";
 import { buildGuardian } from "./game/guardians";
 import { customArm } from "./game/armory";
@@ -17,7 +18,6 @@ import {
   DEVICETYPE_WEBGL2,
   DEVICETYPE_WEBGPU,
   Entity,
-  StandardMaterial,
   FILLMODE_NONE,
   FOG_LINEAR,
   LightComponentSystem,
@@ -38,15 +38,7 @@ import { CombatHud } from "./scenes/CombatHud";
 import { WeaponAudio } from "./scenes/WeaponAudio";
 import { shortestAngle, smoothPose } from "./scenes/smoothPose";
 import { acceptsMouseCombat, aimDelta, TouchControls } from "./touchControls";
-import {
-  ZOMBIE_SCALE,
-  createBossShot,
-  createPerson,
-  groundedY,
-  loadCharacters,
-  zombieId,
-  type CharacterId,
-} from "./game/actors";
+import { createBossShot, createPerson, groundedY, loadCharacters, type CharacterId } from "./game/actors";
 import { buildCity } from "./game/city";
 import { Minimap, missionRoute } from "./game/minimap";
 import { loadViewmodels, Viewmodel } from "./game/viewmodel";
@@ -105,6 +97,8 @@ class Game {
   private readonly pickups = new Map<string, Entity>();
   private readonly bossShots: Entity[] = [];
   private readonly acidShots: Entity[] = [];
+  private infectedModels?: InfectedModels;
+  private rigs = new WeakMap<Entity, ReturnType<InfectedModels["create"]>>();
   private readonly zombiePoses = new WeakMap<object, { x: number; y: number; angle: number }>();
   private readonly briefing = document.querySelector<HTMLDialogElement>("#briefing")!;
   private touchLayout = matchMedia("(pointer: coarse)").matches;
@@ -181,7 +175,6 @@ class Game {
   }
   private freeze() {
     this.mode = "paused";
-    for (const [id, e] of this.people) if (id.startsWith("zombie-") && e.anim) e.anim.playing = false;
     this.campaign.paused = true;
     this.stepTime = 0;
     this.clearInput();
@@ -191,7 +184,6 @@ class Game {
   private resume() {
     this.campaign.paused = false;
     this.mode = "playing";
-    for (const [id, e] of this.people) if (id.startsWith("zombie-") && e.anim) e.anim.playing = true;
     this.clearInput();
     this.audio.pause(false);
     void this.captureMouse();
@@ -1064,18 +1056,16 @@ class Game {
         }
         if (!this.fallen.has(id)) {
           this.fallen.set(id, this.campaign.clock + 1.2);
-          if (entity.anim) {
-            entity.anim.speed = 2.25;
-            entity.anim.baseLayer!.transition("death", 0.05);
-          }
         }
+        this.rigs.get(entity)?.animate(this.campaign.clock);
         if (this.campaign.clock < this.fallen.get(id)!) continue;
         this.fallen.delete(id);
         entity.destroy();
         this.people.delete(id);
       }
     for (const [id, zombie] of this.campaign.zombies) {
-      const pose = smoothPose(this.zombiePoses.get(zombie), { x: zombie.x, y: zombie.y, angle: 0 }, delta);
+      const last = this.zombiePoses.get(zombie);
+      const pose = smoothPose(last, { x: zombie.x, y: zombie.y, angle: 0 }, delta);
       this.zombiePoses.set(zombie, pose);
       const boss = id === EPSTEIN.id;
       if (zombie.elite || boss) {
@@ -1097,69 +1087,37 @@ class Game {
         animate(this.campaign.clock, a, zombie.health <= this.campaign.guardian.health / 2, this.campaign.phase);
         continue;
       }
-      const entity = this.person(
-        id,
-        zombie.kind === "runner"
-          ? "zombie-a"
-          : zombie.kind === "brute"
-            ? "zombie-b"
-            : zombie.kind === "spitter"
-              ? "zombie-c"
-              : zombieId(id),
+      const existing = this.people.get(id);
+      let rig = existing && this.rigs.get(existing);
+      if (!rig) {
+        const kind = zombie.kind ?? "walker";
+        this.infectedModels ??= new InfectedModels(this.app);
+        rig = this.infectedModels.create(
+          kind === "dredger" || kind === "mimic" || kind === "boss" ? "walker" : kind,
+          id,
+        );
+        this.people.set(id, rig.root);
+        this.rigs.set(rig.root, rig);
+      }
+      const { root } = rig;
+      root.enabled = true;
+      root.setPosition(pose.x, 0, pose.y);
+      const a = zombie.action;
+      const dx = a?.dx ?? this.campaign.graham.x - pose.x,
+        dy = a?.dy ?? this.campaign.graham.y - pose.y;
+      const yaw = Math.atan2(dx, dy);
+      pose.angle =
+        last && delta > 0
+          ? last.angle + shortestAngle(yaw - last.angle) * (1 - Math.exp(-delta * (a ? 28 : 13)))
+          : yaw;
+      root.setEulerAngles(0, (pose.angle * 180) / Math.PI, 0);
+      rig.animate(
+        this.campaign.clock,
+        zombie,
+        last ? Math.hypot(pose.x - last.x, pose.y - last.y) : 0,
+        delta,
+        cfg.reduced,
       );
-      const shape = monsterSize(zombie.kind ?? "walker", zombie.elite);
-      const height = shape.height;
-      const scale = ZOMBIE_SCALE[entity.name] ?? 1;
-      // Preserve the horizontal footprint of the original meshes in narrow doorways.
-      const width = (entity.name === "zombie-b" ? 0.5 : 0.56) * shape.width;
-      entity.setLocalScale(width, scale * height, width);
-      this.placePerson(entity, pose.x, pose.y);
-      if (zombie.kind === "volatile" || zombie.kind === "plated" || zombie.kind === "howler") {
-        const plated = zombie.kind === "plated",
-          alarm = zombie.kind === "howler";
-        let badge = entity.findByName("mutation") as Entity;
-        if (!badge) {
-          badge = new Entity("mutation");
-          entity.addChild(badge);
-          const mat = new StandardMaterial();
-          mat.emissive = new Color().fromString(plated ? "#689fcb" : alarm ? "#ff407c" : "#aaff22");
-          mat.update();
-          badge.addComponent("render", {
-            type: plated ? "box" : alarm ? "cylinder" : "sphere",
-            material: mat,
-            castShadows: false,
-          });
-          badge.once("destroy", () => mat.destroy());
-        }
-        badge.setPosition(pose.x, (alarm ? 2.2 : 1.25) * shape.height, pose.y);
-        const size =
-          alarm && zombie.action?.duration === 1.55 ? 0.8 + 0.2 * Math.sin(this.campaign.clock * 20) : 0.52;
-        badge.setLocalScale(size / width, (alarm ? 0.11 : 0.48) / (scale * height), size / width);
-      }
-      if (entity.anim) {
-        const a = zombie.action;
-        if (a) {
-          entity.lookAt(pose.x + a.dx, entity.getPosition().y, pose.y + a.dy);
-          entity.rotate(0, 180, 0);
-        }
-        const state = a
-          ? "attack"
-          : (zombie.flinch ?? 0) > this.campaign.clock
-            ? "hurt"
-            : (zombie.rest ?? 0) > this.campaign.clock
-              ? "idle"
-              : "walk";
-        const layer = entity.anim.baseLayer!;
-        if (layer.activeState !== state) layer.transition(state, 0.055);
-        entity.anim.speed = a
-          ? (entity.name === "zombie-b" ? 0.5 : 0.75) / a.duration
-          : state === "hurt"
-            ? 2
-            : zombie.kind === "runner"
-              ? 2
-              : 1;
-      }
-      entity.setPosition(pose.x, groundedY(entity) * height, pose.y);
     }
     this.orbs.forEach((e) => (e.enabled = false));
     this.campaign.bloodDrops.forEach((d, i) => {

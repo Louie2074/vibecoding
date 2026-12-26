@@ -1,26 +1,9 @@
 import { BoundingBox, Color, Entity, StandardMaterial, type AppBase, type ContainerResource } from "playcanvas";
 import { loadContainer } from "./assets";
 
-export const CHARACTER_IDS = [
-  "graham",
-  "meghan",
-  "ben",
-  "doug",
-  "louis",
-  "aiden",
-  "epstein",
-  "zombie-a",
-  "zombie-b",
-  "zombie-c",
-] as const;
+export const CHARACTER_IDS = ["graham", "meghan", "ben", "doug", "louis", "aiden", "epstein"] as const;
 
 export type CharacterId = (typeof CHARACTER_IDS)[number];
-
-export const ZOMBIE_SCALE: Record<string, number> = {
-  "zombie-a": 0.68,
-  "zombie-b": 0.75,
-  "zombie-c": 0.66,
-};
 
 export async function loadCharacters(app: AppBase) {
   const entries = await Promise.all(
@@ -65,25 +48,9 @@ export function createPerson(
   const model = models[id];
   const entity = model.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
   entity.name = id;
-  const scale = options.scale ?? ZOMBIE_SCALE[id] ?? (id === "epstein" ? 1.12 : 1);
+  const scale = options.scale ?? (id === "epstein" ? 1.12 : 1);
   entity.setLocalScale(scale, scale, scale);
-  if (id.startsWith("zombie-")) {
-    entity.addComponent("anim", { activate: true });
-    const layer = entity.anim!.addLayer("base")!;
-    for (const [state, pattern] of Object.entries({
-      walk: /[|]walk$/i,
-      attack: /(punch|attack)$/i,
-      hurt: /hit/i,
-      death: /(death|defeat)$/i,
-      idle: /[|]idle$/i,
-    })) {
-      const clip = model.animations.find(
-        (a) => pattern.test(a.resource?.name ?? "") || pattern.test(a.name),
-      )?.resource;
-      if (clip) layer.assignAnimation(state, clip, 1, state === "walk" || state === "idle");
-    }
-    layer.play("walk");
-  } else playIdle(entity, model);
+  playIdle(entity, model);
   paintCharacter(entity);
   app.root.addChild(entity);
   offsets.set(entity, groundOffset(entity));
@@ -127,10 +94,4 @@ export function createBossShot(app: AppBase, blood = false, acid = false) {
   entity.setLocalScale(0.42, 0.42, 0.42);
   app.root.addChild(entity);
   return entity;
-}
-
-export function zombieId(id: string): CharacterId {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) hash = (hash + id.charCodeAt(i) * (i + 1)) % 997;
-  return (["zombie-a", "zombie-b", "zombie-c"] as const)[hash % 3];
 }

@@ -12,3 +12,9 @@
 - Added a fourth Siren phase and crossfading boss music. Sound generated the original instrumental track in frontend/public/audio/overdrive.mp3.
 - Added pause maps, walkable objective guidance, hidden cases, a Treasure hunter badge and four unlockable starting skills.
 - Added campaign file transfer and validation. Previous local saves remain compatible.
+
+## Infected redesign
+
+- Replaced the three shared horde models with seven articulated designs and three Walker outfits. Guardian models and enemy stats are unchanged.
+- Zombies turn into their attacks, plant their feet, recoil when staggered and collapse on death. Attack poses use the simulation clock, including after Continue.
+- Body parts share cached geometry. The game no longer downloads the three old zombie GLBs at startup.

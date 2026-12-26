@@ -74,6 +74,10 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 
 ### Field guide
 
+![Walker, Runner, Brute, Plated, Howler, Volatile and Spitter, left to right](docs/infected.jpg)
+
+The Runner crouches before charging. The Brute raises both fists before a slam. Watch the Howler’s pink fan and the Spitter’s turquoise throat expand as they prepare their attacks.
+
 The dotted gold line follows a walkable route to your objective. The green line leads to the Blood Shop. Open **Pause → Map** for the full map, current assignment, enemy tips and a clue to a hidden case. Each mission has one case containing 40 BP and six shock rounds. Recover all five in a campaign for Treasure hunter.
 
 - Blue armor halves body-shot damage. Aim for the head or use melee.
