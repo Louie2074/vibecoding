@@ -79,6 +79,7 @@ export class TouchControls {
   private readonly move: Stick;
   private readonly turn: Stick;
   private firingPointer?: number;
+  private jumpPointer?: number;
 
   constructor(actions: Actions) {
     const { signal } = this.events;
@@ -89,11 +90,18 @@ export class TouchControls {
     this.switchButton.addEventListener("click", actions.switchWeapon, { signal });
     this.jumpButton.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || this.jumpButton.disabled) return;
+      this.jumpPointer = event.pointerId;
+      this.jumpButton.setPointerCapture(event.pointerId);
       actions.jump();
     }, { signal });
     this.jumpButton.addEventListener("click", (event) => {
       if (event.detail === 0) actions.jump();
     }, { signal });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+      this.jumpButton.addEventListener(type, (event) => {
+        if (event.pointerId === this.jumpPointer) this.stopJump();
+      }, { signal });
+    }
     this.fireButton.addEventListener("pointerdown", (event) => {
       if (this.firingPointer !== undefined || event.button !== 0) return;
       this.firingPointer = event.pointerId;
@@ -124,13 +132,17 @@ export class TouchControls {
     return this.firingPointer !== undefined;
   }
 
+  get jumping() {
+    return this.jumpPointer !== undefined;
+  }
+
   setPhase(phase: Phase) {
     this.reset();
     this.shell.dataset.phase = phase;
     for (const panel of this.phases) panel.hidden = panel.dataset.phasePanel !== phase;
   }
 
-  updateCombat(text: string, alive: boolean, action?: string, canSwitch = false) {
+  updateCombat(text: string, alive: boolean, action?: string, canSwitch = false, flying = false) {
     const status = alive ? text : "Graham is down.";
     if (this.status.textContent !== status) this.status.textContent = status;
     const label = action ?? "Interact";
@@ -140,12 +152,15 @@ export class TouchControls {
     if (!alive) this.reset();
     this.fireButton.disabled = !alive;
     this.jumpButton.disabled = !alive;
+    const jumpLabel = flying ? "Fly" : "Jump";
+    if (this.jumpButton.textContent !== jumpLabel) this.jumpButton.textContent = jumpLabel;
   }
 
   reset() {
     this.move.reset();
     this.turn.reset();
     this.stopFire();
+    this.stopJump();
   }
 
   destroy() {
@@ -159,6 +174,14 @@ export class TouchControls {
     this.firingPointer = undefined;
     if (pointer !== undefined && this.fireButton.hasPointerCapture(pointer)) {
       this.fireButton.releasePointerCapture(pointer);
+    }
+  }
+
+  private stopJump() {
+    const pointer = this.jumpPointer;
+    this.jumpPointer = undefined;
+    if (pointer !== undefined && this.jumpButton.hasPointerCapture(pointer)) {
+      this.jumpButton.releasePointerCapture(pointer);
     }
   }
 }

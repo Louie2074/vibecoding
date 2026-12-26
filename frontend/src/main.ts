@@ -27,7 +27,7 @@ import {
 } from "playcanvas";
 import { MEGHAN } from "../../shared/campaign";
 import { EPSTEIN } from "../../shared/enemies";
-import { EYE_HEIGHT, jumpHeight, MOVEMENT_STEP } from "../../shared/movement";
+import { eyeHeight, MOVEMENT_STEP } from "../../shared/movement";
 import { weaponStats } from "../../shared/weapons";
 import { ALLIES, Campaign } from "./Campaign";
 import { CombatHud } from "./scenes/CombatHud";
@@ -292,6 +292,8 @@ class Game {
     const openMenu = () => {
       this.mode = "menu";
       this.audio.saber(false);
+      this.audio.beam(false);
+      this.viewmodel.setBeam(false);
       this.saberDraw = 0;
       this.viewmodel.setVisible(false);
       for (const entity of [...this.people.values(), ...this.pickups.values(), ...this.bossShots, ...this.orbs])
@@ -367,25 +369,27 @@ class Game {
     if (!shot) return;
     this.sprint = false;
     const blade = shot.weaponType === "lightsaber";
+    const laser = shot.weaponType === "laser";
     if (blade) {
       this.backhand = this.saberAge < 0.82 && !this.backhand;
       this.saberAge = 0;
       this.connected = shot.hit;
       this.audio.effect("slash", this.backhand ? 1.12 : 0.96);
     }
-    this.recoil = blade || cfg.reduced ? 0 : Math.min(0.05, this.recoil + (this.campaign.kit.aim ? 0.008 : 0.018));
+    this.recoil =
+      blade || laser || cfg.reduced ? 0 : Math.min(0.05, this.recoil + (this.campaign.kit.aim ? 0.008 : 0.018));
     this.crosshair.dataset.marker = shot.kill ? "×" : shot.critical ? "!" : "";
-    this.shotFlash = blade ? 0 : 0.09;
+    this.shotFlash = blade || laser ? 0 : 0.09;
     if (shot.hit) {
       this.hitFlash = 0.16;
-      this.audio.effect(blade ? "strike" : "impact", shot.kill ? 0.8 : shot.critical ? 1.45 : 1);
+      if (!laser || shot.kill) this.audio.effect(blade ? "strike" : "impact", shot.kill ? 0.8 : shot.critical ? 1.45 : 1);
     }
     if (stage !== this.campaign.stage) {
       const boss = this.campaign.stage === "boss";
       this.audio.setMusic(boss ? "boss" : "playing");
       this.audio.effect(boss ? "growl" : "radio", boss ? 0.7 : 1);
     }
-    if (!blade) this.audio.playShot(shot.weaponType);
+    if (!blade && !laser) this.audio.playShot(shot.weaponType);
   }
 
   interact() {
@@ -641,6 +645,7 @@ class Game {
       sprint: this.sprint,
       aim: this.aim,
       jump: this.jumpRequested,
+      thrust: this.held.has("Jump") || this.touch.jumping,
     };
   }
 
@@ -702,7 +707,7 @@ class Game {
   }
 
   private placeCamera(player: Campaign["graham"]) {
-    const eye = EYE_HEIGHT + jumpHeight(player.airTime);
+    const eye = eyeHeight(player);
     this.camera.setPosition(player.x, eye, player.y);
     const pitch = (player.pitch ?? 0) + this.recoil;
     const lookX = player.x + Math.cos(player.angle) * Math.cos(pitch);
@@ -881,13 +886,18 @@ class Game {
       this.saberAge = 1;
     }
     this.viewmodel.show(this.campaign.graham.weaponType);
+    const holding = (this.pointerFiring || this.touch.firing) && this.campaign.graham.health > 0;
+    const beaming = holding && this.campaign.graham.weaponType === "laser";
+    this.viewmodel.setBeam(beaming);
+    this.audio.beam(beaming);
     const kick = this.campaign.graham.health > 0 ? this.shotFlash / 0.09 : 0;
     this.viewmodel.kick(blade || cfg.reduced ? 0 : kick);
     this.flash.hidden =
       cfg.reduced ||
       this.shotFlash <= 0 ||
       this.campaign.graham.health <= 0 ||
-      this.campaign.graham.weaponType === "lightsaber";
+      this.campaign.graham.weaponType === "lightsaber" ||
+      this.campaign.graham.weaponType === "laser";
     this.hurt.hidden = this.hurtFlash <= 0;
     this.hurt.style.opacity = String(Math.min(1, this.hurtFlash / 0.14));
     this.crosshair.classList.toggle("hit", this.hitFlash > 0);
@@ -905,17 +915,20 @@ class Game {
       : label === "Talk to Doug" && graham.health < 100
         ? "Heal with Doug"
         : label === "Talk to Louis"
-          ? "Ask Louis to mark Meghan"
+          ? "Get the Iron Man suit from Louis"
           : label;
-    el("reload-help").hidden = graham.weaponType === "lightsaber";
+    const unlimited = graham.weaponType === "lightsaber" || graham.weaponType === "laser";
+    el("reload-help").hidden = unlimited;
     el("swap-help").hidden = graham.weapons.length < 2;
-    el("reload").hidden = graham.weaponType === "lightsaber";
+    el("reload").hidden = unlimited;
     const c = this.campaign,
       k = c.kit,
       gun = k.current;
-    const ammo = Number.isFinite(gun.mag)
-      ? gun.mag + "/" + (Number.isFinite(gun.reserve) ? gun.reserve : "∞")
-      : "MELEE";
+    const ammo = graham.weaponType === "laser"
+      ? "LASER"
+      : Number.isFinite(gun.mag)
+        ? gun.mag + "/" + (Number.isFinite(gun.reserve) ? gun.reserve : "∞")
+        : "MELEE";
     const info = k.reloadTime ? "RELOAD " + Math.floor((1 - k.reloadTime / k.duration) * 100) + "%" : ammo;
     const status =
       info +
@@ -998,6 +1011,7 @@ class Game {
         alive,
         action,
         graham.weapons.length > 1,
+        graham.suited,
       );
     }
     this.hud.render({
@@ -1028,6 +1042,8 @@ class Game {
     const { kills, points } = this.campaign.graham;
     const prompt = this.touchLayout ? "TAP RETRY BELOW" : won ? "PRESS R TO REPLAY" : "PRESS R TO RETRY";
     this.audio.saber(false);
+    this.audio.beam(false);
+    this.viewmodel.setBeam(false);
     this.saberDraw = 0;
     this.viewmodel.setVisible(false);
     this.crosshair.hidden = true;

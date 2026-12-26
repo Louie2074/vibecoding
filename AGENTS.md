@@ -16,7 +16,7 @@ Aiden at the van to get her out. Keep the city fictional.
 | Meghan | Graham’s girlfriend, who helps get herself and Graham to extraction |
 | Ben | Ally who gives Graham a shotgun |
 | Doug | Ally who treats Graham’s injuries |
-| Louis | Scout who marks Meghan’s location |
+| Louis | Scout who marks Meghan’s location and gives Graham an Iron Man suit |
 | Sam Elstad | Radio contact who guides Graham through the mission |
 | Aiden Regan | NPC who waits with the getaway van and gets Graham and Meghan out |
 | Jeffrey Epstein | Antagonist and boss who unleashes the zombie army |
@@ -26,9 +26,9 @@ in the campaign module, separate from PlayCanvas rendering and desktop or touch
 input. Use the shared city geometry for movement, wall collision, line of sight,
 and rendering. Keep story beats and interaction prompts consistent on desktop
 and mobile. The campaign must stay playable in mobile Chrome: start from the
-briefing, move and turn with the on-screen pads, fire, jump, switch weapons,
-interact, and retry, with health and weapon status still readable beside the
-touch controls. Graham carries two weapons. Shift or the Switch button swaps
+briefing, move and turn with the on-screen pads, fire, jump, fly after Louis
+gives the suit, switch weapons, interact, and retry, with health and weapon
+status still readable beside the touch controls. Graham carries two weapons. Shift or the Switch button swaps
 them. A third pickup drops the equipped weapon onto the street.
 
 ## How to build and run
@@ -79,8 +79,8 @@ input read campaign state and send player actions back into it.
 | `frontend/src/touchControls.ts` | Mobile Move/Turn pads and Fire, Jump, interact, retry |
 | `frontend/index.html` and `frontend/src/style.css` | Briefing, HUD, touch layout |
 | `shared/cityMap.ts` | 64×52 city grid, buildings, streets, gates, collision, line of sight |
-| `shared/movement.ts` | 60 Hz movement, jump, eye height |
-| `shared/weapons.ts` | Pistol, SMG, shotgun, rifle, lightsaber stats |
+| `shared/movement.ts` | 60 Hz movement, jump, flight, eye height |
+| `shared/weapons.ts` | Pistol, SMG, shotgun, rifle, lightsaber, laser stats |
 | `shared/enemies.ts` | Zombie points and Epstein boss stats |
 | `shared/campaign.ts` | Horde size and Meghan’s location |
 | `frontend/public/` | Models, textures, and gun audio served as static files |
@@ -92,7 +92,9 @@ as world `x` and `z`, with `y` up. `main.ts` converts with
 Mission flow:
 
 1. Graham starts on the entry street with a pistol.
-2. Ben gives the shotgun. Doug heals. Louis can mark Meghan.
+2. Ben gives the shotgun. Doug heals. Louis marks Meghan and gives the Iron Man
+   suit: hold Jump or Fly to rise, release to descend, and hold Fire for a
+   continuous palm beam. Flying puts Graham out of reach of zombies on the ground.
 3. Rifle, SMG, and lightsaber pickups sit on open streets. Graham holds two
    weapons, switches with Shift, and drops the equipped weapon when a third
    pickup fills the loadout.
@@ -111,7 +113,8 @@ Keep these rules when changing the held weapon:
 - Point each barrel toward the crosshair. Quaternius pistol, shotgun, and SMG
   models run along local X, so their holders use yaw near 90. The rifle runs
   along local Z, so its holder uses yaw 0. The lightsaber is built in code and
-  held blade-up.
+  held blade-up. The Iron Man gauntlets are built in code with the palms facing
+  the crosshair.
 - Keep hands as camera-space siblings of the gun holders. Do not parent hands
   to a yawed or scaled gun. Parenting them that way twists the arm and can
   turn a capsule into a vertical pole.

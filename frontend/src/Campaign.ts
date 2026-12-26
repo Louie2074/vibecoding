@@ -4,7 +4,7 @@ import { monsters, presets, sites, seedFor, type Kind, type Difficulty, type Mod
 import { HORDE_SIZE, MEGHAN } from "../../shared/campaign.js";
 import { hasLineOfSight, moveInCity, tileAt, ZOMBIE_GATES } from "../../shared/cityMap.js";
 import { EPSTEIN, ZOMBIE_POINTS } from "../../shared/enemies.js";
-import { applyMovement, EYE_HEIGHT, jumpHeight, MOVEMENT_STEP, type PlayerInput } from "../../shared/movement.js";
+import { applyFlight, applyMovement, eyeHeight, MOVEMENT_STEP, type PlayerInput } from "../../shared/movement.js";
 import { PICKUP_RADIUS, weaponStats } from "../../shared/weapons.js";
 import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
 import { shortestAngle } from "./scenes/smoothPose.js";
@@ -39,6 +39,8 @@ export class Campaign {
     angle: 0,
     pitch: 0,
     airTime: 0,
+    altitude: 0,
+    suited: false,
     health: 100,
     weaponType: "pistol",
     weapons: ["pistol"],
@@ -81,6 +83,7 @@ export class Campaign {
   private nextSpecial = 0;
   private immune = 0;
   private healAt = 0;
+  private shockAt = 0;
   private lastKill = -10;
   private streak = 0;
   private previous = "";
@@ -318,7 +321,8 @@ export class Campaign {
       if (t < a.at) return true;
       if (a.swipe) {
         const facing = (this.graham.x - z.x) * a.dx + (this.graham.y - z.y) * a.dy;
-        if (visible && d < 1.38 && (d < 0.12 || facing > d * 0.45)) this.hurt(kind === "boss" ? 7 : 5, z);
+        if (visible && !this.airborne() && d < 1.38 && (d < 0.12 || facing > d * 0.45))
+          this.hurt(kind === "boss" ? 7 : 5, z);
         else {
           this.feedback("DODGED");
           this.events.push("miss");
@@ -331,13 +335,13 @@ export class Campaign {
       if (kind === "spitter") {
         this.projectiles.push({ x: z.x, y: z.y, dx: a.dx, dy: a.dy, acid: true, left: a.distance });
       } else if (kind === "brute") {
-        if (visible && d < 2.25) this.hurt(22, z);
+        if (visible && !this.airborne() && d < 2.25) this.hurt(22, z);
         else this.feedback("SLAM EVADED");
       } else if (t < a.at + 0.55) {
         const x = z.x,
           y = z.y;
         moveInCity(z, a.dx * 0.14, a.dy * 0.14);
-        if (visible && d < 0.95) {
+        if (visible && !this.airborne() && d < 0.95) {
           this.hurt(charge ? 14 : 9, z);
         } else if (Math.hypot(x - z.x, y - z.y) > 0.12) return true;
       }
@@ -383,7 +387,12 @@ export class Campaign {
     const { x, y, airTime } = player;
     if (this.kit.tick(MOVEMENT_STEP, !!input.sprint && !!(input.forward || input.strafe), !!input.aim))
       this.events.push("reload");
-    applyMovement(player, { ...input, speed: this.kit.aim ? 0.72 : this.kit.sprint ? 1.35 : 1 }, MOVEMENT_STEP);
+    applyFlight(player, input, MOVEMENT_STEP);
+    applyMovement(
+      player,
+      { ...input, jump: player.suited ? false : input.jump, speed: this.kit.aim ? 0.72 : this.kit.sprint ? 1.35 : 1 },
+      MOVEMENT_STEP,
+    );
     if (airTime && !player.airTime) this.events.push("land");
     if (!player.airTime) this.steps += Math.hypot(player.x - x, player.y - y);
     if (this.steps > 2.3) {
@@ -408,7 +417,7 @@ export class Campaign {
       const kind = zombie.kind ?? (boss ? "boss" : "walker");
       if (this.special(zombie, kind, visible)) continue;
       const d = this.distanceTo(zombie);
-      if (visible && d <= 1.05) {
+      if (visible && d <= 1.05 && !this.airborne()) {
         if (this.elapsed >= zombie.nextAttackAt && this.elapsed >= this.swipeAt) {
           const duration = this.difficulty === "Story" ? 0.72 : this.difficulty === "Nightmare" ? 0.45 : 0.56;
           zombie.action = {
@@ -505,12 +514,16 @@ export class Campaign {
       w = weaponStats(name),
       blade = name === "lightsaber",
       buck = name === "shotgun";
+    const laser = name === "laser";
     const charged = !blade && this.shock > 0;
-    if (charged) this.shock--;
+    if (charged && (!laser || this.elapsed >= this.shockAt)) {
+      this.shock--;
+      this.shockAt = this.elapsed + 0.25;
+    }
     this.stats.shots++;
     this.nextShotAt = this.elapsed + w.cooldown;
     const targets = new Map<string, { z: Zombie; damage: number; head: boolean }>();
-    const eye = EYE_HEIGHT + jumpHeight(p.airTime);
+    const eye = eyeHeight(p);
     for (const offset of buck ? [-3, -2, -1, 0, 1, 2, 3].map((i) => (i * w.spread) / 3) : [0]) {
       let nearest = w.range as number;
       let selected = "";
@@ -920,7 +933,10 @@ export class Campaign {
         break;
       case "louis":
         this.meghanLocated = true;
-        this.dispatch = "Louis: I saw Meghan west of here. I marked her on your map.";
+        this.graham.suited = true;
+        this.takeWeapon("laser");
+        this.dispatch =
+          "Louis: Take this Iron Man suit. Hold jump to fly, fire the palm lasers, and I marked Meghan on your map.";
         break;
       case "aiden":
         this.dispatch = "Aiden: I’ve got the van running. Bring Meghan here when she’s free.";
@@ -932,6 +948,9 @@ export class Campaign {
     return Math.hypot(this.graham.x - point.x, this.graham.y - point.y);
   }
 
+  private airborne() {
+    return (this.graham.altitude ?? 0) > 1.05;
+  }
   private canReach(point: Point, radius: number) {
     return this.distanceTo(point) <= radius && hasLineOfSight(this.graham, point);
   }

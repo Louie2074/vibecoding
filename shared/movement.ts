@@ -4,12 +4,46 @@ export const MOVEMENT_STEP = 1 / 60;
 export const EYE_HEIGHT = 1.62;
 
 export const JUMP_SECONDS = 0.65;
-export type Pose = { x: number; y: number; angle: number; pitch?: number; airTime?: number };
-export type PlayerInput = { forward: number; strafe: number; turn: number; jump?: boolean; sprint?: boolean; aim?: boolean; speed?: number };
+export const FLY_CEILING = 6.4;
+export const FLY_SPEED = 4.4;
+export const FLY_DROP = 3.6;
+export type Pose = {
+  x: number;
+  y: number;
+  angle: number;
+  pitch?: number;
+  airTime?: number;
+  altitude?: number;
+  suited?: boolean;
+};
+export type PlayerInput = {
+  forward: number;
+  strafe: number;
+  turn: number;
+  jump?: boolean;
+  thrust?: boolean;
+  sprint?: boolean;
+  aim?: boolean;
+  speed?: number;
+};
 
 export function jumpHeight(airTime = 0) {
   const phase = airTime / JUMP_SECONDS;
   return 1.24 * phase * (1 - phase);
+}
+
+export function eyeHeight(pose: { airTime?: number; altitude?: number }) {
+  return EYE_HEIGHT + jumpHeight(pose.airTime) + (pose.altitude ?? 0);
+}
+
+export function applyFlight(pose: Pose, input: PlayerInput, delta: number) {
+  if (!pose.suited) {
+    pose.altitude = 0;
+    return;
+  }
+  const rising = !!(input.thrust || input.jump);
+  const altitude = pose.altitude ?? 0;
+  pose.altitude = Math.max(0, Math.min(FLY_CEILING, altitude + (rising ? FLY_SPEED : -FLY_DROP) * delta));
 }
 
 export function applyMovement(pose: Pose, input: PlayerInput, delta: number, map?: string[]) {

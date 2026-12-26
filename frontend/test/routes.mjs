@@ -43,7 +43,7 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
     if (frame % 5 === 0) {
       const dist = (z) => Math.hypot(p.x - z.x, p.y - z.y);
       const z = [...c.zombies.values()].filter((z) => hasLineOfSight(p, z)).sort((a, b) => dist(a) - dist(b))[0];
-      if (z && dist(z) < ({ shotgun: 4.9, rifle: 11.9 }[p.weaponType] ?? 8.9)) {
+      if (z && dist(z) < ({ shotgun: 4.9, rifle: 11.9, laser: 13.9 }[p.weaponType] ?? 8.9)) {
         p.angle = Math.atan2(z.y - p.y, z.x - p.x);
         p.pitch = 0;
         if (c.fire()) weapons.add(p.weaponType);

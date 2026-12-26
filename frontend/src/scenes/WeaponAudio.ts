@@ -8,6 +8,7 @@ const EFFECTS = {
   slash: 0.64,
   strike: 0.69,
   hum: 0.115,
+  laser: 0.42,
   growl: 0.58,
   impact: 0.21,
   radio: 0.36,
@@ -80,13 +81,13 @@ export class WeaponAudio {
     this.source.addComponent("sound", { positional: false });
     this.app.root.addChild(this.source);
     document.addEventListener("visibilitychange", () => this.syncMusic(), { signal });
-    for (const name of ["streets", "ignite", "slash", "strike", "hum", "growl", "radio", "impact"] as const) {
+    for (const name of ["streets", "ignite", "slash", "strike", "hum", "growl", "radio", "impact", "laser"] as const) {
       void loadAsset(app, `${import.meta.env.BASE_URL}audio/${name}.mp3`, "audio")
         .then((asset) => {
           if (signal.aborted) return;
           this.source.sound?.addSlot(name, {
             asset: asset.id,
-            loop: name === "streets" || name === "hum",
+            loop: name === "streets" || name === "hum" || name === "laser",
             volume: name === "streets" ? this.musicLevel : EFFECTS[name],
           });
           this.syncMusic();
@@ -102,11 +103,13 @@ export class WeaponAudio {
   pause(value: boolean) {
     this.paused = value;
     this.syncMusic();
+    this.syncBeam();
   }
   mix(music: number, effects: number) {
     this.musicGain = music / 100;
     this.effectsGain = effects / 100;
     this.syncMusic();
+    this.syncBeam();
   }
   cue(name: string) {
     if (name === "swipe") return this.effect("growl", 1.6);
@@ -143,6 +146,7 @@ export class WeaponAudio {
   }
 
   private equipped = false;
+  private beaming = false;
   saber(enabled: boolean) {
     if (enabled === this.equipped) return;
     this.equipped = enabled;
@@ -158,8 +162,21 @@ export class WeaponAudio {
       if (hum.isPlaying) hum.stop();
     } else if (!hum.isPlaying) hum.play();
   }
+  beam(enabled: boolean) {
+    this.beaming = enabled;
+    this.syncBeam();
+  }
+  private syncBeam() {
+    const laser = this.source.sound?.slot("laser");
+    if (!laser) return;
+    laser.volume = EFFECTS.laser * this.effectsGain;
+    if (!this.beaming || this.muted || this.paused || document.hidden || !this.unlocked) {
+      if (laser.isPlaying) laser.stop();
+    } else if (!laser.isPlaying) laser.play();
+  }
   private syncMusic() {
     this.syncHum();
+    this.syncBeam();
     const track = this.source.sound?.slot("streets");
     if (!track) return;
     track.volume = this.musicLevel * this.musicGain;

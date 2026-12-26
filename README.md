@@ -7,12 +7,14 @@ to Aiden’s getaway van.
 
 - **Ben** has a shotgun for Graham near the entry street.
 - **Doug** can patch Graham up after he gets hurt.
-- **Louis** scouts the streets and can mark Meghan’s location on the minimap.
+- **Louis** scouts the streets, marks Meghan’s location, and gives Graham an Iron Man suit.
 - **Sam Elstad** guides Graham by radio and warns him when Epstein enters.
 - **Aiden Regan** waits with the van and gets Graham and Meghan out.
 
 Rifle, SMG, and lightsaber pickups are on the streets. The lightsaber is a
-short-range melee weapon.
+short-range melee weapon. After Louis hands over the suit, hold Jump or the
+Fly button to rise, release it to descend, and hold Fire for a continuous palm
+beam. Flying keeps Graham out of reach of zombies on the ground.
 
 ## Play
 
@@ -26,6 +28,7 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 | Move and look | WASD and mouse | Move and Turn pads |
 | Shoot and aim | Left click and right click or F | Fire and Aim |
 | Sprint and jump | Hold Shift and press Space to jump | Run and Jump |
+| Fly in the suit | Hold Space to rise, release to descend | Hold Fly |
 | Reload | R | Load |
 | Switch weapons | Q, tap Shift, wheel or 1–5 by slot | Switch |
 | Interact | E | Context action |

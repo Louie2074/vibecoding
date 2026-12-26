@@ -4,6 +4,7 @@ export const ammo: Record<string, number[]> = {
   smg: [30, 90, 1.7],
   rifle: [15, 45, 1.8],
   lightsaber: [Infinity, Infinity, 0],
+  laser: [Infinity, Infinity, 0],
 };
 export const perks = {
   loader: "Fast hands · reload 30% faster",

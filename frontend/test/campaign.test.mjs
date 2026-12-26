@@ -48,6 +48,8 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
   approach(run, ALLIES.louis);
   run.interaction.perform();
   assert.equal(run.meghanLocated, true);
+  assert.equal(run.graham.suited, true);
+  assert.equal(run.graham.weaponType, "laser");
   approach(run, ALLIES.aiden);
   run.interaction.perform();
   assert.equal(run.stage, "horde");
@@ -174,6 +176,65 @@ test("Epstein projectiles stop on walls and miss Graham if he steps aside", () =
   dodged.graham.y = 8.4;
   tick(dodged, 50);
   assert.equal(dodged.graham.health, 100);
+});
+
+test("Louis gives an Iron Man suit that flies and fires lasers", () => {
+  const run = new Campaign("Campaign", "Story", 42);
+  for (let i = 0; i < 30; i++) run.advance({ ...idle, thrust: true });
+  assert.equal(run.graham.suited, false);
+  assert.equal(run.graham.altitude, 0);
+
+  approach(run, ALLIES.louis);
+  run.interaction.perform();
+  assert.equal(run.graham.suited, true);
+  assert.equal(run.graham.weaponType, "laser");
+  assert.equal(run.meghanLocated, true);
+  tick(run, 13);
+
+  for (let i = 0; i < 40; i++) run.advance({ ...idle, thrust: true });
+  assert.ok(run.graham.altitude > 2);
+  const peak = run.graham.altitude;
+  for (let i = 0; i < 80; i++) run.advance(idle);
+  assert.equal(run.graham.altitude, 0);
+  assert.ok(peak <= 6.4);
+
+  Object.assign(run.graham, { x: 2.5, y: 7.5, angle: 0, pitch: 0, altitude: 0 });
+  const far = { x: 13.5, y: 7.5, health: 3, nextAttackAt: 99 };
+  run.zombies.set("laser-target", far);
+  assert.equal(hasLineOfSight(run.graham, far), true);
+  assert.equal(run.fire().hit, true);
+  assert.equal(far.health, 3 - WEAPONS.laser.damage);
+  assert.equal(run.fire(), undefined);
+  tick(run, 4);
+  assert.equal(run.fire().hit, true);
+  assert.ok(far.health < 3 - WEAPONS.laser.damage);
+
+  const retry = new Campaign();
+  assert.equal(retry.graham.suited, false);
+  assert.equal(retry.graham.altitude, 0);
+  assert.equal(retry.graham.weaponType, "pistol");
+});
+
+test("flying keeps Graham out of reach of zombies on the ground", () => {
+  const run = new Campaign("Campaign", "Story", 42);
+  approach(run, ALLIES.louis);
+  run.interaction.perform();
+  tick(run, 13);
+  for (let i = 0; i < 40; i++) run.advance({ ...idle, thrust: true });
+  assert.ok(run.graham.altitude > 1.05);
+  run.zombies.set("ground-zombie", {
+    x: run.graham.x + 0.5,
+    y: run.graham.y,
+    health: 2,
+    nextAttackAt: 0,
+  });
+  for (let i = 0; i < 90; i++) run.advance({ ...idle, thrust: true });
+  assert.ok(run.graham.altitude > 1.05);
+  assert.equal(run.graham.health, 100);
+
+  run.graham.altitude = 0;
+  tick(run, 90);
+  assert.ok(run.graham.health < 100);
 });
 
 test("Graham can pick up a lightsaber and melee nearby enemies", () => {

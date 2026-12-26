@@ -16,7 +16,7 @@ import { loadContainer } from "./assets";
 
 const WEAPON_IDS = ["pistol", "shotgun", "rifle", "smg"] as const;
 type GunId = (typeof WEAPON_IDS)[number];
-type WeaponId = GunId | "lightsaber";
+type WeaponId = GunId | "lightsaber" | "laser";
 
 type Pose = {
   position: [number, number, number];
@@ -31,6 +31,7 @@ const WEAPON_POSE: Record<WeaponId, Pose> = {
   rifle: { position: [0.16, -0.16, -0.46], rotation: [2, 0, 0], scale: 0.13 },
   smg: { position: [0.17, -0.16, -0.42], rotation: [3, 90, 0], scale: 0.15 },
   lightsaber: { position: [0.2, -0.22, -0.38], rotation: [-55, 8, -8], scale: 0.62 },
+  laser: { position: [0.12, -0.22, -0.36], rotation: [22, 0, 0], scale: 0.78 },
 };
 
 const GRIP: Record<WeaponId, [number, number, number]> = {
@@ -39,6 +40,7 @@ const GRIP: Record<WeaponId, [number, number, number]> = {
   rifle: [0.155, -0.19, -0.4],
   smg: [0.165, -0.19, -0.36],
   lightsaber: [0.195, -0.235, -0.32],
+  laser: [0.17, -0.22, -0.32],
 };
 
 export async function loadViewmodels(app: AppBase) {
@@ -91,10 +93,11 @@ function part(
   return entity;
 }
 
-function createHands(kind: "pistol" | "long" | "saber") {
+function createHands(kind: "pistol" | "long" | "saber" | "suit") {
   const root = new Entity("hands");
-  const skin = material(new Color(0.86, 0.68, 0.56));
-  const sleeve = material(new Color(0.18, 0.2, 0.24), 0.16);
+  const suit = kind === "suit";
+  const skin = material(suit ? new Color(0.78, 0.16, 0.12) : new Color(0.86, 0.68, 0.56), suit ? 0.55 : 0.28);
+  const sleeve = material(suit ? new Color(0.72, 0.12, 0.1) : new Color(0.18, 0.2, 0.24), suit ? 0.5 : 0.16);
 
   // Arms stay in camera space so they come up from the bottom of the screen.
   root.addChild(part("right-arm", "capsule", [0.055, -0.11, 0.09], [0.062, 0.16, 0.062], [52, 4, -14], sleeve));
@@ -107,8 +110,31 @@ function createHands(kind: "pistol" | "long" | "saber") {
     root.addChild(part("left-hand", "box", [-0.02, -0.004, -0.055], [0.044, 0.04, 0.05], [6, -10, 8], skin));
   } else if (kind === "pistol") {
     root.addChild(part("left-hand", "box", [-0.02, -0.018, 0.006], [0.04, 0.038, 0.04], [8, -14, 10], skin));
+  } else if (kind === "suit") {
+    root.addChild(part("left-arm", "capsule", [-0.07, -0.1, 0.0], [0.058, 0.15, 0.058], [56, -12, 16], sleeve));
+    root.addChild(part("left-hand", "box", [-0.02, -0.004, -0.055], [0.044, 0.04, 0.05], [6, -10, 8], skin));
   }
 
+  return root;
+}
+
+export function createGauntlets() {
+  const root = new Entity("laser");
+  const red = material(new Color(0.78, 0.14, 0.1), 0.62);
+  const gold = material(new Color(0.86, 0.68, 0.22), 0.7);
+  const palm = new StandardMaterial();
+  palm.diffuse = new Color(0.2, 0.85, 1);
+  palm.emissive = new Color(0.15, 0.75, 1);
+  palm.emissiveIntensity = 2.4;
+  palm.depthTest = false;
+  palm.update();
+
+  root.addChild(part("right-gauntlet", "box", [0.055, -0.008, -0.02], [0.05, 0.038, 0.09], [28, 2, -4], red));
+  root.addChild(part("right-cuff", "box", [0.052, -0.016, 0.03], [0.056, 0.042, 0.028], [28, 2, -4], gold));
+  root.addChild(part("right-palm", "sphere", [0.05, 0.012, -0.055], [0.026, 0.026, 0.026], [0, 0, 0], palm));
+  root.addChild(part("left-gauntlet", "box", [-0.05, -0.014, -0.035], [0.048, 0.036, 0.086], [30, -6, 6], red));
+  root.addChild(part("left-cuff", "box", [-0.048, -0.022, 0.014], [0.054, 0.04, 0.026], [30, -6, 6], gold));
+  root.addChild(part("left-palm", "sphere", [-0.054, 0.006, -0.07], [0.024, 0.024, 0.024], [0, 0, 0], palm));
   return root;
 }
 
@@ -147,6 +173,7 @@ export class Viewmodel {
   private readonly arm: Entity;
   private readonly beam: Entity;
   private readonly glow: Entity;
+  private beamFx!: Entity;
 
   saber(age: number, draw: number, reverse: boolean, hit: boolean, reduced: boolean, aspect: number) {
     const pose = saberPose(age, reverse, reduced);
@@ -270,6 +297,43 @@ export class Viewmodel {
     this.root.addChild(saberHands);
     this.hands.set("lightsaber", saberHands);
 
+    const laser = new Entity("laser-holder");
+    const laserPose = WEAPON_POSE.laser;
+    laser.setLocalPosition(...laserPose.position);
+    laser.setLocalEulerAngles(...laserPose.rotation);
+    const gauntlets = createGauntlets();
+    gauntlets.setLocalScale(laserPose.scale, laserPose.scale, laserPose.scale);
+    laser.addChild(gauntlets);
+    drawOnTop(gauntlets);
+    this.root.addChild(laser);
+    this.guns.set("laser", laser);
+
+    const laserHands = createHands("suit");
+    laserHands.setLocalPosition(...GRIP.laser);
+    this.root.addChild(laserHands);
+    this.hands.set("laser", laserHands);
+
+    const beamMat = new StandardMaterial();
+    beamMat.useLighting = false;
+    beamMat.emissive = new Color(1, 0.28, 0.12);
+    beamMat.emissiveIntensity = 3.4;
+    beamMat.opacity = 0.82;
+    beamMat.blendType = BLEND_ADDITIVEALPHA;
+    beamMat.depthWrite = false;
+    beamMat.depthTest = false;
+    beamMat.update();
+    this.beamFx = new Entity("repulsor-beam");
+    for (const x of [0.07, -0.05]) {
+      const ray = new Entity("beam-ray");
+      ray.addComponent("render", { type: "cylinder", material: beamMat, castShadows: false });
+      ray.setLocalPosition(x, -0.06, -1.15);
+      ray.setLocalEulerAngles(90, 0, 0);
+      ray.setLocalScale(0.018, 2.2, 0.018);
+      this.beamFx.addChild(ray);
+    }
+    this.beamFx.enabled = false;
+    this.root.addChild(this.beamFx);
+
     const lamp = new Entity("viewmodel-light");
     lamp.addComponent("light", { type: "omni", intensity: 1.5, range: 2.2 });
     lamp.setLocalPosition(0.1, 0.02, -0.06);
@@ -286,9 +350,14 @@ export class Viewmodel {
 
   show(weaponType: string) {
     if (weaponType !== "lightsaber") this.trail.enabled = false;
+    if (weaponType !== "laser") this.beamFx.enabled = false;
     const next = this.guns.has(weaponType as WeaponId) ? (weaponType as WeaponId) : "pistol";
     for (const [id, gun] of this.guns) gun.enabled = id === next;
     for (const [id, hands] of this.hands) hands.enabled = id === next;
+  }
+
+  setBeam(active: boolean) {
+    this.beamFx.enabled = active;
   }
 
   kick(amount: number) {

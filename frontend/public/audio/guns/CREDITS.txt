@@ -11,3 +11,4 @@ then loudness-normalized and encoded as MP3:
   smg.mp3      ← Carl Gustav M45/G_31P.wav
 
 lightsaber.mp3 is an original swing whoosh generated for this campaign.
+../laser.mp3 is an original looping palm-beam tone generated for this campaign.
