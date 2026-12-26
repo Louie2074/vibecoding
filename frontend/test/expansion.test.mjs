@@ -168,7 +168,7 @@ test("repeated runs and multiple difficulty seeds respect caps", () => {
     assert.equal(c.stage, "overrun");
   }
 });
-test("standard weapon routes, seeded survival through first boss and Daily parity", () => {
+test("standard weapon routes, seeded survival through first boss and seeded Daily repeatability", () => {
   const scores = new Set();
   for (const route of ["pistol", "shotgun", "rifle"]) {
     const result = play("Campaign", "Standard", 42, route);
@@ -178,7 +178,10 @@ test("standard weapon routes, seeded survival through first boss and Daily parit
   assert.equal(scores.size, 3);
   const run = play("Survival", "Standard", 42);
   assert.equal(run.wave, 7);
-  assert.deepEqual(run, play("Daily", "Standard", 42));
+  const daily = play("Daily", "Standard", 42);
+  assert.equal(daily.wave, 7);
+  assert.deepEqual(daily, play("Daily", "Standard", 42));
+  assert.deepEqual(run, play("Survival", "Standard", 42));
 });
 test("a telegraphed runner commits to a direction and can be dodged", () => {
   const c = new Campaign();

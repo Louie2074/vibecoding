@@ -5,3 +5,10 @@
 - Added recovered intel, New Game+, personal weapon bests, badges and ranks. Expanded the perk pool to 25 and added armor, healing and two firearm modifications to the Blood Shop.
 - Added aim speed, high contrast, optional touch sprint and optional continuous turning. Improved small landscape menus.
 - Load each map when first visited. Adjust music levels for shelter and horde pressure. Allow extra time between spawns at low health in a crowd.
+
+## Field update
+
+- Added Plated, Howler and Volatile enemies, rotating Survival rules and a fixed UTC Daily modifier.
+- Added a fourth Siren phase and crossfading boss music. Sound generated the original instrumental track in frontend/public/audio/overdrive.mp3.
+- Added pause maps, walkable objective guidance, hidden cases, a Treasure hunter badge and four unlockable starting skills.
+- Added campaign file transfer and validation. Previous local saves remain compatible.

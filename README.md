@@ -21,6 +21,8 @@ Use **Pause → Save & return to menu** and choose **Continue** in the same brow
 
 **Mission select** lets you start any of the five missions with a pistol or replay a saved chapter entry with its original loadout and difficulty. Starting another campaign replaces the active save after confirmation. A fresh start in a chapter replaces that chapter’s entry. Winning clears Continue and retains chapter entries. After extraction, Mission select offers New Game+ on Nightmare with 150 BP and a fully unlocked shop.
 
+Use **Mission select → Move a save between devices** to download the active campaign as JSON. Transfer it and choose **Load save file** in the other browser. Confirm to replace Continue and Retry. Chapter archives, settings, XP and badges remain on the original device. Only import your own files.
+
 Saves use browser storage. Clearing site data or closing a private session can remove them. Survival and Daily are single-session and leave the campaign save alone.
 
 ## Campaign levels
@@ -70,9 +72,19 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 | Pause | Esc | Pause |
 | Retry after defeat | R | Retry |
 
+### Field guide
+
+The dotted gold line follows a walkable route to your objective. The green line leads to the Blood Shop. Open **Pause → Map** for the full map, current assignment, enemy tips and a clue to a hidden case. Each mission has one case containing 40 BP and six shock rounds. Recover all five in a campaign for Treasure hunter.
+
+- Blue armor halves body-shot damage. Aim for the head or use melee.
+- Pink Howlers summon two reinforcements. Hit them or break sight during the warning.
+- Green Volatiles leave acid for four seconds when killed. Back up before finishing them.
+
+Survival changes rules every three waves. Daily uses one rule for the entire UTC day. Blood rush doubles blood drops, Pursuit increases enemy movement speed by 18%, and Reinforced grants armor at the start of affected waves. In Daily, Reinforced grants armor on initial spawn.
+
 ### Progress and equipment
 
-The first successful supply search on each map reveals a note under Pause → Recovered intel. Settings & records tracks your best single-run kills per weapon. Each personal-best kill counts for 10 XP, and each badge adds 100 XP. Every 500 XP raises your rank. Replaying the same save cannot repeatedly bank those kills.
+The first successful supply search on each map reveals a note under Pause → Recovered intel. Settings & records tracks your best single-run kills per weapon. Each personal-best kill counts for 10 XP, and each badge adds 100 XP. Every 500 XP raises your rank. In Mission select, ranks 2 through 5 unlock Grit, Stride, Fast hands and Hunter. Choose one starting skill for new campaigns or New Game+. Existing saves and endless modes keep their own perks. Replaying the same save cannot repeatedly bank those kills.
 
 The shop sells armor plates for 45 BP, a trauma kit for 35 BP, a speed loader for 65 BP and an extended barrel for 55 BP. Attachments apply to the equipped firearm for the run. Choose from a pool of 25 perks between maps.
 
@@ -146,8 +158,8 @@ preferred landscape orientation so it feels closer to a native game and avoids
 browser chrome interfering with the controls.
 
 Red dots on the minimap track every zombie. A gold outline marks the boss.
-The Siren has three phases. Strafe its three-shot salvo, sidestep its locked
-charge and jump during the final pulse warning. Each attack leaves its core
+The Siren has four phases. Strafe its three-shot salvo, sidestep its locked
+charge and jump during the pulse warning. At 8 HP the crown spins and the pulse fires two pairs of shots. Jump in the gap between them. Each attack leaves its core
 vulnerable to extra damage during recovery.
 Follow the green marker to Meghan and then to the van. On the minimap, a gold
 plus marks a noisy supply locker. R marks the relay. Defend it for six seconds

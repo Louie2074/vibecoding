@@ -8,6 +8,8 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300, relo
   let c = new Campaign(mode, difficulty, seed),
     p = c.graham;
   const goals = route === "detour" ? [ALLIES.ben, sites.locker, sites.relay] : [];
+  const prepared = route === "prepared";
+  let visited = 1;
   let shopped = false;
   let map,
     goal,
@@ -20,6 +22,10 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300, relo
       p = c.graham;
     }
     if (c.offers.length) c.choose(c.offers.includes("armor") ? "armor" : c.offers[0]);
+    if (prepared && visited < c.wave) {
+      visited = c.wave;
+      goals.push({ x: 12.5, y: 29.5, shop: true }, { x: 8.5, y: 29.5 });
+    }
     if (!shopped && ["rifle", "shotgun"].includes(route) && c.bloodPoints >= (route === "rifle" ? 55 : 45)) {
       shopped = true;
       goals.push({ x: 12.5, y: 29.5, shop: true }, { x: 8.5, y: 29.5 });
@@ -40,7 +46,11 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300, relo
       ) {
         if (target !== c.mission || c.level !== 2) c.interaction?.perform();
         if (c.shopping) {
-          c.buy(route);
+          if (prepared) {
+            if (p.weaponType !== "rifle") c.buy("rifle");
+            for (const item of ["upgrade", "trauma", "plates", "upgrade", "trauma", "plates", "upgrade"])
+              c.buy(item);
+          } else c.buy(route);
           c.shopping = false;
         }
 
@@ -54,7 +64,8 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300, relo
         forward = 0.7;
       }
     }
-    c.advance({ forward, strafe: 0, turn: 0 });
+    if (prepared && c.threat?.counter) c.shove();
+    c.advance({ forward, strafe: 0, turn: 0, jump: prepared && c.threat?.progress > 0.72 });
     c.events.length = 0;
     peak = Math.max(peak, c.zombies.size);
     if (frame % 5 === 0) {

@@ -7,6 +7,9 @@ export type Difficulty = keyof typeof presets;
 export type Mode = "Campaign" | "Survival" | "Daily";
 export const sites = { locker: { x: 8.5, y: 16.5 }, relay: { x: 25.5, y: 7.5 } };
 export const monsters = {
+  plated: { hp: 4, speed: 1.05, height: 1.04, width: 1.14 },
+  howler: { hp: 3, speed: 1.25, height: 1.12, width: 0.86 },
+  volatile: { hp: 3, speed: 1.32, height: 0.96, width: 1.2 },
   walker: { hp: 2, speed: 1.05, height: 1, width: 1 },
   runner: { hp: 2, speed: 1.65, height: 0.88, width: 0.78 },
   brute: { hp: 9, speed: 0.87, height: 1.28, width: 1.45 },

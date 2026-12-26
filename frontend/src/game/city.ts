@@ -3,7 +3,7 @@ import { venues } from "../../../shared/interiors";
 import { Texture } from "playcanvas";
 import { Color, Entity, StandardMaterial, type AppBase, type ContainerResource } from "playcanvas";
 import { CITY_MAP, PARK, STREETS, streetKind } from "../../../shared/cityMap";
-import { ALLIES, missions } from "../Campaign";
+import { ALLIES, missions, deadDrops } from "../Campaign";
 import { loadContainer } from "./assets";
 import { loadSurface, surfaceMaterial } from "./textures";
 
@@ -347,6 +347,14 @@ export async function buildCity(app: AppBase) {
         [3, 3, 3],
       );
     }
+    const drop = deadDrops[index];
+    const stash = new Entity("hidden-case");
+    root.addChild(stash);
+    stash.setLocalPosition(drop.x, 0, drop.y);
+    const caseScene = { ...scene, root: stash };
+    box(caseScene, "case", [0, 0.18, 0], [0.72, 0.36, 0.43], trim);
+    for (const offset of [-0.23, 0.23]) box(caseScene, "buckle", [offset, 0.2, 0], [0.065, 0.39, 0.45], gold);
+    box(caseScene, "signal", [0, 0.55, 0], [0.07, 0.35, 0.07], gold);
     const target = missions[index];
     const marker = new Entity("mission");
     root.addChild(marker);
@@ -372,7 +380,7 @@ export async function buildCity(app: AppBase) {
     }
     root.enabled = index === 0;
     app.root.addChild(root);
-    return { root, stock, marker };
+    return { root, stock, marker, stash };
   }
   const scenes = new Map<number, ReturnType<typeof buildMap>>();
   let active = -1;

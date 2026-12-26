@@ -93,7 +93,9 @@
       <dialog id="break">
         <p class="briefing-kicker">AFTER THE SIRENS</p>
         <h2>Paused</h2>
-        <details id="intel" hidden><summary>Recovered intel</summary><p id="intel-log"></p></details>
+        <details id="field-map"><summary id="map-title"></summary><canvas id="atlas"></canvas><p id="clue"></p><small>White · You　 Gold · Objective　 Green · Blood Shop　 Red · Threat</small>
+ <p>Blue armor absorbs body shots. Aim high. Interrupt pink Howlers before they call help. Green carriers leave acid.</p></details>
+ <details id="intel" hidden><summary>Recovered intel</summary><p id="intel-log"></p></details>
         <p id="saved"></p><button id="retry-save">Retry checkpoint</button><button id="resume">Resume</button><button class="options">Settings &amp; records</button
         ><button id="pause-mute">Toggle sound</button><button id="restart">Restart</button
         ><button id="leave">Main menu</button>
@@ -150,8 +152,13 @@
           <p class="briefing-kicker">Campaign / Mission select</p>
           <h2>Choose your entry point</h2>
           <p>Replay with your chapter loadout, or start fresh with a pistol. Saves stay in this browser.</p>
-          <button id="plus" hidden>New Game+ · Nightmare · 150 BP · Full shop</button>
+          <label for="training" id="rank"></label><select id="training"></select>
+ <button id="plus" hidden>New Game+ · Nightmare · 150 BP · Full shop</button>
           <div id="chapters-list"></div>
+ <details><summary>Move a save between devices</summary>
+ <small>Transfer your active run only. Use a file you saved yourself.</small>
+ <button id="download">Download save</button><button id="upload">Load save file</button>
+ <input type="file" hidden id="load-file" accept=".json,application/json"><p id="transfer" role="status"></p></details>
           <button data-page="menu-home">← Back</button>
         </div>
         <div id="mission" hidden>

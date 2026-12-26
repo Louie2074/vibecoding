@@ -35,6 +35,7 @@ export function readProfile(raw: string) {
     mastery: {} as Record<string, number>,
     records: {} as Record<string, number>,
     badges: [] as string[],
+    training: "",
     tutorial: false,
     campaignTier: 1,
   };
@@ -71,6 +72,7 @@ export function readProfile(raw: string) {
       if (typeof n === "number" && Number.isSafeInteger(n) && n > 0 && /^[a-z]+$/.test(k)) data.mastery[k] = n;
     if (Array.isArray(value.badges)) data.badges = value.badges.filter((b: unknown) => typeof b === "string");
     if (value.campaignTier === 2 || value.campaignTier === 3) data.campaignTier = value.campaignTier;
+    if (typeof value.training === "string") data.training = value.training;
     data.tutorial = value.tutorial === true;
   } catch {}
   return data;
@@ -91,9 +93,15 @@ export function save() {
     localStorage.setItem(key, JSON.stringify({ ...profile, version: 2 }));
   } catch {}
 }
-export function career() {
+function experience() {
   const xp = Object.values(profile.mastery).reduce((a, n) => a + n * 10, 0) + profile.badges.length * 100;
-  return "Rank " + (1 + Math.floor(xp / 500)) + " · " + xp + " XP";
+  return xp;
+}
+export function rank() {
+  return 1 + Math.floor(experience() / 500);
+}
+export function career() {
+  return "Rank " + rank() + " · " + experience() + " XP";
 }
 export function trackMastery(run: Campaign) {
   let changed = false;
@@ -115,6 +123,7 @@ export function record(run: Campaign) {
     (run.mode === "Daily" ? " " + (run.seed - 100000000) : "");
   const best = (profile.records[label] = Math.max(profile.records[label] ?? 0, run.graham.points));
   const earned = [
+    run.secrets.size === 5 ? "Treasure hunter" : "",
     run.intel.size >= 3 ? "Archivist" : "",
     run.stage === "cleared" ? "Rescuer" : "",
     run.stage === "cleared" && run.plus ? "Aftershock" : "",

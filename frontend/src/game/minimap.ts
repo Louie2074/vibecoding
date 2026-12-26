@@ -13,6 +13,18 @@ const width = CITY_MAP[0].length;
 // Guide toward a walkable point along the route, even when the shop is behind a wall.
 export function shopRoute(world: Campaign["world"], player: { x: number; y: number }) {
   const path = paths[worlds.indexOf(world)];
+  return route(world, player, path);
+}
+let last: { world: Campaign["world"]; cell: number; path: Int16Array } | undefined;
+export function missionRoute(c: Campaign) {
+  const destination = c.stage === "rescue" ? MEGHAN : c.stage === "extract" ? ALLIES.aiden : c.mission;
+  if (!destination) return;
+  const cell = cityCell(destination);
+  if (!last || last.world !== c.world || last.cell !== cell)
+    last = { world: c.world, cell, path: distancesFrom(destination, c.world.grid) };
+  return route(c.world, c.graham, last.path);
+}
+function route(world: Campaign["world"], player: { x: number; y: number }, path: Int16Array) {
   let cell = cityCell(player);
   const points = [];
   while (path[cell] > 0) {
@@ -125,6 +137,18 @@ export class Minimap {
       ctx.beginPath();
       ctx.arc(ally.x * SCALE, ally.y * SCALE, 2.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+    const guide = missionRoute(campaign);
+    if (guide) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(player.x * SCALE, player.y * SCALE);
+      for (const point of guide.points) ctx.lineTo(point.x * SCALE, point.y * SCALE);
+      ctx.setLineDash([5, 3]);
+      ctx.strokeStyle = "#ffd959";
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.restore();
     }
     if (campaign.mission) {
       const { x, y } = campaign.mission;

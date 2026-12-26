@@ -10,17 +10,23 @@ discovery, distraction, kiting or the time spent choosing an upgrade.
 
 | Five-map route | Result | Seconds | Damage received | Score |
 | --- | --- | ---: | ---: | ---: |
-| Pistol | Extracted with 76 HP | 138 | 184 | 1580 |
-| Blood Shop shotgun | Extracted with 80 HP | 154 | 294 | 1560 |
-| Rifle | Extracted with 97 HP | 131 | 152 | 1604 |
-| Side objective detour | Extracted with 97 HP | 141 | 207 | 1635 |
+| Pistol | Extracted with 94 HP | 138 | 164 | 1634 |
+| Blood Shop shotgun | Extracted with 95 HP | 153 | 271 | 1613 |
+| Rifle | Extracted with 96 HP | 131 | 131 | 1593 |
+| Side objective detour | Extracted with 96 HP | 143 | 218 | 1656 |
 
 Standard now spawns 6, 9, 10, 11 and 12 regular enemies before the respective bosses.
 The first horde starts after 0.7 seconds. Later waves allow two seconds to regroup.
 Distant enemies close the gap faster, then slow to attack speed in sight within seven meters.
 The shotgun and rifle routes use earned BP to buy their weapons.
-The same seed in endless Standard reached wave seven with 100 HP and 1,263 points.
+The same seed reached wave seven with 100 HP in both endless modes. Survival scored 1,248 and Daily scored 1,284.
 The test stops there. Repeat on other seeds before drawing balance conclusions.
+
+## Multi-seed checks
+
+For seeds 1 through 12, the pistol route extracted in every Story and Standard campaign. It failed every Nightmare campaign. The prepared route, which visits the shop on later maps, buys upgrades and uses timed jumps and counters, extracted on all twelve Nightmare seeds with simulated reloads. These bots aim perfectly.
+
+Across the same seeds, the pistol route reached wave seven on 11 Story and 9 Standard Survival runs, and 12 Story and 10 Standard Daily runs. It reached wave seven on zero Nightmare endless runs. All 108 baseline simulations finished or reached the wave goal before the 300-second limit.
 
 ## Tuning map
 

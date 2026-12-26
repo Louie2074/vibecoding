@@ -1,7 +1,7 @@
-import { storeRun, loadRun, clearRun } from "./checkpoints";
+import { encode, decode, storeRun, loadRun, clearRun } from "./checkpoints";
 import { buildGuardian } from "./game/guardians";
 import { customArm } from "./game/armory";
-import { trackMastery, profile, record, save } from "./profile";
+import { rank, trackMastery, profile, record, save } from "./profile";
 import { el, options as buildOptions } from "./options";
 import { perks } from "./kit";
 import { districts, unlockTier, monsterSize, sites, type Difficulty, type Mode } from "./rules";
@@ -17,6 +17,7 @@ import {
   DEVICETYPE_WEBGL2,
   DEVICETYPE_WEBGPU,
   Entity,
+  StandardMaterial,
   FILLMODE_NONE,
   FOG_LINEAR,
   LightComponentSystem,
@@ -47,7 +48,7 @@ import {
   type CharacterId,
 } from "./game/actors";
 import { buildCity } from "./game/city";
-import { Minimap } from "./game/minimap";
+import { Minimap, missionRoute } from "./game/minimap";
 import { loadViewmodels, Viewmodel } from "./game/viewmodel";
 import samUrl from "./assets/characters/sam.png";
 import "./style.css";
@@ -145,9 +146,30 @@ class Game {
     if (this.mode !== "playing" || this.campaign.frozen) return;
     this.freeze();
     const story = this.campaign.mode === "Campaign";
+    (el("field-map") as HTMLDetailsElement).open = false;
+    const c = this.campaign;
+    this.minimap.draw(c);
+    const map = el("atlas") as HTMLCanvasElement;
+    const source = el("minimap") as HTMLCanvasElement;
+    map.width = source.width;
+    map.height = source.height;
+    map.getContext("2d")!.drawImage(source, 0, 0);
+    el("clue").textContent = story ? (c.deadDrop?.hint ?? "Hidden case recovered") : "";
+    el("map-title").textContent = story
+      ? c.district.name +
+        " · " +
+        (c.mission?.label ??
+          (c.stage === "boss"
+            ? c.guardian.name
+            : c.stage === "horde"
+              ? c.left + " left"
+              : c.stage === "extract"
+                ? "Meet Aiden"
+                : "Find Meghan"))
+      : "Wave " + c.wave + " · " + c.modifier;
     el("intel").hidden = !story || !this.campaign.intel.size;
     el("intel-log").textContent = [...this.campaign.intel.values()].join("\n");
-    el("retry-save").hidden = !story || !loadRun("retry");
+    el("retry-save").hidden = !story || loadRun("retry")?.seed !== c.seed;
     el("restart").textContent = story ? "Restart mission" : "Restart";
     el("leave").textContent = story ? "Save & return to menu" : "Main menu";
     el("saved").textContent = story
@@ -240,7 +262,9 @@ class Game {
     el("completion").textContent = story
       ? districts[c.wave - 2].name + " cleared · " + c.bloodPoints + " BP"
       : "Wave " + (c.wave - 1) + " cleared";
-    el("next-district").textContent = story ? "Level " + c.wave + " / " + c.district.name : "Wave " + c.wave;
+    el("next-district").textContent = story
+      ? "Level " + c.wave + " / " + c.district.name
+      : "Wave " + c.wave + " · " + c.modifier;
     el("level-brief").textContent = story ? c.district.brief : "Choose an upgrade to continue.";
     el("level-unlock").textContent = newGear ? "New in the shop · " + names : "";
     if (story && newGear) {
@@ -286,8 +310,8 @@ class Game {
         (mode.value === "Campaign"
           ? districts.length + " missions · Blood Shop tier " + profile.campaignTier + "/3"
           : mode.value === "Daily"
-            ? "UTC daily · endless"
-            : "Endless waves") +
+            ? "UTC daily · " + new Campaign("Daily").modifier
+            : "Modifiers change every 3 waves") +
         " · " +
         ["Lighter hits", "Mixed threats", "Less healing"][n];
       el("launch").textContent = "Start " + mode.value.toLowerCase() + " →";
@@ -316,9 +340,8 @@ class Game {
           !confirm(name === "retry-save" ? "Return to the last checkpoint?" : "Restart and lose current progress?")
         )
           return;
-        const restored = story
-          ? loadRun(name === "restart" ? `chapter-${this.campaign.wave}` : "retry")
-          : undefined;
+        let restored = story ? loadRun(name === "restart" ? `chapter-${this.campaign.wave}` : "retry") : undefined;
+        if (restored && restored.seed !== this.campaign.seed) restored = undefined;
         if (restored && name === "restart") storeRun(restored, true);
         dialog.close();
         this.audio.pause(false);
@@ -383,6 +406,25 @@ class Game {
         resume.textContent = "Continue · " + run.district.name + " · " + run.graham.health + " HP";
         resume.onclick = () => begin(run);
       }
+      const training = el("training") as HTMLSelectElement;
+      training.replaceChildren(new Option("No training", ""));
+      for (const [i, [skill, label]] of [
+        ["grit", "Grit · damage resistance"],
+        ["stride", "Stride · faster sprint"],
+        ["loader", "Fast hands · quicker reloads"],
+        ["hunter", "Hunter · guardian damage"],
+      ].entries()) {
+        const option = new Option("Rank " + (i + 2) + " · " + label, skill);
+        option.disabled = rank() < i + 2;
+        training.add(option);
+      }
+      training.value = rank() > 1 ? profile.training : "";
+      if (training.selectedOptions[0]?.disabled || training.selectedIndex < 0) training.value = "";
+      training.onchange = () => {
+        profile.training = training.value;
+        save();
+      };
+      el("rank").textContent = "Rank " + rank() + " · Starting skill for fresh campaigns";
       const plus = el("plus");
       plus.hidden = !profile.badges.includes("Rescuer");
       plus.onclick = () => {
@@ -395,6 +437,7 @@ class Game {
           3,
         );
         c.plus = true;
+        this.train(c);
         c.bloodPoints = 150;
         menu.close();
         storeRun(c, true, true);
@@ -426,6 +469,47 @@ class Game {
       });
     };
 
+    const file = el("load-file") as HTMLInputElement;
+    el("upload").onclick = () => file.click();
+    el("download").onclick = () => {
+      const run = loadRun();
+      if (!run) {
+        el("transfer").textContent = "No campaign saved yet.";
+        return;
+      }
+      const link = document.createElement("a");
+      link.download = "sirens-mission-" + run.wave + ".json";
+      link.href = URL.createObjectURL(new Blob([encode(run)], { type: "application/json" }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    };
+    file.onchange = async () => {
+      const source = file.files?.[0];
+      file.value = "";
+      if (!source) return;
+      try {
+        const run = source.size <= 512000 ? decode(await source.text()) : undefined;
+        if (!run) throw Error();
+        if (
+          !confirm(
+            "Load " +
+              run.district.name +
+              " (" +
+              run.difficulty +
+              ") and replace the current campaign and retry checkpoint?",
+          )
+        )
+          return;
+        if (!storeRun(run, true)) {
+          el("transfer").textContent = "Browser storage unavailable.";
+          return;
+        }
+        refresh();
+        show(home.id);
+      } catch {
+        el("transfer").textContent = "Invalid or incompatible save file.";
+      }
+    };
     const openMenu = () => {
       this.mode = "menu";
       showMap(0);
@@ -460,6 +544,12 @@ class Game {
     openMenu();
   }
 
+  private train(c: Campaign) {
+    const training = el("training") as HTMLSelectElement;
+    const skill = training.value;
+    if (training.selectedIndex > 0 && rank() <= training.selectedIndex) return;
+    if (skill && c.mode === "Campaign") c.kit.perks.add(skill as keyof typeof perks);
+  }
   startGame(restored?: Campaign, chapter = 1) {
     if (
       !restored &&
@@ -487,6 +577,7 @@ class Game {
         profile.campaignTier,
       );
     const c = this.campaign;
+    if (!restored) this.train(c);
     if (restored) {
       (el("mode") as HTMLSelectElement).value = c.mode;
       (el("level") as HTMLSelectElement).value = c.difficulty;
@@ -931,7 +1022,8 @@ class Game {
 
   private syncActors(delta: number) {
     const mapIndex = this.campaign.mode === "Campaign" ? this.campaign.level - 1 : 0;
-    const { stock, marker } = showMap(mapIndex);
+    const { stock, marker, stash } = showMap(mapIndex);
+    stash.enabled = !!this.campaign.deadDrop;
     const goal = this.campaign.mission;
     marker.enabled = !!goal;
     if (goal) {
@@ -1022,6 +1114,28 @@ class Game {
       const width = (entity.name === "zombie-b" ? 0.5 : 0.56) * shape.width;
       entity.setLocalScale(width, scale * height, width);
       this.placePerson(entity, pose.x, pose.y);
+      if (zombie.kind === "volatile" || zombie.kind === "plated" || zombie.kind === "howler") {
+        const plated = zombie.kind === "plated",
+          alarm = zombie.kind === "howler";
+        let badge = entity.findByName("mutation") as Entity;
+        if (!badge) {
+          badge = new Entity("mutation");
+          entity.addChild(badge);
+          const mat = new StandardMaterial();
+          mat.emissive = new Color().fromString(plated ? "#689fcb" : alarm ? "#ff407c" : "#aaff22");
+          mat.update();
+          badge.addComponent("render", {
+            type: plated ? "box" : alarm ? "cylinder" : "sphere",
+            material: mat,
+            castShadows: false,
+          });
+          badge.once("destroy", () => mat.destroy());
+        }
+        badge.setPosition(pose.x, (alarm ? 2.2 : 1.25) * shape.height, pose.y);
+        const size =
+          alarm && zombie.action?.duration === 1.55 ? 0.8 + 0.2 * Math.sin(this.campaign.clock * 20) : 0.52;
+        badge.setLocalScale(size / width, (alarm ? 0.11 : 0.48) / (scale * height), size / width);
+      }
       if (entity.anim) {
         const a = zombie.action;
         if (a) {
@@ -1140,13 +1254,13 @@ class Game {
           : "MELEE";
     const info = k.reloadTime ? "RELOAD " + Math.floor((1 - k.reloadTime / k.duration) * 100) + "%" : ammo;
     const destination = stage === "rescue" ? MEGHAN : stage === "extract" ? ALLIES.aiden : c.mission;
-    const bearing = destination
-      ? Math.atan2(destination.y - graham.y, destination.x - graham.x) - graham.angle
-      : 0;
+    const path = missionRoute(c);
+    const turn = path?.target ?? destination;
+    const bearing = turn ? Math.atan2(turn.y - graham.y, turn.x - graham.x) - graham.angle : 0;
     const waypoint = destination
       ? (c.mission ? c.mission.label : stage === "rescue" ? "Meghan" : "Van") +
         " · " +
-        Math.ceil(Math.hypot(destination.x - graham.x, destination.y - graham.y)) +
+        (path?.points.length || Math.ceil(Math.hypot(destination.x - graham.x, destination.y - graham.y))) +
         " m"
       : "";
     const threat = c.threat,
@@ -1217,7 +1331,7 @@ class Game {
               : boss && boss.health <= 12
                 ? "Wide volley · Keep moving"
                 : "Dodge the acid spray"
-          : ["Strafe the salvo", "Sidestep the ram", "Jump the pulse"][c.phase - 1],
+          : ["Strafe the salvo", "Sidestep the ram", "Jump the pulse", "Jump between shots"][c.phase - 1],
       rescue: "RESCUE MEGHAN  /  GREEN MARKER",
       extract: "MEET AIDEN AT THE VAN",
       cleared: "EXTRACTED",
@@ -1247,7 +1361,7 @@ class Game {
       objective,
       dispatch,
       boss: boss
-        ? `${guardian.name}${guardian.kind === "boss" ? "  " + c.phase + "/3" : ""}   ·   ${Math.ceil(boss.health)} HP`
+        ? `${guardian.name}${guardian.kind === "boss" ? "  " + c.phase + "/4" : ""}   ·   ${Math.ceil(boss.health)} HP`
         : "",
       bossRatio: (boss?.health ?? 0) / guardian.health,
       prompt: this.touchLayout ? "" : (action ?? ""),

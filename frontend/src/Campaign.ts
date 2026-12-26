@@ -43,6 +43,7 @@ type Zombie = Point & {
   elite?: boolean;
   health: number;
   kind?: Kind;
+  called?: boolean;
   extra?: boolean;
   rest?: number;
   flinch?: number;
@@ -106,10 +107,21 @@ const reports = [
     "Meghan: The shield is down. Finish this.",
   ],
 ];
+export const deadDrops = [
+  { x: 1.5, y: 16.5, hint: "Follow the locker street to the west wall." },
+  { x: 19.5, y: 25.5, hint: "Search the lane east of the stalls, north of the shop." },
+  { x: 30.5, y: 16.5, hint: "Look behind the east end of the central containers." },
+  { x: 33.5, y: 25.5, hint: "Check the red corridor east of your arrival point." },
+  { x: 48.5, y: 16.5, hint: "Head east from the towers to the last barricade." },
+];
 export function sirenPhase(hp: number) {
-  return hp > 32 ? 1 : hp > 16 ? 2 : 3;
+  return hp > 32 ? 1 : hp > 16 ? 2 : hp > 8 ? 3 : 4;
 }
 export class Campaign {
+  secrets = new Set<number>();
+  get deadDrop() {
+    if (!this.endless && !this.secrets.has(this.wave)) return deadDrops[this.wave - 1];
+  }
   intel = new Map<number, string>();
   task = 0;
   private powered = false;
@@ -259,6 +271,15 @@ export class Campaign {
   get rules() {
     return presets[this.difficulty];
   }
+  private get ruleIndex() {
+    if (!this.endless) return -1;
+    return this.mode === "Daily" ? Math.abs(this.seed) % 3 : Math.floor((this.wave - 1) / 3) % 3;
+  }
+  get modifier() {
+    return (
+      ["Blood rush · double drops", "Pursuit · faster enemies", "Reinforced · extra armor"][this.ruleIndex] ?? ""
+    );
+  }
   get quota() {
     return this.endless
       ? Math.min(30, 4 + this.wave * 2 + (this.difficulty === "Nightmare" ? 3 : 0))
@@ -272,10 +293,9 @@ export class Campaign {
     private readonly savedTier = 1,
   ) {
     this.randomState = seed;
+    if (this.ruleIndex === 2) this.kit.armor = 25;
     this.undeadRemaining = this.endless ? this.quota : this.rules.groups.reduce((a, b) => a + b, 0);
-    this.dispatch = this.endless
-      ? "Ben has armor. Clear waves to unlock shop gear."
-      : "Sam Elstad: " + this.district.brief;
+    this.dispatch = this.endless ? this.modifier + " · Ben has armor." : "Sam Elstad: " + this.district.brief;
   }
   private roll() {
     this.randomState = (Math.imul(this.randomState, 1664525) + 1013904223) >>> 0;
@@ -367,31 +387,33 @@ export class Campaign {
       progress: Math.min(1, 1 - left / a.duration),
       counter: left > 0 && left <= 0.22 && pushable && !this.pushWait,
       hint:
-        first.kind === "dredger"
-          ? a.distance > 3
-            ? "SIDESTEP HOOK"
-            : left > 0.42
-              ? "ANCHOR · READY"
-              : "JUMP NOW"
-          : first.kind === "mimic"
-            ? "DODGE LUNGE"
-            : a.attack === "pulse"
-              ? left > 0.42
-                ? "PULSE · GET READY"
+        first.kind === "howler" && !a.swipe
+          ? "STOP HOWL"
+          : first.kind === "dredger"
+            ? a.distance > 3
+              ? "SIDESTEP HOOK"
+              : left > 0.42
+                ? "ANCHOR · READY"
                 : "JUMP NOW"
-              : a.attack === "salvo"
-                ? "STRAFE · SALVO"
-                : pushable && !this.pushWait
-                  ? "SHOVE"
-                  : a.swipe
-                    ? "BACK AWAY"
-                    : first.kind === "brute"
-                      ? first.elite && a.distance > 2.25
-                        ? "SIDESTEP"
-                        : "JUMP SLAM"
-                      : first.kind === "spitter"
-                        ? "MOVE · ACID"
-                        : "SIDESTEP",
+            : first.kind === "mimic"
+              ? "DODGE LUNGE"
+              : a.attack === "pulse"
+                ? left > 0.42
+                  ? "PULSE · GET READY"
+                  : "JUMP NOW"
+                : a.attack === "salvo"
+                  ? "STRAFE · SALVO"
+                  : pushable && !this.pushWait
+                    ? "SHOVE"
+                    : a.swipe
+                      ? "BACK AWAY"
+                      : first.kind === "brute"
+                        ? first.elite && a.distance > 2.25
+                          ? "SIDESTEP"
+                          : "JUMP SLAM"
+                        : first.kind === "spitter"
+                          ? "MOVE · ACID"
+                          : "SIDESTEP",
     };
   }
   private interrupt(z: Zombie, seconds: number) {
@@ -448,7 +470,7 @@ export class Campaign {
       .filter((p) => distances[cityCell(p)] >= 0)
       .sort((a, b) => cost(a) - cost(b));
     // In outlying streets, approach from around a corner instead of crossing the entire map.
-    if (!this.sheltered && distances[cityCell(gates[0])] > 12) {
+    if (!this.sheltered && (!gates.length || distances[cityCell(gates[0])] > 12)) {
       const width = this.world.grid[0].length;
       const corners: Point[] = [];
       for (let i = 0; i < distances.length; i++) {
@@ -458,6 +480,15 @@ export class Campaign {
           corners.push(p);
       }
       if (corners.length) return corners[Math.floor(this.roll() * corners.length)];
+    }
+    if (!gates.length) {
+      const cell = distances.findIndex((d) => d >= 5);
+      if (cell >= 0)
+        return {
+          x: (cell % this.world.grid[0].length) + 0.5,
+          y: Math.floor(cell / this.world.grid[0].length) + 0.5,
+        };
+      throw Error("No walkable spawn in " + this.world.name);
     }
     const choices = gates.filter((p) => cost(p) <= cost(gates[0]) + 4).slice(0, 3);
     return choices[Math.floor(this.roll() * choices.length)];
@@ -479,6 +510,7 @@ export class Campaign {
   private nextWave() {
     this.lastKill = -10;
     this.wave++;
+    if (this.mode === "Survival" && this.ruleIndex === 2) this.kit.armor = Math.max(25, this.kit.armor);
     this.task = 0;
     this.inWave = 0;
     this.spawned = 0;
@@ -530,6 +562,9 @@ export class Campaign {
       if (tier >= 2 && i % 4 === 0) kind = "spitter";
       if (tier >= 3 && i % 5 === 0) kind = "brute";
       if (tier > 3 && i % 2 === 0 && kind === "walker") kind = this.roll() < 0.5 ? "spitter" : "runner";
+      if (tier >= 2 && i === 5) kind = "plated";
+      if (tier >= 3 && i === 7) kind = "volatile";
+      if (tier >= 4 && i === 3) kind = "howler";
     }
     this.spawn(kind);
     this.lastSpawn = this.elapsed;
@@ -547,9 +582,9 @@ export class Campaign {
       if (!a.released) {
         a.released = true;
         this.events.push(`siren-${a.attack}`);
-        if (a.attack === "salvo") {
+        if (a.attack === "salvo" || (phase === 4 && a.attack === "pulse")) {
           const aim = Math.atan2(a.dy, a.dx);
-          for (const offset of [-0.36, 0, 0.36])
+          for (const offset of phase === 4 ? [-0.65, -0.34, 0.34, 0.65] : [-0.36, 0, 0.36])
             this.projectiles.push({ x: z.x, y: z.y, dx: Math.cos(aim + offset), dy: Math.sin(aim + offset) });
         }
         if (a.attack === "pulse" && visible && d < 8 && !this.airborne()) this.hurt(15, z);
@@ -562,13 +597,13 @@ export class Campaign {
       }
       z.action = undefined;
       z.rest = t + 0.58;
-      z.nextAttackAt = t + (phase === 3 ? 1.21 : 1.6);
+      z.nextAttackAt = t + (phase === 4 ? 0.95 : phase === 3 ? 1.21 : 1.6);
       return true;
     }
     if ((z.rest ?? 0) > t) return true;
     if (!visible || d > 10 || t < z.nextAttackAt) return false;
     const attack =
-      phase === 3 && d < 8 && this.strike % 2 === 0
+      phase >= 3 && d < 8 && this.strike % 2 === 0
         ? "pulse"
         : phase >= 2 && d < 8 && (phase === 3 || this.strike % 2 === 0)
           ? "ram"
@@ -643,6 +678,32 @@ export class Campaign {
       z.rest = t + (rage ? 0.4 : 0.75);
       z.nextAttackAt = t + (rage ? 0.85 : 1.45);
       return true;
+    }
+    if (kind === "howler" && !z.called) {
+      if (z.action && !z.action.swipe) {
+        if (t < z.action.at) return true;
+        if (visible && d < 10) {
+          this.patrol += 2;
+          this.events.push("danger");
+          this.feedback("HOWL · Reinforcements");
+        }
+        z.called = true;
+        z.action = undefined;
+        z.rest = t + 0.8;
+        return true;
+      }
+      if (!z.action && visible && d < 8 && t >= z.nextAttackAt && t >= this.nextSpecial) {
+        this.nextSpecial = t + 1.8;
+        z.action = {
+          duration: 1.55,
+          at: t + 1.55,
+          distance: d,
+          dx: (this.graham.x - z.x) / (d || 1),
+          dy: (this.graham.y - z.y) / (d || 1),
+        };
+        this.alert("HOWLER · SHOOT OR BREAK SIGHT", 1.55);
+        return true;
+      }
     }
     if (kind === "boss") return this.sirenAttack(z, visible, d);
     const rush = z.elite && kind === "brute" && (z.action?.distance ?? d) > 2.25;
@@ -812,7 +873,10 @@ export class Campaign {
       const dy = waypoint.y - zombie.y;
       const step = Math.min(
         1,
-        (monsters[kind].speed * (d > 7 || (!visible && !this.sheltered) ? 1.55 : 1) * MOVEMENT_STEP) /
+        (monsters[kind].speed *
+          (this.ruleIndex === 1 ? 1.18 : 1) *
+          (d > 7 || (!visible && !this.sheltered) ? 1.55 : 1) *
+          MOVEMENT_STEP) /
           (Math.hypot(dx, dy) || 1),
       );
       moveInCity(zombie, dx * step, dy * step, this.world.enemies);
@@ -937,18 +1001,25 @@ export class Campaign {
       const perks = this.kit.perks;
       z.health -=
         damage *
+        (z.kind === "plated" && !head && !blade ? 0.5 : 1) *
         (perks.has("marksman") && head ? 1.25 : 1) *
         (perks.has("hunter") && (z.elite || id === EPSTEIN.id) ? 1.2 : 1) *
         (perks.has("fury") && p.health < 35 ? 1.4 : 1);
       if (id === EPSTEIN.id && sirenPhase(z.health) !== before) {
-        z.health = before === 1 ? 32 : 16;
+        z.health = before === 1 ? 32 : before === 2 ? 16 : 8;
         this.strike = 0;
         z.action = undefined;
         z.nextAttackAt = this.elapsed + 0.35;
         z.rest = this.elapsed + 0.35;
         this.warning = "";
         this.events.push("siren-shift");
-        this.feedback(before === 1 ? "PHASE 2 · RAM ONLINE" : "PHASE 3 · CORE OVERLOAD");
+        this.feedback(
+          before === 1
+            ? "PHASE 2 · RAM ONLINE"
+            : before === 2
+              ? "PHASE 3 · CORE OVERLOAD"
+              : "PHASE 4 · CROSS FIRE",
+        );
       }
       if (head) {
         critical = true;
@@ -960,7 +1031,7 @@ export class Campaign {
       }
       if (z.health > 0) {
         if (!z.elite && id !== EPSTEIN.id) {
-          if (z.action && (head || charged || blade || damage >= 3)) {
+          if (z.action && (z.kind === "howler" || head || charged || blade || damage >= 3)) {
             this.interrupt(z, 0.85);
             this.warning = "";
             this.feedback("INTERRUPTED");
@@ -971,12 +1042,17 @@ export class Campaign {
       if (z.action) this.warning = "";
       kill = true;
       this.zombies.delete(id);
+      if (z.kind === "volatile") {
+        this.pools.push({ x: z.x, y: z.y, until: this.elapsed + 4 });
+        this.feedback("ACID · Keep clear");
+      }
+      const bounty =
+        z.elite || id === EPSTEIN.id ? 50 : z.kind === "brute" ? 25 : z.kind && z.kind !== "walker" ? 15 : 10;
       this.bloodDrops.push({
         x: z.x,
         y: z.y,
         born: this.elapsed,
-        value:
-          z.elite || id === EPSTEIN.id ? 50 : z.kind === "brute" ? 25 : z.kind && z.kind !== "walker" ? 15 : 10,
+        value: bounty * (this.ruleIndex === 0 ? 2 : 1),
       });
       p.kills++;
       this.mastery[name] = (this.mastery[name] ?? 0) + 1;
@@ -1265,6 +1341,20 @@ export class Campaign {
   }
   get interaction() {
     if (this.frozen) return;
+    const stash = this.deadDrop;
+    if (stash && this.canReach(stash, 1.55))
+      return {
+        label: "Recover hidden case",
+        perform: () => {
+          if (this.frozen || this.deadDrop !== stash || !this.canReach(stash, 1.55)) return;
+          this.secrets.add(this.wave);
+          this.bloodPoints += 40;
+          this.shock += 6;
+          this.award("side", 40);
+          this.events.push("reward");
+          this.feedback("CASE · +40 BP · 6 shock shots");
+        },
+      };
     const goal = this.mission;
     if (goal && this.level >= 3 && this.canReach(goal, 1.6))
       return {

@@ -86,6 +86,7 @@ export class WeaponAudio {
     document.addEventListener("visibilitychange", () => this.syncMusic(), { signal });
     for (const name of [
       "streets",
+      "overdrive",
       "ignite",
       "slash",
       "strike",
@@ -100,8 +101,8 @@ export class WeaponAudio {
           if (signal.aborted) return;
           this.source.sound?.addSlot(name, {
             asset: asset.id,
-            loop: name === "streets" || name === "hum" || name === "laser",
-            volume: name === "streets" ? this.musicLevel : EFFECTS[name],
+            loop: name === "overdrive" || name === "streets" || name === "hum" || name === "laser",
+            volume: name === "overdrive" ? 0 : name === "streets" ? this.musicLevel : EFFECTS[name],
           });
           this.syncMusic();
         })
@@ -159,15 +160,21 @@ export class WeaponAudio {
     osc.start();
     osc.stop(start + 0.12);
   }
+  private blend = 0;
+  private combat = false;
   private target = 0.14;
   fade(delta: number) {
-    if (Math.abs(this.target - this.musicLevel) < 0.001) return;
+    const goal = this.combat && this.source.sound?.slot("overdrive") ? 1 : 0;
+    if (Math.abs(this.target - this.musicLevel) < 0.001 && this.blend === goal) return;
+    this.blend += Math.sign(goal - this.blend) * Math.min(Math.abs(goal - this.blend), delta * 1.3);
     this.musicLevel += (this.target - this.musicLevel) * delta * 3;
-    const track = this.source.sound?.slot("streets");
-    if (track) track.volume = this.musicLevel * this.musicGain;
+    this.syncMusic();
   }
   setMusic(scene: "shelter" | "horde" | "menu" | "playing" | "boss" | "finished") {
-    this.target = { shelter: 0.1, horde: 0.265, menu: 0.14, playing: 0.21, boss: 0.31, finished: 0.09 }[scene];
+    const target = { shelter: 0.1, horde: 0.265, menu: 0.14, playing: 0.21, boss: 0.31, finished: 0.09 }[scene];
+    if (this.target === target) return;
+    this.combat = scene === "boss";
+    this.target = target;
     this.syncMusic();
   }
 
@@ -204,14 +211,16 @@ export class WeaponAudio {
     if (this.armBus) this.armBus.gain.value = this.muted || this.paused || document.hidden ? 0 : this.effectsGain;
     this.syncHum();
     this.syncBeam();
-    const track = this.source.sound?.slot("streets");
-    if (!track) return;
-    track.volume = this.musicLevel * this.musicGain;
-    if (this.paused || this.muted || document.hidden) {
-      if (track.isPlaying) track.pause();
-    } else if (this.unlocked && !track.isPlaying) {
-      if (track.isPaused) track.resume();
-      else track.play();
+    for (const name of ["streets", "overdrive"]) {
+      const track = this.source.sound?.slot(name);
+      if (!track) continue;
+      track.volume = this.musicLevel * this.musicGain * (name === "streets" ? 1 - this.blend : this.blend);
+      if (!track.volume || this.paused || this.muted || document.hidden) {
+        if (track.isPlaying) track.pause();
+      } else if (this.unlocked && !track.isPlaying) {
+        if (track.isPaused) track.resume();
+        else track.play();
+      }
     }
   }
 

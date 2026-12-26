@@ -141,7 +141,8 @@ export function buildGuardian(kind: "dredger" | "mimic" | "brute" | "spitter" | 
       const ram = move === "ram" ? wind + (!a ? kick : 0) : 0;
       const charging = move === "pulse" ? wind : 0;
       const spread = move === "salvo" ? wind : 0;
-      crown.enabled = phase === 3;
+      crown.enabled = phase >= 3;
+      if (phase === 4) crown.setLocalEulerAngles(0, t * 210, 0);
       unit.setLocalPosition(
         0,
         1.12 + 0.05 * Math.sin(t * 4) + charging * 0.33 - ram * 0.22 - (move === "pulse" ? 0.41 * kick : 0),

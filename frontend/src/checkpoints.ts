@@ -20,7 +20,11 @@ export function encode(c: Campaign) {
 function hydrate(target: object, data: Record<string, unknown>) {
   for (const [k, original] of Object.entries(fields(target))) {
     const value = data[k];
-    if (value === undefined) continue;
+    if (value === undefined) {
+      if (["secrets", "called"].includes(k) || original === undefined) continue;
+      throw Error("Incomplete snapshot");
+    }
+    if (typeof value === "number" && !Number.isFinite(value)) throw Error("Invalid number");
     if (original instanceof Map || original instanceof Set) {
       if (!Array.isArray(value)) throw Error("Invalid collection");
       Reflect.set(target, k, original instanceof Map ? new Map(value) : new Set(value));
@@ -96,6 +100,30 @@ export function decode(raw: string): Campaign | undefined {
         (z.action && !Number.isFinite(z.action.at + z.action.dx + z.action.dy + z.action.duration))
       )
         return;
+    if (
+      !Number.isInteger(s.savedTier) ||
+      s.savedTier < 1 ||
+      s.savedTier > 3 ||
+      c.zombies.size > c.rules.cap + 1 ||
+      c.offers.length > 3 ||
+      p.weapons.length > 16
+    )
+      return;
+    if (c.wave !== districts.length && (c.stage === "rescue" || c.stage === "extract")) return;
+    for (const [id, z] of c.zombies) {
+      if (!id.startsWith("zombie-") && id !== c.guardian.id) return;
+      if (z.elite && (id !== c.guardian.id || z.kind !== c.guardian.kind)) return;
+      if (z.action?.attack && !["pulse", "salvo", "ram"].includes(z.action.attack)) return;
+    }
+    for (const [name, n] of c.ranks)
+      if (!Object.hasOwn(WEAPONS, name) || !Number.isInteger(n) || n < 0 || n > 3) return;
+    for (const [name, g] of s.lockerAmmo)
+      if (!Object.hasOwn(WEAPONS, name) || !(g.mag >= 0 && g.reserve >= 0)) return;
+    for (const [n, note] of c.intel) if (!Number.isInteger(n) || typeof note !== "string") return;
+    for (const pt of [...c.projectiles, ...c.pools, ...c.bloodDrops]) if (!Number.isFinite(pt.x + pt.y)) return;
+    for (const shot of c.projectiles) if (!Number.isFinite(shot.dx + shot.dy)) return;
+    for (const pool of c.pools) if (!Number.isFinite(pool.until)) return;
+    for (const drop of c.bloodDrops) if (!Number.isSafeInteger(drop.value) || !Number.isFinite(drop.born)) return;
     if (c.stage === "boss" && !c.zombies.has(c.guardian.id)) return;
     return c;
   } catch {
