@@ -209,6 +209,7 @@ export function loadRun(slot: Slot = "continue") {
   }
 }
 export function storeRun(c: Campaign, checkpoint = false, chapter = false) {
+  if (c.playtesting) return false;
   if (c.mode !== "Campaign" || c.finished) return false;
   try {
     const data = encode(c);

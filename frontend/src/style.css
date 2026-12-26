@@ -1160,3 +1160,10 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
   .island-scene .film-dialogue {bottom:3%}
   .island-scene #film-line {font-size:14px;max-width:65ch}
 }
+
+#practice {border:1px solid #38625f;border-radius:10px;background:#10232c;padding:5px}
+#options #practice-form {position:static;display:grid;gap:10px;padding:8px;background:none}
+#practice label:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#practice :is(select,input) {width:68%;min-width:0;color:white;background:#071923;border:1px solid #4e767a;border-radius:6px;padding:10px;font-size:16px}
+#practice small {color:#bdced2;line-height:1.4}
+#practice #practice-start {background:#87ebca;color:#09232b;font-weight:700;margin:0}

@@ -142,6 +142,42 @@ export function sirenPhase(hp: number) {
   return hp > 32 ? 1 : hp > 16 ? 2 : hp > 8 ? 3 : 4;
 }
 export class Campaign {
+  // Session-only metadata, excluded from checkpoint serialization.
+  #testFloor = 0;
+  get playtesting() {
+    return this.#testFloor > 0;
+  }
+
+  static readonly maxTestWave = Math.floor((Number.MAX_SAFE_INTEGER - 10) / 4);
+
+  static playtest(mode: Mode, floor: number, difficulty: Difficulty, arena = 0, twoSlots = false, seed?: number) {
+    if (!Number.isSafeInteger(floor) || floor < 1 || floor > Campaign.maxTestWave ||
+        (mode === "Campaign" && floor > districts.length)) throw new RangeError("Invalid playtest floor");
+    const daily = mode === "Daily";
+    const c = new Campaign(mode, daily ? "Standard" : difficulty, seed, !daily && twoSlots, 3, arena);
+    c.#testFloor = floor;
+    c.bloodPoints = 1000;
+    if (c.endless) {
+      c.wave = floor;
+      c.undeadRemaining = c.quota;
+      if (c.ruleIndex === 2) c.kit.armor = 25;
+      c.dispatch = c.world.name + " · " + c.modifier;
+    } else {
+      c.startChapter(floor);
+    }
+    return c;
+  }
+
+  startChapter(chapter: number) {
+    this.wave = chapter;
+    this.undeadRemaining = this.rules.groups.slice(chapter - 1).reduce((a, b) => a + b, 0);
+    Object.assign(this.graham, { x: this.district.x, y: this.district.y });
+    this.dispatch = this.district.brief;
+  }
+
+  retryPlaytest() {
+    return Campaign.playtest(this.mode, this.#testFloor, this.difficulty, this.arena, this.twoSlots, this.seed);
+  }
   guardiansDown = 0;
   secrets = new Set<number>();
   tracking = "mission";
@@ -300,6 +336,7 @@ export class Campaign {
     return districts[this.level - 1];
   }
   get tier() {
+    if (this.playtesting) return 3;
     return this.endless ? this.level : Math.min(3, Math.max(this.level, this.savedTier));
   }
   get left() {

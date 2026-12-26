@@ -129,6 +129,20 @@
       <dialog id="options">
         <form method="dialog"><button>Done</button></form>
         <h2>Settings &amp; records</h2>
+        <details id="practice">
+          <summary>Playtest · Jump to floor</summary>
+          <form id="practice-form">
+            <label>Mode<select id="practice-mode">
+              <option>Campaign</option><option>Survival</option>
+              <option value="Island">Epstein’s Island</option><option>Daily</option>
+            </select></label>
+            <label>Floor<select id="practice-chapter"></select></label>
+            <label hidden>Arena<select id="practice-map"></select></label>
+            <label hidden>Wave<input id="practice-wave" type="number" min="1" step="1" value="1" inputmode="numeric" required disabled></label>
+            <small>Fresh loadout, full shop access and 1,000 Blood Points. Saves, unlocks and scores stay unchanged.</small>
+            <button id="practice-start" type="submit">Jump in with 1,000 BP</button>
+          </form>
+        </details>
         <details><summary>Armory · compare weapons</summary>
           <div id="compare"></div><small>Base damage assumes every pellet hits. Burst DPS excludes cooling and reloads.</small>
         </details>

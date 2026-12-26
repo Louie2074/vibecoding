@@ -192,6 +192,7 @@ export function career() {
   return "Rank " + rank() + " · " + experience() + " XP · " + (500 - (experience() % 500)) + " to next rank";
 }
 export function trackMastery(run: Campaign) {
+  if (run.playtesting) return [];
   let changed = false;
   for (const [name, n] of Object.entries(run.mastery))
     if (n > (profile.mastery[name] ?? 0)) {
@@ -232,6 +233,7 @@ export function trackMastery(run: Campaign) {
   return earned.map(([name]) => name);
 }
 export function record(run: Campaign) {
+  if (run.playtesting) return "Playtest · No records saved";
   const unlocked = trackMastery(run);
   const t = profile.lifetime;
   if (run.stage === "cleared" && run.mode === "Campaign") {

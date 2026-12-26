@@ -15,6 +15,10 @@ Campaign, Survival and Daily start with the same pistol. The Blood Shop is
 the only source of additional weapons. The green $ marks the safehouse.
 Enemies and hostile shots cannot enter. You cannot shoot or shove inside.
 
+## Playtesting
+
+Open **Settings & records → Playtest · Jump to floor** from the menu or pause screen. Choose a campaign floor or a wave in Survival, Daily or Epstein’s Island. Each jump and retry starts with a pistol, 1,000 Blood Points and access to all shop tiers. Playtests skip opening scenes and do not save progress, mastery, achievements or scores. Returning to the main menu ends the test.
+
 ## Campaign cutscenes
 
 Each chapter opens with a short scene. Two more play when Graham frees Meghan and when they reach Aiden. Eight distinct synthetic voices perform the dialogue. Adjust **Voice acting** in the Sound mixer independently of radio cues. Captions remain available with sound off. Press **Space** or tap **Skip** to get straight to the action. Continue and checkpoint retries skip the chapter opening. Mission select plays it again. Combat and the escape clock stop during scenes.

@@ -194,7 +194,7 @@ class Game {
   private milestone = "";
   private persist(force = false, chapter = false) {
     const c = this.campaign;
-    if (c.mode !== "Campaign" || c.finished || this.mode === "menu") return;
+    if (c.playtesting || c.mode !== "Campaign" || c.finished || this.mode === "menu") return;
     const key = [c.wave, c.stage, c.mission?.label, c.offers.length].join("/");
     const changed = this.milestone !== key;
     if (!force && !changed && c.clock < this.saveAt) return;
@@ -266,10 +266,10 @@ class Game {
       (c.secrets.size + c.intel.size) * 10 +
       "%\n" +
       [...c.intel.values()].join("\n");
-    el("retry-save").hidden = !story || loadRun("retry")?.seed !== c.seed;
-    el("restart").textContent = story ? "Restart mission" : "Restart";
-    el("leave").textContent = story ? "Save & return to menu" : "Main menu";
-    el("saved").textContent = story
+    el("retry-save").hidden = c.playtesting || !story || loadRun("retry")?.seed !== c.seed;
+    el("restart").textContent = c.playtesting ? "Restart playtest" : story ? "Restart mission" : "Restart";
+    el("leave").textContent = story && !c.playtesting ? "Save & return to menu" : "Main menu";
+    el("saved").textContent = c.playtesting ? "Playtest · No progress saved" : story
       ? this.persist(true)
         ? "Progress saved on this device"
         : "Save unavailable · browser storage blocked or full"
@@ -391,7 +391,7 @@ class Game {
     dialog.oncancel = (e) => e.preventDefault();
     const c = this.campaign,
       story = c.mode === "Campaign";
-    const newGear = c.wave <= 3 && (!story || c.wave > profile.campaignTier);
+    const newGear = !c.playtesting && c.wave <= 3 && (!story || c.wave > profile.campaignTier);
     const names = Object.keys(unlockTier)
       .filter((k) => unlockTier[k] === c.wave)
       .join(" · ");
@@ -486,6 +486,49 @@ class Game {
       el("launch").textContent = "Start " + mode.value.toLowerCase() + " →";
     };
     const dialog = el("break") as HTMLDialogElement;
+    const practice = el("practice-mode") as HTMLSelectElement;
+    const chapter = el("practice-chapter") as HTMLSelectElement;
+    const map = el("practice-map") as HTMLSelectElement;
+    const wave = el("practice-wave") as HTMLInputElement;
+    wave.max = String(Campaign.maxTestWave);
+    districts.forEach((district, i) => {
+      chapter.add(new Option((i + 1) + " · " + district.name, String(i + 1)));
+      map.add(new Option(district.name, String(i)));
+    });
+    const showTarget = () => {
+      chapter.parentElement!.hidden = practice.value !== "Campaign";
+      map.parentElement!.hidden = practice.value !== "Survival";
+      wave.parentElement!.hidden = wave.disabled = practice.value === "Campaign";
+    };
+    practice.onchange = showTarget;
+    document.querySelectorAll(".options").forEach(button => button.addEventListener("click", () => {
+      const paused = dialog.open;
+      const c = this.campaign;
+      practice.value = paused ? (c.island ? "Island" : c.mode) : mode.value;
+      map.selectedIndex = paused && !c.island ? c.mapIndex : arena.selectedIndex;
+      chapter.selectedIndex = paused && c.mode === "Campaign" ? c.wave - 1 : 0;
+      wave.value = String(paused ? c.wave : 1);
+      showTarget();
+    }));
+    (el("practice-form") as HTMLFormElement).onsubmit = event => {
+      event.preventDefault();
+      const island = practice.value === "Island";
+      const run = Campaign.playtest(
+        island ? "Survival" : practice.value as Mode,
+        wave.disabled ? Number(chapter.value) : wave.valueAsNumber,
+        level.value as Difficulty, island ? islandIndex : map.selectedIndex, slots.selectedIndex === 1,
+      );
+      if (dialog.open && !this.campaign.playtesting) {
+        if (this.campaign.mode === "Campaign") {
+          if (!this.persist(true) && !confirm("Could not save your campaign. Leave it for a playtest?")) return;
+        } else if (!confirm("End this run and start a playtest?")) return;
+      }
+      (el("options") as HTMLDialogElement).close();
+      dialog.close();
+      this.briefing.close();
+      this.audio.pause(false);
+      this.startGame(run);
+    };
     el("pause-mute").onclick = () => el("menu-audio").click();
     el("pause").onclick = () => this.pause();
     el("minimap").onclick = () => this.openMap();
@@ -508,6 +551,13 @@ class Game {
     for (const name of ["leave", "restart", "retry-save"])
       el(name).onclick = () => {
         const story = this.campaign.mode === "Campaign";
+        if (this.campaign.playtesting) {
+          dialog.close();
+          this.audio.pause(false);
+          if (name === "leave") openMenu();
+          else this.startGame(this.campaign.retryPlaytest());
+          return;
+        }
         if (story && name === "leave") {
           if (!this.persist(true) && !confirm("Saving failed. Leave without saving?")) return;
         } else if (
@@ -750,6 +800,8 @@ class Game {
     );
   }
   startGame(restored?: Campaign, chapter = 1, replayOpening = false) {
+    if (!restored && this.mode === "finished" && this.campaign.playtesting)
+      restored = this.campaign.retryPlaytest();
     if (!restored && this.mode === "finished" && this.campaign.island) restored = this.newIsland();
     if (
       !restored &&
@@ -780,15 +832,14 @@ class Game {
       );
     const c = this.campaign;
     if (!restored) this.train(c);
-    if (restored) {
+    if (c.playtesting) {
+      this.lastIslandTaunt = c.wave - 1;
+    } else if (restored) {
       (el("mode") as HTMLSelectElement).value = c.mode;
       (el("level") as HTMLSelectElement).value = c.difficulty;
       (el("slots") as HTMLSelectElement).selectedIndex = c.twoSlots ? 1 : 0;
     } else if (c.mode === "Campaign" && chapter > 1) {
-      c.wave = chapter;
-      c.undeadRemaining = c.rules.groups.slice(chapter - 1).reduce((a, b) => a + b, 0);
-      Object.assign(c.graham, { x: c.district.x, y: c.district.y });
-      c.dispatch = c.district.brief;
+      c.startChapter(chapter);
     }
     this.resetEffects();
     setDaylight(c.mapIndex + 1);
@@ -827,7 +878,7 @@ class Game {
     this.syncActors(0);
     this.persist(true, !restored);
     if (c.offers.length) this.upgrade();
-    else if (c.island) this.playFilm(islandIntro);
+    else if (c.island && !c.playtesting) this.playFilm(islandIntro);
     else if (!restored || replayOpening) this.playFilm(openings[c.wave - 1]);
     if (!this.film) this.audio.effect("radio");
   }
@@ -845,7 +896,7 @@ class Game {
     const shot = this.campaign.fire();
     player.pitch = pitch;
     if (!shot) return;
-    logShot(shot);
+    if (!this.campaign.playtesting) logShot(shot);
     if (shot.kill && player.kills === 1) this.trackProgress();
     this.pendingShot = shot;
     if (!cfg.reduced && this.guardianRig && shot.impacts.some((h) => h.boss && h.lethal))
@@ -1616,7 +1667,7 @@ class Game {
               : this.freeAim && !this.touchLayout && !boss
                 ? "Free aim · Click to capture"
                 : "");
-    if (c.time >= 7 && !profile.tutorial) {
+    if (!c.playtesting && c.time >= 7 && !profile.tutorial) {
       profile.tutorial = true;
       save();
     }
@@ -1663,7 +1714,7 @@ class Game {
       armor: k.armor,
       stamina: Math.round(25 * k.stamina),
       ammo: info + (c.shock ? " · ⚡" + c.shock : "") + (c.boost ? " · BOOST " + c.boost : ""),
-      sector:
+      sector: c.playtesting ? "PLAYTEST / " + c.world.name.toUpperCase() :
         c.mode !== "Campaign"
           ? c.mode.toUpperCase() + "  /  " + c.difficulty.toUpperCase()
           : "0" + c.level + "  /  " + c.district.name.toUpperCase(),
@@ -1686,7 +1737,7 @@ class Game {
   }
 
   private finishGame(won: boolean) {
-    if (this.campaign.mode === "Campaign") {
+    if (!this.campaign.playtesting && this.campaign.mode === "Campaign") {
       if (won) clearRun();
       else {
         const retry = loadRun("retry");
