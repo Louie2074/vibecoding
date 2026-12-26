@@ -62,9 +62,9 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 ### Safehouse armory
 
 Look for the green **$** directly south of the park. Stand in the middle
-of the safehouse and press **E** or tap **Shop**. Combat pauses while shopping.
-The two supply boxes remain available up close. After earning 25 BP, follow the
-green minimap route to the shop during horde fights. Level two starts facing
+of the safehouse and press **E** or tap **Open Blood Shop**. Combat pauses while shopping.
+The two supply boxes remain available up close. From spawn, follow the
+green route. The panel below the minimap shows Blood Points, walking distance and a turn arrow. Level two starts facing
 its west entrance. Only nearby buildings have letter markers.
 
 Zombies drop red orbs worth 10 BP for walkers, 15 for runners and spitters,

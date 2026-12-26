@@ -141,7 +141,6 @@ body {
   right: 24px;
   border-top: 3px solid #e5eee3;
 }
-.hud-panel [data-fighter],
 .hud-weapon > p:first-child {
   color: #b4c6c9;
   font-size: 11px;
@@ -1105,9 +1104,8 @@ dialog#shop[open] {display:flex;flex-direction:column;width:min(94vw,720px);max-
 #hud .hud-weapon {border-left:3px solid #ffbc65}
 #hud :is([data-health],[data-weapon]) {grid-column:1; grid-row:1; font-size:18px; line-height:1.15}
 #hud [data-weapon] {font-size:14px;overflow-wrap:anywhere}
-#hud [data-fighter] {grid-column:2; grid-row:1;color:#ff94a3;font-size:13px}
-#armor {grid-column:2; grid-row:2 / 4; font-size:11px; color:#97d8ff}
-#hud .hud-health .hud-bar,.stamina {grid-column:1; margin:0; height:5px; border-radius:3px; overflow:hidden}
+#armor {grid-column:2; grid-row:1; font-size:11px; color:#97d8ff}
+#hud .hud-health .hud-bar,.stamina {grid-column:1/-1; margin:0; height:5px; border-radius:3px; overflow:hidden}
 .stamina {height:2px; background:#324350}
 .stamina i {display:block;height:100%;background:#e7eff4}
 #hud #readout {position:static; transform:none; grid-column:1/-1; grid-row:2;
@@ -1139,14 +1137,14 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
 #hud[data-touch="true"] .hud-panel {padding:6px;min-height:51px;gap:3px}
 #hud[data-touch="true"] :is([data-score],[data-holstered]) {display:none}
 #hud[data-touch="true"] [data-weapon] {font-size:12px;grid-column:1/-1}
-#hud[data-touch="true"] :is(#readout,[data-fighter],#armor) {font-size:10px}
+#hud[data-touch="true"] :is(#readout,#armor) {font-size:10px}
 #hud[data-touch="true"] [data-health] {font-size:14px}
 #hud[data-touch="true"] .hud-boss {padding:6px 9px;font-size:11px}
 #hud[data-touch="true"] #notice {font-size:11px;padding:5px 8px}
 #hud[data-touch="true"] .hud-mission [data-objective] {font-size:12px}
 @media(orientation:portrait){
  .touch-mode #hud .hud-panel {top:auto!important;bottom:10px!important}
- .touch-mode #hud:has(.hud-boss:not([hidden])) #notice {top:105px;max-width:80%}
+ .touch-mode #hud:has(.hud-boss:not([hidden])) #notice {top:105px;left:31%;max-width:54%}
 }
 #briefing button, #briefing select, dialog:not(#briefing) button {border-radius:8px}
 #briefing #launch {font-weight:800;box-shadow:0 5px 24px #fa9a3026}
@@ -1168,3 +1166,22 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
 #hud[data-battle="SIREN"] .hud-boss .hud-bar {
   mask-image:repeating-linear-gradient(90deg,black 0 calc(33.333% - 3px),transparent calc(33.333% - 3px) 33.333%);
 }
+#shop-guide {
+  position:absolute;
+  padding:7px 10px;
+  background:#08141df5;
+  border:1px solid #ffffff28;
+  border-radius:8px;
+  font-size:14px;
+  line-height:1.4;
+}
+#shop-guide div {display:flex;align-items:center;gap:5px}
+#blood-total {color:#ff91a4;font-size:18px;margin-left:auto}
+#shop-guide div+div {color:#76ffbe}
+#shop-distance {margin-left:auto}
+#shop-arrow {
+  width:13px;height:15px;background:currentColor;
+  clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);
+}
+#hud[data-touch="true"] #shop-guide {font-size:11px;padding:3px 6px}
+#hud[data-touch="true"] #blood-total {font-size:14px}

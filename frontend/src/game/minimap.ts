@@ -1,4 +1,4 @@
-import { distancesFrom, cityCell } from "../zombieRoutes";
+import { distancesFrom, cityCell, canPursue } from "../zombieRoutes";
 import { worlds, shop } from "../../../shared/worlds";
 import { sites } from "../rules";
 import { CITY_MAP, streetKind } from "../../../shared/cityMap";
@@ -9,6 +9,25 @@ import { ALLIES, type Campaign } from "../Campaign";
 const SCALE = 4;
 const paths = worlds.map((w) => distancesFrom({ x: shop.x + 2.5, y: shop.y + 2.5 }, w.grid));
 const width = CITY_MAP[0].length;
+
+// Guide toward a walkable point along the route, even when the shop is behind a wall.
+export function shopRoute(world: Campaign["world"], player: { x: number; y: number }) {
+  const path = paths[worlds.indexOf(world)];
+  let cell = cityCell(player);
+  const points = [];
+  while (path[cell] > 0) {
+    const next = [cell + 1, cell - 1, cell + width, cell - width].find((n) => path[n] === path[cell] - 1);
+    if (next === undefined) break;
+    cell = next;
+    points.push({ x: (cell % width) + 0.5, y: Math.floor(cell / width) + 0.5 });
+  }
+  let target = points[0];
+  for (const point of points.slice(0, 6)) {
+    if (!canPursue(player, point, world.grid)) break;
+    target = point;
+  }
+  return { points, target };
+}
 
 function streetColor(x: number, y: number) {
   const kind = streetKind(x, y);
@@ -60,24 +79,25 @@ export class Minimap {
   draw(campaign: Campaign) {
     const { ctx } = this;
     if (this.current !== campaign.world) this.redraw(campaign.world);
-    const path = paths[worlds.indexOf(campaign.world)];
     ctx.drawImage(this.base, 0, 0);
-    if (
-      !campaign.sheltered &&
-      (campaign.stage === "horde" || campaign.stage === "boss") &&
-      campaign.bloodPoints >= 25
-    ) {
-      let cell = cityCell(campaign.graham);
+    const player = campaign.graham;
+    const { points, target } = shopRoute(campaign.world, player);
+    const arrow = document.getElementById("shop-arrow")!;
+    const distance = document.getElementById("shop-distance")!;
+    const label = campaign.sheltered ? "Inside" : points.length + " m";
+    if (distance.textContent !== label) distance.textContent = label;
+    arrow.hidden = campaign.sheltered || !target;
+    if (!campaign.sheltered && target) {
+      arrow.style.transform =
+        "rotate(" + (Math.atan2(target.y - player.y, target.x - player.x) - player.angle) + "rad)";
       ctx.beginPath();
-      ctx.moveTo(campaign.graham.x * SCALE, campaign.graham.y * SCALE);
-      while (path[cell] > 0) {
-        const next = [cell + 1, cell - 1, cell + width, cell - width].find((n) => path[n] === path[cell] - 1);
-        if (next === undefined) break;
-        cell = next;
-        ctx.lineTo(((cell % width) + 0.5) * SCALE, (Math.floor(cell / width) + 0.5) * SCALE);
-      }
+      ctx.moveTo(player.x * SCALE, player.y * SCALE);
+      for (const point of points) ctx.lineTo(point.x * SCALE, point.y * SCALE);
+      ctx.strokeStyle = "#063d34";
+      ctx.lineWidth = 8;
+      ctx.stroke();
       ctx.strokeStyle = "#73ffb5";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 5;
       ctx.stroke();
     }
     for (const v of campaign.world.rooms) {

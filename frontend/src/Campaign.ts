@@ -987,7 +987,7 @@ export class Campaign {
     }
     if (total) {
       this.bloodPoints += total;
-      this.feedback("+" + total + " BP · $ SAFEHOUSE");
+      this.feedback("+" + total + " Blood Points");
       this.events.push("reward");
     }
   }
@@ -1107,7 +1107,7 @@ export class Campaign {
 
     if (this.atShop)
       return {
-        label: "Shop · " + this.bloodPoints + " BP",
+        label: "Open Blood Shop",
         perform: () => {
           if (!this.frozen && this.atShop) this.shopping = true;
         },

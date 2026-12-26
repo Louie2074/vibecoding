@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Campaign } from "../src/Campaign.ts";
+import { shopRoute } from "../src/game/minimap.ts";
+import { applyMovement } from "../../shared/movement.ts";
 
 function tick(run, frames) {
   for (let i = 0; i < frames; i++) run.advance({ forward: 0, turn: 0, strafe: 0 });
@@ -140,5 +142,24 @@ test("Louis grants flight without bypassing the shop in any mode", () => {
     Object.assign(run.graham, { x: 12.5, y: 29.5, altitude: 5 });
     tick(run, 1);
     assert.ok(run.graham.altitude <= 1);
+  }
+});
+
+test("the shop arrow leads from each spawn to an open shop with zero Blood Points", () => {
+  for (const wave of [1, 2, 3]) {
+    const c = new Campaign();
+    c.wave = wave;
+    const p = c.graham;
+    Object.assign(p, { x: c.district.x, y: c.district.y });
+    for (let n = 0; n < 900 && !c.sheltered; n++) {
+      const { target } = shopRoute(c.world, p);
+      assert.ok(target);
+      p.angle = Math.atan2(target.y - p.y, target.x - p.x);
+      applyMovement(p, { forward: 1, turn: 0, strafe: 0 }, 1 / 60, c.world.grid);
+    }
+    assert.equal(c.bloodPoints, 0);
+    assert.equal(c.interaction.label, "Open Blood Shop");
+    c.interaction.perform();
+    assert.ok(c.shopping);
   }
 });

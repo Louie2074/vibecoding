@@ -5,7 +5,7 @@ type HudState = {
   sector: string;
   ammo: string;
   alive: boolean;
-  fighter: string;
+  bloodPoints: number;
   weapon: string;
   holstered: string;
   weaponColor: number;
@@ -111,6 +111,9 @@ export class CombatHud {
     place(".hud-health", layout.healthPanel);
     place(".hud-weapon", layout.weaponPanel);
     place("#minimap", layout.minimap);
+    const map = layout.minimap,
+      guideWidth = Math.max(132, map.w);
+    place("#shop-guide", { x: map.x + map.w - guideWidth, y: map.y + map.h + 4, w: guideWidth, h: 0 });
     const radio = this.root.querySelector<HTMLElement>(".hud-radio");
     if (radio) {
       radio.style.top = `${layout.radio.y}px`;
@@ -139,7 +142,7 @@ export class CombatHud {
     this.root.dataset.battle = state.boss.split(" ")[0];
 
     this.root.querySelector("[data-health]")!.textContent = `${state.health} HP`;
-    this.root.querySelector("[data-fighter]")!.textContent = state.fighter;
+    this.root.querySelector("#blood-total")!.textContent = String(state.bloodPoints);
     this.root.querySelector("[data-weapon]")!.textContent = state.weapon.toUpperCase();
     this.root.querySelector("[data-holstered]")!.textContent = state.holstered
       ? `↔  ${state.holstered.toUpperCase()}`

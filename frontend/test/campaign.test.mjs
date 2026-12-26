@@ -349,7 +349,7 @@ test("supplies persist when full, cannot be farmed and reset per run", () => {
     action.perform();
     assert.ok(run.searched.has(box.id), box.id);
     action.perform();
-    if (run.room.name === "SAFEHOUSE") assert.equal(run.interaction.label, "Shop · 0 BP");
+    if (run.room.name === "SAFEHOUSE") assert.equal(run.interaction.label, "Open Blood Shop");
     else assert.equal(run.interaction, undefined);
     if (box.item === "med") assert.equal(run.graham.health, 82);
     if (box.item === "shock") assert.equal(run.shock, 12);

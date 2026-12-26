@@ -1090,7 +1090,7 @@ class Game {
           ? c.mode.toUpperCase() + "  /  " + c.difficulty.toUpperCase()
           : "0" + c.level + "  /  " + c.district.name.toUpperCase(),
       alive,
-      fighter: c.bloodPoints + " BP",
+      bloodPoints: c.bloodPoints,
       weapon: graham.weaponType,
       holstered:
         graham.weapons.length > 1 ? graham.weapons[(graham.equippedSlot + 1) % graham.weapons.length] : "",
