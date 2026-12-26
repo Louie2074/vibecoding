@@ -146,6 +146,52 @@ class Game {
     this.audio.pause(false);
     void this.captureMouse();
   }
+
+  private readonly orbs: Entity[] = [];
+  private shop() {
+    this.freeze();
+    const c = this.campaign,
+      dialog = el("shop") as HTMLDialogElement;
+    const close = () => {
+      dialog.close();
+      c.shopping = false;
+      this.resume();
+      this.audio.effect("radio");
+    };
+    dialog.oncancel = (e) => {
+      e.preventDefault();
+      close();
+    };
+    el("exit-shop").onclick = close;
+    const draw = (message = "") => {
+      el("balance").textContent = c.bloodPoints + " BP";
+      el("receipt").textContent = message || "Blood points and upgrades last this run.";
+      el("trade").textContent =
+        c.twoSlots && c.graham.weapons.length === 2
+          ? "Buying replaces " + c.graham.weaponType.toUpperCase() + " and leaves it here."
+          : "Purchases equip immediately.";
+      const list = el("catalog");
+      list.replaceChildren();
+      for (const item of c.stock) {
+        const button = document.createElement("button");
+        const title = document.createElement("strong"),
+          detail = document.createElement("small"),
+          price = document.createElement("span");
+        title.textContent = item.title;
+        detail.textContent = item.detail;
+        price.textContent = item.locked || item.cost + " BP";
+        button.append(title, detail, price);
+        button.disabled = !!item.locked || c.bloodPoints < item.cost;
+        button.onclick = () => {
+          if (c.buy(item.id)) draw(item.title + " · −" + item.cost + " BP");
+        };
+        list.append(button);
+      }
+    };
+    draw();
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
   private upgrade() {
     this.freeze();
     const dialog = el("upgrade") as HTMLDialogElement;
@@ -248,7 +294,7 @@ class Game {
       this.audio.saber(false);
       this.saberDraw = 0;
       this.viewmodel.setVisible(false);
-      for (const entity of [...this.people.values(), ...this.pickups.values(), ...this.bossShots])
+      for (const entity of [...this.people.values(), ...this.pickups.values(), ...this.bossShots, ...this.orbs])
         entity.enabled = false;
       this.campaign = new Campaign();
       this.camera.camera!.fov = cfg.fov;
@@ -347,6 +393,10 @@ class Game {
     const action = this.campaign.interaction;
     if (!action) return;
     action.perform();
+    if (this.campaign.shopping) {
+      this.shop();
+      return;
+    }
     this.audio.effect("radio");
   }
 
@@ -788,6 +838,13 @@ class Game {
     for (const [id, entity] of this.pickups) {
       if (!(id in sites) && !this.campaign.weaponPickups.has(id)) entity.enabled = false;
     }
+    this.orbs.forEach((e) => (e.enabled = false));
+    this.campaign.bloodDrops.forEach((d, i) => {
+      const e = (this.orbs[i] ??= createBossShot(this.app, true));
+      e.enabled = true;
+      e.setLocalScale(0.15, 0.22, 0.15);
+      e.setPosition(d.x, 0.65 + 0.09 * Math.sin(5 * (this.campaign.clock - d.born)), d.y);
+    });
     [...this.campaign.projectiles, ...this.campaign.pools].forEach((shot, index) => {
       let entity = this.bossShots[index];
       if (!entity) {
@@ -946,7 +1003,7 @@ class Game {
     this.hud.render({
       health: graham.health,
       alive,
-      fighter: "GRAHAM",
+      fighter: "GRAHAM · " + c.bloodPoints + " BP",
       weapon: graham.weaponType,
       holstered:
         graham.weapons.length > 1 ? graham.weapons[(graham.equippedSlot + 1) % graham.weapons.length] : "",

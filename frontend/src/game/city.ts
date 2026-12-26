@@ -79,7 +79,21 @@ function lit(app: AppBase, name: string, color: string) {
 }
 function furnish(app: AppBase, room: (typeof venues)[number], wall: StandardMaterial, stock: Map<string, Entity>) {
   const { x, y, right, bottom, name, color } = room;
-  const sign = lit(app, name, color);
+  const shop = name === "SAFEHOUSE";
+  const sign = lit(app, shop ? "$ SAFEHOUSE" : name, color);
+  if (shop) {
+    const screen = lit(app, "$ BLOOD SHOP", color);
+    box(app, "shop terminal", [right - 1.04, 1.78, y + 2.5], [1.85, 0.43, 0.05], screen).setLocalEulerAngles(
+      0,
+      -90,
+      0,
+    );
+    box(app, "shop terminal", [x + 2.5, 1.78, bottom - 1.04], [1.85, 0.43, 0.05], screen).setLocalEulerAngles(
+      0,
+      180,
+      0,
+    );
+  }
   const trim = new StandardMaterial();
   trim.diffuse = new Color().fromString(color);
   trim.emissive = trim.diffuse;

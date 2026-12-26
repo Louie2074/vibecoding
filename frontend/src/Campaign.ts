@@ -122,7 +122,7 @@ export class Campaign {
     return Math.floor(this.elapsed);
   }
   get frozen() {
-    return this.finished || this.paused || !!this.offers.length;
+    return this.shopping || this.finished || this.paused || !!this.offers.length;
   }
   private award(key: "base" | "skill" | "side" | "finish", n: number) {
     this.stats[key] += n;
@@ -375,6 +375,7 @@ export class Campaign {
   advance(input: PlayerInput) {
     if (this.frozen) return;
     this.elapsed += MOVEMENT_STEP;
+    this.collectBlood();
     if (this.elapsed >= this.feedbackUntil) this.feedbackText = "";
     if (this.boost) this.kit.stamina = 4;
     if (this.elapsed > this.warningUntil) this.warning = "";
@@ -538,7 +539,10 @@ export class Campaign {
       }
       for (const { id, z, boss, head } of hits) {
         if (!blade && id !== selected) continue;
-        const base = w.damage + (charged ? (buck ? 0.25 : 1) : 0) + (blade && this.kit.perks.has("blade") ? 3 : 0);
+        const base =
+          w.damage * (1 + 0.5 * (this.ranks.get(name) ?? 0)) +
+          (charged ? (buck ? 0.25 : 1) : 0) +
+          (blade && this.kit.perks.has("blade") ? 3 : 0);
         const damage = base * (head ? (boss ? 1.3 : 2) : 1) * (boss && (z.rest ?? 0) > this.elapsed ? 1.5 : 1);
         targets.set(id, { z, damage: (targets.get(id)?.damage ?? 0) + damage, head });
       }
@@ -569,6 +573,12 @@ export class Campaign {
       if (z.action) this.warning = "";
       kill = true;
       this.zombies.delete(id);
+      this.bloodDrops.push({
+        x: z.x,
+        y: z.y,
+        born: this.elapsed,
+        value: id === EPSTEIN.id ? 50 : z.kind === "brute" ? 25 : z.kind && z.kind !== "walker" ? 15 : 10,
+      });
       p.kills++;
       this.streak = this.elapsed - this.lastKill < 5 ? Math.min(5, this.streak + 1) : 1;
       this.stats.best = Math.max(this.stats.best, this.streak);
@@ -640,6 +650,71 @@ export class Campaign {
   }
   get room() {
     return roomAt(this.graham.x, this.graham.y);
+  }
+
+  bloodPoints = 0;
+  readonly bloodDrops: (Point & { value: number; born: number })[] = [];
+  readonly ranks = new Map<string, number>();
+  shopping = false;
+  get atShop() {
+    return (
+      this.room?.name === "SAFEHOUSE" &&
+      this.room.boxes.every((b) => this.searched.has(b.id) || this.distanceTo(b) > 0.85)
+    );
+  }
+  get stock() {
+    const name = this.graham.weaponType,
+      level = this.ranks.get(name) ?? 0;
+    const items = [
+      {
+        id: "upgrade",
+        title: name.toUpperCase() + " · " + (level === 3 ? "MAX" : "Tier " + (level + 1)),
+        detail: "+50% base damage per tier",
+        cost: 30 + level * 25,
+        locked: level === 3 ? "Maxed" : "",
+      },
+    ];
+    for (const [id, cost, detail] of [
+      ["smg", 35, "Rapid fire"],
+      ["shotgun", 45, "Seven pellets"],
+      ["rifle", 55, "Long range"],
+      ["lightsaber", 80, "Melee · unlimited"],
+    ] as const) {
+      items.push({
+        id,
+        title: id.toUpperCase(),
+        detail,
+        cost,
+        locked: this.kit.weapons.has(id) ? "Owned" : this.droppedAmmo.has(id) ? "Dropped" : "",
+      });
+    }
+    return items;
+  }
+  buy(id: string) {
+    if (!this.shopping || !this.atShop || this.finished) return false;
+    const item = this.stock.find((i) => i.id === id);
+    if (!item || item.locked || item.cost > this.bloodPoints) return false;
+    const name = this.graham.weaponType;
+    if (id === "upgrade") this.ranks.set(name, (this.ranks.get(name) ?? 0) + 1);
+    else this.takeWeapon(id);
+    this.bloodPoints -= item.cost;
+    return true;
+  }
+  private collectBlood() {
+    let total = 0;
+    for (let i = this.bloodDrops.length - 1; i >= 0; i--) {
+      const drop = this.bloodDrops[i],
+        age = this.elapsed - drop.born;
+      if (age >= 5 || (age >= 0.35 && this.canReach(drop, 2.5))) {
+        total += drop.value;
+        this.bloodDrops.splice(i, 1);
+      }
+    }
+    if (total) {
+      this.bloodPoints += total;
+      this.feedback("+" + total + " BP · $ SAFEHOUSE");
+      this.events.push("reward");
+    }
   }
   private supplies() {
     const room = this.room;
@@ -734,6 +809,27 @@ export class Campaign {
     this.feedbackText = text;
     this.feedbackUntil = this.elapsed + 1.5;
   }
+  private nearWeapon(radius: number) {
+    let nearest: [string, Pickup] | undefined;
+    let distance = radius;
+    for (const pickup of this.weaponPickups) {
+      if (this.canReach(pickup[1], distance)) {
+        nearest = pickup;
+        distance = this.distanceTo(pickup[1]);
+      }
+    }
+    if (nearest) {
+      const [id, pickup] = nearest;
+      return {
+        label: `Pick up ${pickup.weaponType}`,
+        perform: () => {
+          if (!this.weaponPickups.has(id)) return;
+          this.takeWeapon(pickup.weaponType);
+          this.weaponPickups.delete(id);
+        },
+      };
+    }
+  }
   get interaction() {
     if (this.frozen) return;
     if (this.stage === "rescue" && this.canReach(MEGHAN, MEGHAN.rescueRadius)) {
@@ -757,6 +853,17 @@ export class Campaign {
       };
     }
 
+    if (this.room?.name === "SAFEHOUSE") {
+      const nearby = this.nearWeapon(0.55);
+      if (nearby) return nearby;
+    }
+    if (this.atShop)
+      return {
+        label: "Shop · " + this.bloodPoints + " BP",
+        perform: () => {
+          if (!this.frozen && this.atShop) this.shopping = true;
+        },
+      };
     const supply = this.supplies();
     if (supply) return supply;
     if (!this.locker && this.canReach(sites.locker, 1.6))
@@ -785,25 +892,8 @@ export class Campaign {
       return { label: `Talk to ${ally.name}`, perform: () => this.talkTo(id) };
     }
 
-    let nearest: [string, Pickup] | undefined;
-    let distance = PICKUP_RADIUS;
-    for (const pickup of this.weaponPickups) {
-      if (this.canReach(pickup[1], distance)) {
-        nearest = pickup;
-        distance = this.distanceTo(pickup[1]);
-      }
-    }
-    if (nearest) {
-      const [id, pickup] = nearest;
-      return {
-        label: `Pick up ${pickup.weaponType}`,
-        perform: () => {
-          if (!this.weaponPickups.has(id)) return;
-          this.takeWeapon(pickup.weaponType);
-          this.weaponPickups.delete(id);
-        },
-      };
-    }
+    const pickup = this.nearWeapon(PICKUP_RADIUS);
+    if (pickup) return pickup;
     if (this.wave > 1 && !this.spawned && this.stage === "horde")
       return {
         label: "Start wave",

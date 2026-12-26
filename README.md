@@ -34,6 +34,24 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 | Pause |
 | Retry after defeat | R | Retry |
 
+### Safehouse armory
+
+Look for the green **$** directly south of the park. Stand in the middle
+of the safehouse and press **E** or tap **Shop**. Combat pauses while shopping.
+The two supply boxes remain available up close.
+
+Zombies drop red orbs worth 10 BP for walkers, 15 for runners and spitters,
+25 for brutes and 50 for bosses. Move within 2.5 m to collect them early.
+After five seconds they credit automatically. Blood points are separate from
+your score and reset each run.
+
+Buy an SMG for 35 BP, shotgun for 45, rifle for 55 or lightsaber for 80.
+Upgrade the equipped weapon for 30, 55 and 80 BP. Each tier adds 50% of
+its original damage. In two-slot mode, walk up to a dropped weapon to
+recover it. Its upgrades last for the run.
+
+### Exploring the city
+
 Follow the colored minimap initials to marked buildings. Enter from the west
 or north and use Interact near a lit supply box. Police and Checkpoint carry
 guns. Hospital and Safehouse have medical supplies. Look for shock rounds

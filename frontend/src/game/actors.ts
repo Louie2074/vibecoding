@@ -160,13 +160,14 @@ export function createPickup(app: AppBase, color: Color) {
   return root;
 }
 
-export function createBossShot(app: AppBase) {
+export function createBossShot(app: AppBase, blood = false) {
   const mat = new StandardMaterial();
   mat.diffuse = new Color(1, 0.45, 0.08);
-  mat.emissive = new Color(1, 0.55, 0.12);
+  mat.emissive = blood ? new Color(0.92, 0.01, 0.08) : new Color(1, 0.55, 0.12);
+  if (blood) mat.diffuse = mat.emissive;
   mat.emissiveIntensity = 2.4;
   mat.update();
-  const entity = new Entity("boss-shot");
+  const entity = new Entity(blood ? "blood" : "boss-shot");
   entity.addComponent("render", { type: "sphere", material: mat, castShadows: false });
   entity.setLocalScale(0.42, 0.42, 0.42);
   app.root.addChild(entity);
