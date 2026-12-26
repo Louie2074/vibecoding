@@ -29,6 +29,12 @@ Sprint forward and press Jump for a longer leap (half a stamina unit). Press Jum
 
 Standard enemies have 25% more health than Story enemies. Nightmare adds 40% over Story. Boss totals round to whole HP. Aim for heads, shop for upgrades and save stamina for telegraphed attacks.
 
+## Fighting packs
+
+One infected chases while others flank or run ahead to intercept. Reinforcements can enter from unseen streets along your route. Watch the minimap before backing into an alley. Standard and Nightmare add a bonus attacker with the third spawn when the pack has room. That attacker does not count toward the required kills.
+
+Flying clears melee range, but infected can throw at your altitude. When **AIR SHOT** appears, dash sideways, change height or get behind cover. The attacker locks its aim at the start of the 0.7-second windup. The Blood Shop remains protected.
+
 ## Field guide
 
 - Press **M** or tap the minimap to track the current mission, a contact, a hidden case or the optional defense. Follow the dashed gold route. The green line always leads to the Blood Shop. Map is rebindable under Settings & records → Keyboard.

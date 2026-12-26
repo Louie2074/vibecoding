@@ -8,32 +8,32 @@ discovery, distraction, kiting or the time spent choosing an upgrade.
 
 ## Difficulty and movement
 
-With the same Standard seed 42, the prepared rifle route previously extracted in 115 seconds with zero health lost. After tuning it took 133 seconds and lost 25 health. Body shots alone with the pistol previously cleared in 141 seconds and now ended in defeat in chapter five. These bots mostly stand still. They do not use the new sprint leap or air dash.
+Standard level-aim pistol runs took a mean 283 health damage across seeds 1–12, up from 237.1 before the pack changes. Three runs extracted, up from two. Earlier arrivals also let precise shooters clear some routes faster. Prepared Nightmare runs with level aim took 170.8 seconds on average versus 130.4 previously. The extra enemies pay bounties which the prepared bot can spend on supplies. No route uses the flight suit. Separate combat tests exercise aerial attacks.
 
 Run `node --import tsx frontend/test/balance.mjs` for 240 trials. The default aim stays level. Weak-point runs adjust pitch to target the head. They represent an idealized upper bound. Prepared runs purchase upgrades and armor, jump and shove on telegraphs, and restore checkpoints. Means include losses. Success means extraction in Campaign or wave seven in the other modes. Daily uses synthetic seeds and difficulty overrides here. Live Daily always uses Standard.
 
 Mode | Difficulty | Route | Success / 12 | Time | Damage | Rounds | BP spent | BP credited | Boss time | Groups | Longest empty | Accuracy
 ---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:
-Campaign | Story | pistol | 12 | 121.1 | 84.6 | 209.7 | 0 | 705.8 | 46.2 | 18.3 | 7.6 | 100
-Survival | Story | pistol | 11 | 100.1 | 159.5 | 239.8 | 0 | 1375.5 | 14.7 | 12.6 | 2 | 100
-Daily | Story | pistol | 11 | 95.1 | 154.3 | 232.3 | 0 | 1308.8 | 13.4 | 17.3 | 2 | 100
-Campaign | Standard | pistol | 2 | 101.8 | 237.1 | 276.9 | 0 | 782.5 | 39.4 | 13 | 2.9 | 100
-Survival | Standard | pistol | 0 | 88.5 | 224.5 | 224.6 | 0 | 1094.4 | 8.1 | 5.2 | 2 | 100
-Daily | Standard | pistol | 1 | 90.3 | 212.5 | 235.2 | 0 | 1008.5 | 8.5 | 9.1 | 2 | 100
-Campaign | Standard | shotgun | 0 | 79.9 | 169.3 | 129.5 | 45 | 515 | 33.2 | 7 | 2 | 100
-Campaign | Standard | rifle | 0 | 72.8 | 178.4 | 134.8 | 55 | 518.3 | 29.4 | 11 | 2 | 100
-Campaign | Standard | smg | 5 | 121.3 | 227.9 | 375.3 | 35 | 891.7 | 49.9 | 13.8 | 4.3 | 100
-Campaign | Standard | laser | 3 | 108.3 | 235.9 | 95.7 | 100 | 861.7 | 44.5 | 12.8 | 3.4 | 100
-Campaign | Standard | lightsaber | 8 | 140.6 | 269.9 | 36 | 80 | 1033.3 | 35.1 | 9.7 | 5.7 | 100
-Campaign | Standard | detour | 2 | 113.3 | 247.3 | 299.8 | 0 | 843.3 | 45.8 | 12.3 | 2.9 | 100
-Campaign | Nightmare | pistol | 0 | 32.1 | 122.4 | 92.9 | 0 | 272.5 | 7.5 | 7 | 1.1 | 100
-Survival | Nightmare | pistol | 0 | 39.1 | 119.7 | 100.8 | 0 | 625.8 | 0 | 2.4 | 2 | 100
-Daily | Nightmare | pistol | 0 | 38.2 | 117.8 | 101.1 | 0 | 421.7 | 0 | 4.2 | 2 | 100
-Campaign | Nightmare | prepared | 8 | 130.4 | 129.5 | 242 | 416.3 | 1042.8 | 41.9 | 12.8 | 5.6 | 99.4
-Campaign | Standard | pistol (weak points) | 12 | 122 | 118.9 | 239.5 | 0 | 1119.3 | 36.8 | 19.3 | 7.6 | 100
-Campaign | Standard | rifle (weak points) | 12 | 121.2 | 103.7 | 167 | 55 | 1137.4 | 40.9 | 27.8 | 7.6 | 100
-Campaign | Standard | shotgun (weak points) | 12 | 133.7 | 165.7 | 200.6 | 45 | 1146.8 | 37.5 | 14.2 | 7.6 | 100
-Campaign | Nightmare | prepared (weak points) | 12 | 118.9 | 0 | 145.3 | 430 | 1371.6 | 28.4 | 32 | 7.6 | 100
+Campaign | Story | pistol | 12 | 124 | 89.3 | 210.1 | 0 | 709.1 | 46.7 | 17 | 7.6 | 100
+Survival | Story | pistol | 7 | 90.1 | 214.5 | 204.8 | 0 | 1259.5 | 10.6 | 7.7 | 2 | 100
+Daily | Story | pistol | 9 | 97.5 | 204.5 | 239.4 | 0 | 1389.7 | 14.3 | 16 | 2 | 100
+Campaign | Standard | pistol | 3 | 107.9 | 283 | 288.3 | 0 | 829.1 | 41.2 | 8.3 | 3.4 | 100
+Survival | Standard | pistol | 1 | 64.9 | 186.7 | 163 | 0 | 931.1 | 2.7 | 4.2 | 2 | 100
+Daily | Standard | pistol | 0 | 63.3 | 177.6 | 163.5 | 0 | 762.9 | 2.4 | 6.8 | 2 | 100
+Campaign | Standard | shotgun | 1 | 108 | 233.2 | 203.5 | 45 | 765 | 42.7 | 5.9 | 2.5 | 100
+Campaign | Standard | rifle | 0 | 75.6 | 182.2 | 131.8 | 55 | 543.8 | 30.4 | 7.2 | 2 | 100
+Campaign | Standard | smg | 2 | 118.3 | 237.6 | 368.6 | 35 | 879.2 | 50.9 | 7.8 | 2.9 | 100
+Campaign | Standard | laser | 6 | 128.9 | 291.7 | 100.3 | 100 | 982.6 | 49.6 | 10.3 | 4.8 | 100
+Campaign | Standard | lightsaber | 6 | 120.2 | 260.8 | 39 | 80 | 922.3 | 29.5 | 7.1 | 4.8 | 100
+Campaign | Standard | detour | 2 | 111.5 | 295.7 | 305.7 | 0 | 885.4 | 42.7 | 7.3 | 2.9 | 100
+Campaign | Nightmare | pistol | 0 | 17.9 | 112 | 52.2 | 0 | 125 | 6.7 | 3 | 0.7 | 100
+Survival | Nightmare | pistol | 0 | 26.8 | 112.7 | 69 | 0 | 491.8 | 0 | 2 | 2 | 100
+Daily | Nightmare | pistol | 0 | 26.3 | 112.3 | 72.6 | 0 | 340.9 | 0 | 3.7 | 2 | 100
+Campaign | Nightmare | prepared | 12 | 170.8 | 159.8 | 308.8 | 676.7 | 1492.9 | 51.2 | 12.5 | 7.6 | 99.3
+Campaign | Standard | pistol (weak points) | 12 | 118.3 | 93.3 | 240.1 | 0 | 1172.3 | 34.6 | 14.9 | 7.6 | 100
+Campaign | Standard | rifle (weak points) | 12 | 119.6 | 92.4 | 167.9 | 55 | 1156.1 | 36.8 | 20.2 | 7.6 | 100
+Campaign | Standard | shotgun (weak points) | 12 | 131 | 118.3 | 205.8 | 45 | 1154.4 | 36.8 | 10.1 | 7.6 | 100
+Campaign | Nightmare | prepared (weak points) | 12 | 122.6 | 0.3 | 150.2 | 441.3 | 1476.3 | 26.7 | 21 | 7.6 | 100
 
 Times are simulation seconds. Damage is health lost after armor. Rounds exclude beam ticks and melee. BP credited includes direct grants and excludes uncollected drops. Boss time sums all guardian phases. Groups count transitions from zero to one or more living enemies. Longest empty measures the longest continuous interval without enemies including transit before extraction. Accuracy is the percentage of attacks hitting any target. The bot uses exact aim, so these numbers substantially overstate human accuracy.
 

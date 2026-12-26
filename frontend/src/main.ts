@@ -1440,7 +1440,7 @@ class Game {
       const entity = (list[i] ??= createBossShot(this.app, false, !!acid));
       entity.enabled = true;
       entity.setLocalScale(pool ? 2.3 : 0.42, pool ? 0.06 : 0.42, pool ? 2.3 : 0.42);
-      entity.setPosition(shot.x, pool ? 0.06 : 1.15, shot.y);
+      entity.setPosition(shot.x, pool ? 0.06 : shot.height ?? 1.15, shot.y);
     }
     for (let i = fireCount; i < this.bossShots.length; i++) this.bossShots[i].enabled = false;
     for (let i = acidCount; i < this.acidShots.length; i++) this.acidShots[i].enabled = false;

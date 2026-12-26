@@ -156,6 +156,7 @@ export function decode(raw: string): Campaign | undefined {
         !Number.isFinite(z.x + z.y + z.health) ||
         z.health <= 0 ||
         (z.latched !== undefined && (z.kind !== "leech" || !Number.isFinite(z.latched))) ||
+        (z.action?.elevation !== undefined && !(z.action.elevation > 0 && z.action.elevation <= 1)) ||
         !Object.hasOwn(monsters, z.kind ?? "walker") ||
         (z.action && !Number.isFinite(z.action.at + z.action.dx + z.action.dy + z.action.duration))
       )
@@ -182,7 +183,10 @@ export function decode(raw: string): Campaign | undefined {
     for (const [n, note] of c.intel) if (!Number.isInteger(n) || typeof note !== "string") return;
     for (const pt of [...c.projectiles, ...c.pools, ...c.bloodDrops])
       if (!Number.isFinite(pt.x + pt.y)) return;
-    for (const shot of c.projectiles) if (!Number.isFinite(shot.dx + shot.dy)) return;
+    for (const shot of c.projectiles) {
+      if (!Number.isFinite(shot.dx + shot.dy)) return;
+      if (shot.height !== undefined && (!Number.isFinite(shot.height) || !shot.rise || !(shot.rise > 0 && shot.rise <= 1))) return;
+    }
     for (const pool of c.pools) if (!Number.isFinite(pool.until)) return;
     for (const drop of c.bloodDrops)
       if (!Number.isSafeInteger(drop.value) || !Number.isFinite(drop.born)) return;

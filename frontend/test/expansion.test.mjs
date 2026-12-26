@@ -176,12 +176,12 @@ test("standard precision weapon routes, seeded survival through first boss and s
     scores.add(result.points);
   }
   assert.equal(scores.size, 3);
-  const run = play("Survival", "Standard", 42);
+  const run = play("Survival", "Standard", 42, "pistol", 300, false, true);
   assert.equal(run.wave, 7);
-  const daily = play("Daily", "Standard", 42);
+  const daily = play("Daily", "Standard", 42, "pistol", 300, false, true);
   assert.equal(daily.wave, 7);
-  assert.deepEqual(daily, play("Daily", "Standard", 42));
-  assert.deepEqual(run, play("Survival", "Standard", 42));
+  assert.deepEqual(daily, play("Daily", "Standard", 42, "pistol", 300, false, true));
+  assert.deepEqual(run, play("Survival", "Standard", 42, "pistol", 300, false, true));
 });
 test("a telegraphed runner commits to a direction and can be dodged", () => {
   const c = new Campaign();

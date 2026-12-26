@@ -1,7 +1,7 @@
 export const presets = {
   Story: { toughness: 1, groups: [4, 4, 5, 6, 7], cap: 6, hurt: 0.75 },
-  Standard: { toughness: 1.25, groups: [6, 9, 10, 11, 12], cap: 8, hurt: 1 },
-  Nightmare: { toughness: 1.4, groups: [8, 12, 13, 15, 16], cap: 10, hurt: 1.35 },
+  Standard: { toughness: 1.25, groups: [6, 9, 10, 11, 12], cap: 10, hurt: 1 },
+  Nightmare: { toughness: 1.4, groups: [8, 12, 13, 15, 16], cap: 12, hurt: 1.35 },
 };
 export type Difficulty = keyof typeof presets;
 export type Mode = "Campaign" | "Survival" | "Daily";

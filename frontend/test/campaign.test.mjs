@@ -248,7 +248,7 @@ test("Louis grants flight and the Blood Shop sells the palm beam", () => {
   assert.equal(retry.graham.weaponType, "pistol");
 });
 
-test("flying keeps Graham out of reach of zombies on the ground", () => {
+test("flying avoids melee but a hovering pilot can be shot from the ground", () => {
   const run = new Campaign("Campaign", "Story", 42);
   run.wave = 4;
   approach(run, ALLIES.louis);
@@ -264,11 +264,12 @@ test("flying keeps Graham out of reach of zombies on the ground", () => {
   });
   for (let i = 0; i < 90; i++) run.advance({ ...idle, thrust: true });
   assert.ok(run.graham.altitude > 1.05);
-  assert.equal(run.graham.health, 100);
+  assert.equal(run.graham.health, 90);
+  assert.match(run.lastHit, /PROJECTILE/);
 
   run.graham.altitude = 0;
-  tick(run, 90);
-  assert.ok(run.graham.health < 100);
+  tick(run, 150);
+  assert.ok(run.graham.health < 90);
 });
 
 test("Graham can buy a lightsaber and melee nearby enemies", () => {

@@ -64,3 +64,10 @@
 - Reduced base damage by 20% for all 14 ranged Blood Shop weapons. Gun upgrades now add 35% per tier and beam upgrades add 15%. The pistol keeps its starting damage and the blade retains its melee stats.
 - Raised new enemy and guardian health on Standard and Nightmare. Existing saves keep the current HP of already spawned enemies.
 - Added sprint leaps and directional air dashes with stamina costs, collision checks, touch hints and checkpoint support.
+
+## Pack tactics
+
+- Added pursuit, interception and flanking roles, faster chases and hidden spawn positions on reachable streets. Faster waves retain their original kill objectives.
+- Increased the Standard and Nightmare caps to 10 and 12. Added one optional attacker on the third spawn when there is capacity.
+- Increased base swipe damage from 5 to 7, stalker hits from 8 to 11, rushes from 9 to 12 and slams from 22 to 27.
+- Added aimed air shots, flight warnings and altitude-aware projectile rendering. Ground acid no longer damages high-flying players.
