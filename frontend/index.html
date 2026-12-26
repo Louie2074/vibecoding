@@ -95,7 +95,7 @@
         <details id="field-map"><summary id="map-title"></summary><canvas id="atlas"></canvas><p id="clue"></p><small>White · You　 Gold · Objective　 Green · Blood Shop　 Red · Threat</small>
  <p>Blue armor absorbs body shots. Aim high. Interrupt pink Howlers before they call help. Green carriers leave acid.</p></details>
  <details id="intel" hidden><summary>Recovered intel</summary><p id="intel-log"></p></details>
-        <p id="saved"></p><button id="retry-save">Retry checkpoint</button><button id="resume">Resume</button><button class="options">Settings &amp; records</button
+        <details><summary>Active perks</summary><p id="perks-list"></p></details><p id="saved"></p><button id="retry-save">Retry checkpoint</button><button id="resume">Resume</button><button class="options">Settings &amp; records</button
         ><button id="pause-mute">Toggle sound</button><button id="restart">Restart</button
         ><button id="leave">Main menu</button>
       </dialog>
@@ -113,7 +113,9 @@
       </dialog>
       <dialog id="options">
         <form method="dialog"><button>Done</button></form>
-        <h2>Settings</h2>
+        <h2>Settings &amp; records</h2>
+        <details><summary id="award-title">Achievements</summary><p id="awards"></p></details>
+        <details><summary>Career &amp; weapon mastery</summary><p id="service"></p></details>
         <div id="fields"></div>
         <button id="restore">Restore defaults</button>
         <p id="records"></p>
@@ -139,7 +141,7 @@
               <option>2 slots</option>
             </select>
           </div>
-          <small id="description">5 missions · West Gate to Citadel</small>
+          <select id="arena" aria-label="Survival arena" hidden></select><small id="description">5 missions · West Gate to Citadel</small>
           <button id="continue" hidden></button><button data-page="chapters">Mission select</button>
           <button id="launch" autofocus>Start campaign <span>→</span></button>
           <button data-page="mission">Mission briefing</button>

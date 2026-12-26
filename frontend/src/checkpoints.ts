@@ -21,7 +21,7 @@ function hydrate(target: object, data: Record<string, unknown>) {
   for (const [k, original] of Object.entries(fields(target))) {
     const value = data[k];
     if (value === undefined) {
-      if (["secrets", "called"].includes(k) || original === undefined) continue;
+      if (["secrets", "called", "guardiansDown", "arena"].includes(k) || original === undefined) continue;
       throw Error("Incomplete snapshot");
     }
     if (typeof value === "number" && !Number.isFinite(value)) throw Error("Invalid number");
@@ -76,6 +76,9 @@ export function decode(raw: string): Campaign | undefined {
       if (Object.hasOwn(WEAPONS, weapon) && typeof n === "number" && Number.isSafeInteger(n) && n >= 0)
         c.mastery[weapon] = n;
     hydrate(c.kit, kit);
+    if (!Number.isInteger(c.guardiansDown) || c.guardiansDown < 0 || c.guardiansDown > 5 ||
+        c.secrets.size > 5 || [...c.secrets].some(i => !Number.isInteger(i) || i < 1 || i > c.wave) ||
+        [...c.kit.loaders, ...c.kit.barrels].some(w => !Object.hasOwn(WEAPONS, w))) return;
     const p = c.graham;
     if (
       !(p.health > 0 && p.health <= 100) ||

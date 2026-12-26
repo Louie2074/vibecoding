@@ -17,3 +17,13 @@ Campaign snapshots are local to one browser origin. Future incompatible changes 
 ## Field update verification
 
 The suite now includes 86 tests. The new checks cover walkable routes, hidden cases, enemy counters, crossfire, modifiers, malformed saves, older snapshots and Nightmare extraction. Instrumented Chromium exercised campaign download and import after clearing storage at 960×540, 740×360 and 375×667 and confirmed boss music playback in phase four. Touch emulation exercised simultaneous movement and fire, swipe look, aim, sprint, cancellation and shop entry. See BALANCE.md for the 120 simulated runs.
+
+## Field operations pass · 4365bf3
+
+Fetched main clean. Baseline build and typecheck passed, 92 tests passed. Seed 42 Standard pistol, shotgun and rifle extracted in 138, 153 and 131 seconds. Five campaigns maps, bespoke guardians, gunfire, checkpoint transfer, shop tiers, field map and mobile drag fire already exist. The older mission summary in AGENTS describes obsolete ground drops. Keep the current exclusive shop economy.
+
+Audit findings and work queue
+- Profile counts weapon bests only. Add event-based career history, achievement criteria and rewards without re-crediting restored inventory.
+- Endless renderer and simulation hardcode West Gate. Share arena selection and protect UTC fairness.
+- Expand shop comparisons, combat feedback, director behavior and briefing. Separate touch and sound preferences.
+- Check serialization, routes, browser layouts and production build. Keep legacy service untouched.

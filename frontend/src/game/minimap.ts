@@ -132,7 +132,7 @@ export class Minimap {
       ctx.fillText(v.name === "SAFEHOUSE" ? "$" : v.name[0], x - 3, y + 4);
     }
     ctx.fillStyle = "#68d8db";
-    for (const [id, ally] of Object.entries(ALLIES)) {
+    for (const [id, ally] of Object.entries(campaign.allies)) {
       if (!campaign.activeAlly(id)) continue;
       ctx.beginPath();
       ctx.arc(ally.x * SCALE, ally.y * SCALE, 2.5, 0, Math.PI * 2);

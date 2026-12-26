@@ -3,7 +3,7 @@ import { InfectedModels } from "./game/infected";
 import { encode, decode, storeRun, loadRun, clearRun } from "./checkpoints";
 import { buildGuardian } from "./game/guardians";
 import { customArm } from "./game/armory";
-import { rank, trackMastery, profile, record, save } from "./profile";
+import { rank, logShot, trackMastery, profile, record, save } from "./profile";
 import { el, options as buildOptions } from "./options";
 import { perks } from "./kit";
 import { districts, unlockTier, monsterSize, sites, type Difficulty, type Mode } from "./rules";
@@ -137,6 +137,7 @@ class Game {
     const changed = this.milestone !== key;
     if (!force && !changed && c.clock < this.saveAt) return;
     trackMastery(c);
+    save();
     const ok = storeRun(c, changed || chapter, chapter);
     this.saveAt = c.clock + 5;
     this.milestone = key;
@@ -145,6 +146,9 @@ class Game {
   private pause() {
     if (this.mode !== "playing" || this.campaign.frozen) return;
     this.freeze();
+    trackMastery(this.campaign);
+    save();
+    el("perks-list").textContent = [...this.campaign.kit.perks].map(id => perks[id]).join("\n") || "No perks equipped";
     const story = this.campaign.mode === "Campaign";
     (el("field-map") as HTMLDetailsElement).open = false;
     const c = this.campaign;
@@ -234,6 +238,7 @@ class Game {
         button.disabled = !!item.locked || c.bloodPoints < item.cost;
         button.onclick = () => {
           if (c.buy(item.id)) {
+            trackMastery(c);
             this.persist(true);
             draw(item.title + (item.cost ? " · −" + item.cost + " BP" : " equipped"));
             list.scrollTop = 0;
@@ -249,6 +254,8 @@ class Game {
   }
   private upgrade() {
     this.freeze();
+    trackMastery(this.campaign);
+    save();
     const dialog = el("upgrade") as HTMLDialogElement;
     dialog.oncancel = (e) => e.preventDefault();
     const c = this.campaign,
@@ -280,7 +287,7 @@ class Game {
         this.audio.setMusic("playing");
         if (story) {
           this.resetEffects();
-          setDaylight(c.level);
+          setDaylight(c.mapIndex + 1);
           this.recoil = this.hitFlash = this.shotFlash = this.hurtFlash = 0;
           this.lastHealth = c.graham.health;
           this.placeCamera(c.graham);
@@ -303,13 +310,23 @@ class Game {
     el("loading").remove();
     const mode = el("mode") as HTMLSelectElement,
       level = el("level") as HTMLSelectElement;
+    const arena = el("arena") as HTMLSelectElement;
+    const slots = el("slots") as HTMLSelectElement;
+    districts.forEach((d,i) => arena.add(new Option("Arena · " + d.name, String(i))));
     mode.onchange = level.onchange = () => {
+      arena.hidden = mode.value !== "Survival";
+      level.disabled = slots.disabled = mode.value === "Daily";
+      const daily = new Campaign("Daily");
+      if (mode.value === "Daily") {
+        level.value = "Standard";
+        slots.selectedIndex = 0;
+      }
       const n = level.selectedIndex;
       el("description").textContent =
         (mode.value === "Campaign"
           ? districts.length + " missions · Blood Shop tier " + profile.campaignTier + "/3"
           : mode.value === "Daily"
-            ? "UTC daily · " + new Campaign("Daily").modifier
+            ? "UTC · " + daily.world.name + " · " + daily.modifier
             : "Modifiers change every 3 waves") +
         " · " +
         ["Lighter hits", "Mixed threats", "Less healing"][n];
@@ -323,7 +340,7 @@ class Game {
       dialog.close();
       this.resume();
     };
-    window.addEventListener("pagehide", () => this.persist(true));
+    window.addEventListener("pagehide", () => { save(); this.persist(true); });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         this.persist(true);
@@ -575,6 +592,7 @@ class Game {
         undefined,
         (el("slots") as HTMLSelectElement).value === "2 slots",
         profile.campaignTier,
+        (el("arena") as HTMLSelectElement).selectedIndex,
       );
     const c = this.campaign;
     if (!restored) this.train(c);
@@ -589,7 +607,7 @@ class Game {
       c.dispatch = c.district.brief;
     }
     this.resetEffects();
-    setDaylight(c.level);
+    setDaylight(c.mapIndex + 1);
     this.milestone = restored ? [c.wave, c.stage, c.mission?.label, c.offers.length].join("/") : "";
     this.camera.camera!.fov = cfg.fov;
     this.recoil = 0;
@@ -632,6 +650,7 @@ class Game {
     const shot = this.campaign.fire();
     player.pitch = pitch;
     if (!shot) return;
+    logShot(shot);
     this.pendingShot = shot;
     this.sprint = false;
     const blade = shot.weaponType === "lightsaber";
@@ -1024,7 +1043,7 @@ class Game {
   }
 
   private syncActors(delta: number) {
-    const mapIndex = this.campaign.mode === "Campaign" ? this.campaign.level - 1 : 0;
+    const mapIndex = this.campaign.mapIndex;
     const { stock, marker, stash } = showMap(mapIndex);
     stash.enabled = !!this.campaign.deadDrop;
     const goal = this.campaign.mission;
@@ -1035,7 +1054,7 @@ class Game {
     }
     for (const [id, lid] of stock) lid.enabled = !this.campaign.searched.has(id);
     for (const [id, e] of this.people) if (!id.startsWith("zombie-") && id !== EPSTEIN.id) e.enabled = false;
-    for (const [id, ally] of Object.entries(ALLIES) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
+    for (const [id, ally] of Object.entries(this.campaign.allies) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
       if (!this.campaign.activeAlly(id)) continue;
       const entity = this.person(id, id);
       this.placePerson(entity, ally.x, ally.y);

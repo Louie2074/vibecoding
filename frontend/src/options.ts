@@ -1,4 +1,6 @@
-import { career, profile, save, keys, defaults, validKey } from "./profile";
+import { achievements } from "./achievements";
+import { Campaign } from "./Campaign";
+import { serviceRecord, career, profile, save, keys, defaults, validKey } from "./profile";
 export const el = (id: string) => document.getElementById(id)!;
 export function options(change: () => void) {
   const dialog = el("options") as HTMLDialogElement;
@@ -80,9 +82,16 @@ export function options(change: () => void) {
       };
       list.append(b);
     }
+    const rows = achievements(new Campaign("Campaign", "Standard", 0));
+    el("award-title").textContent = "Achievements · " + rows.filter(([name]) => profile.badges.includes(name)).length + "/" + rows.length;
+    el("awards").textContent = rows.map(([name, hint]) => (profile.badges.includes(name) ? "✓ " : "○ ") + name + " · " + hint).join("\n");
+    const t = profile.lifetime;
+    el("service").textContent = career() + " · " + (t["all.kills"] ?? 0) + " kills · " + (t["all.extractions"] ?? 0) +
+      " extractions · Best full run " + (t["all.fastest"] ? t["all.fastest"] + "s" : "—") + " · Best wave " + (t["all.wave"] ?? 0) +
+      "\nTitles at 10 / 30 / 100 kills · Last column shows accuracy\n" + serviceRecord();
     el("records").textContent =
       career() +
-      " · 10 XP per personal best kill per weapon, 100 per badge\nWeapon bests · " +
+      " · 2 XP per kill, +3 per headshot, +50 per boss, +150 per extraction, 10 per weapon best kill, 100 per badge\nWeapon bests · " +
       (Object.entries(profile.mastery)
         .map(([w, n]) => w + " " + n)
         .join(" / ") || "None yet") +
@@ -101,8 +110,10 @@ export function options(change: () => void) {
     render();
   };
   el("erase").onclick = () => {
-    if (confirm("Clear local scores, weapon bests, badges and tutorial progress?")) {
+    if (confirm("Clear career XP, lifetime totals, local scores, weapon bests, badges and tutorial progress?")) {
+      profile.lifetime = {};
       profile.mastery = {};
+      profile.training = "";
       profile.records = {};
       profile.badges = [];
       profile.tutorial = false;

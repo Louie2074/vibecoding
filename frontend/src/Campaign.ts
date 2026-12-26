@@ -37,6 +37,7 @@ export const ALLIES = {
   aiden: { x: 16.5, y: 34.5, name: "Aiden Regan" },
 } as const;
 
+const dockTeam = { ...ALLIES, ben: { ...ALLIES.ben, x: 8.5, y: 18.5 } };
 type Ally = keyof typeof ALLIES;
 type Point = { x: number; y: number };
 type Zombie = Point & {
@@ -118,6 +119,7 @@ export function sirenPhase(hp: number) {
   return hp > 32 ? 1 : hp > 16 ? 2 : hp > 8 ? 3 : 4;
 }
 export class Campaign {
+  guardiansDown = 0;
   secrets = new Set<number>();
   get deadDrop() {
     if (!this.endless && !this.secrets.has(this.wave)) return deadDrops[this.wave - 1];
@@ -236,8 +238,15 @@ export class Campaign {
   get level() {
     return Math.min(this.endless ? 3 : districts.length, this.wave);
   }
+  private arena = 0;
+  get mapIndex() {
+    return this.endless ? this.arena : this.level - 1;
+  }
+  get allies() {
+    return this.endless && this.arena === 2 ? dockTeam : ALLIES;
+  }
   get world() {
-    return worlds[this.endless ? 0 : this.level - 1];
+    return worlds[this.mapIndex];
   }
   get district() {
     return districts[this.level - 1];
@@ -291,11 +300,18 @@ export class Campaign {
     readonly seed = seedFor(mode),
     readonly twoSlots = false,
     private readonly savedTier = 1,
+    arena = 0,
   ) {
+    if (this.endless) {
+      this.arena = mode === "Daily" ? Math.abs(seed + 3) % worlds.length :
+        Number.isInteger(arena) && worlds[arena] ? arena : 0;
+      const {x,y} = districts[this.arena];
+      Object.assign(this.graham,{x,y});
+    }
     this.randomState = seed;
     if (this.ruleIndex === 2) this.kit.armor = 25;
     this.undeadRemaining = this.endless ? this.quota : this.rules.groups.reduce((a, b) => a + b, 0);
-    this.dispatch = this.endless ? this.modifier + " · Ben has armor." : "Sam Elstad: " + this.district.brief;
+    this.dispatch = this.endless ? this.world.name + " · " + this.modifier : "Sam Elstad: " + this.district.brief;
   }
   private roll() {
     this.randomState = (Math.imul(this.randomState, 1664525) + 1013904223) >>> 0;
@@ -955,7 +971,7 @@ export class Campaign {
     const targets = new Map<string, { z: Zombie; damage: number; head: boolean }>();
     const eye = eyeHeight(p);
     const rays: { x: number; y: number; z: number; surface: boolean }[] = [];
-    const impacts: { x: number; y: number; z: number; metal: boolean; head: boolean; lethal: boolean }[] = [];
+    const impacts: { x: number; y: number; z: number; metal: boolean; head: boolean; lethal: boolean; boss: boolean; damage: number }[] = [];
     const slope = Math.tan(p.pitch);
     for (const offset of buck
       ? Array.from({ length: w.pellets }, (_, i) => ((2 * i) / (w.pellets - 1) - 1) * w.spread)
@@ -1018,6 +1034,7 @@ export class Campaign {
     let kill = false,
       critical = false;
     for (const [id, { z, damage, head }] of targets) {
+      const hp = z.health;
       const before = sirenPhase(z.health);
       const perks = this.kit.perks;
       z.health -=
@@ -1049,6 +1066,8 @@ export class Campaign {
         head,
         metal: id === EPSTEIN.id || (z.kind === "plated" && !head),
         lethal: z.health <= 0,
+        boss: !!z.elite || id === EPSTEIN.id,
+        damage: hp - Math.max(0, z.health),
       });
       if (head) {
         critical = true;
@@ -1084,6 +1103,7 @@ export class Campaign {
         value: bounty * (this.ruleIndex === 0 ? 2 : 1),
       });
       p.kills++;
+      if (z.elite || id === EPSTEIN.id) this.guardiansDown++;
       this.mastery[name] = (this.mastery[name] ?? 0) + 1;
       if (perks.has("bounty")) this.bloodPoints += 3;
       if (perks.has("siphon")) p.health = Math.min(100, p.health + 2);
@@ -1458,7 +1478,7 @@ export class Campaign {
           this.patrol += 2;
         },
       };
-    for (const [id, ally] of Object.entries(ALLIES) as [Ally, (typeof ALLIES)[Ally]][]) {
+    for (const [id, ally] of Object.entries(this.allies) as [Ally, (typeof ALLIES)[Ally]][]) {
       if (!this.activeAlly(id)) continue;
       if (this.receivedAid.has(id) || !this.canReach(ally, NPC_RADIUS)) continue;
       return { label: `Talk to ${ally.name}`, perform: () => this.talkTo(id) };
