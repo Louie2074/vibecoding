@@ -2,7 +2,7 @@ import { customArm } from "./game/armory";
 import { profile, record, save } from "./profile";
 import { el, options as buildOptions } from "./options";
 import { perks } from "./kit";
-import { districts, unlockTier, monsters, sites, type Difficulty, type Mode } from "./rules";
+import { districts, unlockTier, monsterSize, sites, type Difficulty, type Mode } from "./rules";
 import {
   AnimComponentSystem,
   AppBase,
@@ -93,6 +93,7 @@ class Game {
   private backhand = false;
   private connected = false;
   private shotFlash = 0;
+  private inBoss = false;
   private hitFlash = 0;
   private hurtFlash = 0;
   private lastHealth = 100;
@@ -224,6 +225,7 @@ class Game {
       b.textContent = p ? perks[p] : "Continue without upgrade";
       b.onclick = () => {
         this.campaign.choose(p);
+        this.audio.setMusic("playing");
         if (story) {
           setDaylight(c.level);
           this.recoil = this.hitFlash = this.shotFlash = this.hurtFlash = 0;
@@ -723,6 +725,8 @@ class Game {
     }
     this.lastHealth = this.campaign.graham.health;
     if (this.pointerFiring || this.touch.firing) this.fire();
+    if (this.campaign.stage === "boss" && !this.inBoss) this.audio.setMusic("boss");
+    this.inBoss = this.campaign.stage === "boss";
     if (this.campaign.offers.length) {
       this.upgrade();
       return;
@@ -774,6 +778,10 @@ class Game {
   }
 
   private syncActors(delta: number) {
+    const mapIndex = this.campaign.mode === "Campaign" ? this.campaign.level - 1 : 0;
+    scenes.forEach(({ root }, i) => (root.enabled = i === mapIndex));
+    const { stock, marker } = scenes[mapIndex];
+    marker.enabled = !!this.campaign.mission;
     for (const [id, lid] of stock) lid.enabled = !this.campaign.searched.has(id);
     for (const [id, e] of this.people) if (!id.startsWith("zombie-")) e.enabled = false;
     for (const [id, ally] of Object.entries(ALLIES) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
@@ -828,7 +836,7 @@ class Game {
                 ? "zombie-c"
                 : zombieId(id),
       );
-      const shape = monsters[zombie.kind ?? "walker"];
+      const shape = monsterSize(zombie.kind ?? "walker", zombie.elite);
       const height = shape.height;
       const scale = ZOMBIE_SCALE[entity.name] ?? 1;
       // Preserve the horizontal footprint of the original meshes in narrow doorways.
@@ -927,7 +935,8 @@ class Game {
 
   private updateHud() {
     const { graham, stage, dispatch, zombies, undeadRemaining } = this.campaign;
-    const boss = zombies.get(EPSTEIN.id);
+    const guardian = this.campaign.guardian;
+    const boss = zombies.get(guardian.id);
     const label = this.campaign.interaction?.label;
     const action =
       label === "Talk to Ben"
@@ -960,14 +969,14 @@ class Game {
       "%" +
       (k.armor ? " · " + k.armor + " ARMOR" : "");
     if (el("readout").textContent !== status) el("readout").textContent = status;
-    const destination = stage === "rescue" ? MEGHAN : stage === "extract" ? ALLIES.aiden : null;
+    const destination = stage === "rescue" ? MEGHAN : stage === "extract" ? ALLIES.aiden : c.mission;
     const bearing = destination
       ? Math.atan2(destination.y - graham.y, destination.x - graham.x) - graham.angle
       : 0;
     const waypoint = destination
       ? ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][((Math.round((bearing * 4) / Math.PI) % 8) + 8) % 8] +
         " " +
-        (stage === "rescue" ? "Meghan" : "Van") +
+        (c.mission ? c.mission.label : stage === "rescue" ? "Meghan" : "Van") +
         " · " +
         Math.ceil(Math.hypot(destination.x - graham.x, destination.y - graham.y)) +
         " m"
@@ -1016,11 +1025,17 @@ class Game {
     el("aim").classList.toggle("active", this.aim);
     el("run").classList.toggle("active", this.sprint);
     const objective = {
-      horde:
-        c.mode === "Campaign"
+      horde: c.mission
+        ? (c.level === 1 ? "POWER BREAKER" : "HOLD " + Math.ceil(6 - c.hold) + "s") + " · " + c.left + " LEFT"
+        : c.mode === "Campaign"
           ? "L" + c.level + " " + c.district.name.toUpperCase() + " · " + c.left + " LEFT"
           : `WAVE ${this.campaign.wave} / ${undeadRemaining} LEFT`,
-      boss: boss && boss.health <= 24 ? "PHASE 2 · DODGE CHARGES" : "BOSS · DODGE SHOTS",
+      boss:
+        guardian.id !== EPSTEIN.id
+          ? guardian.name + " · " + (c.level === 1 ? "DODGE / JUMP" : "AVOID ACID")
+          : boss && boss.health <= 24
+            ? "PHASE 2 · DODGE CHARGES"
+            : "BOSS · DODGE SHOTS",
       rescue: "RESCUE MEGHAN  /  GREEN MARKER",
       extract: "MEET AIDEN AT THE VAN",
       cleared: "EXTRACTED",
@@ -1048,8 +1063,8 @@ class Game {
       kills: graham.kills,
       objective,
       dispatch,
-      boss: boss ? `EPSTEIN   /   ${Math.ceil(boss.health)} HP` : "",
-      bossRatio: (boss?.health ?? 0) / EPSTEIN.health,
+      boss: boss ? `${guardian.name} / ${Math.ceil(boss.health)} HP` : "",
+      bossRatio: (boss?.health ?? 0) / guardian.health,
       prompt: this.touchLayout ? "" : (action ?? ""),
     });
   }
@@ -1120,7 +1135,7 @@ function setDaylight(level: number) {
   sun.setEulerAngles(48 - (level - 1) * 14, 32 + 35 * (level - 1), 0);
 }
 
-const { stock, extractionVan } = await buildCity(app);
+const { scenes, extractionVan } = await buildCity(app);
 const models = await loadCharacters(app);
 const viewmodels = await loadViewmodels(app);
 let game: Game;

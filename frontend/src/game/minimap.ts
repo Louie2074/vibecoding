@@ -1,14 +1,13 @@
 import { distancesFrom, cityCell } from "../zombieRoutes";
-import { venues } from "../../../shared/interiors";
+import { worlds, shop } from "../../../shared/worlds";
 import { sites } from "../rules";
-import { CITY_MAP, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
+import { CITY_MAP, streetKind } from "../../../shared/cityMap";
 import { MEGHAN } from "../../../shared/campaign";
-import { EPSTEIN } from "../../../shared/enemies";
+
 import { ALLIES, type Campaign } from "../Campaign";
 
 const SCALE = 4;
-const shop = venues.find((v) => v.name === "SAFEHOUSE")!;
-const path = distancesFrom({ x: shop.x + 2.5, y: shop.y + 2.5 });
+const paths = worlds.map((w) => distancesFrom({ x: shop.x + 2.5, y: shop.y + 2.5 }, w.grid));
 const width = CITY_MAP[0].length;
 
 function streetColor(x: number, y: number) {
@@ -30,17 +29,28 @@ export class Minimap {
     this.canvas.height = CITY_MAP.length * SCALE;
     this.base.width = this.canvas.width;
     this.base.height = this.canvas.height;
+  }
+  private current?: Campaign["world"];
+  private redraw(world: Campaign["world"]) {
+    this.current = world;
     const ctx = this.base.getContext("2d")!;
     ctx.fillStyle = "#192332";
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    CITY_MAP.forEach((row, y) => {
+    world.grid.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
-        ctx.fillStyle = row[x] === "0" ? streetColor(x + 0.5, y + 0.5) : "#394858";
+        ctx.fillStyle =
+          row[x] === "0"
+            ? world === worlds[0]
+              ? streetColor(x + 0.5, y + 0.5)
+              : world === worlds[1]
+                ? "#956e50"
+                : "#51667c"
+            : "#394858";
         ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
       }
     });
     ctx.fillStyle = "#ea8954";
-    for (const gate of ZOMBIE_GATES) ctx.fillRect(gate.x * SCALE, gate.y * SCALE, SCALE, SCALE);
+    for (const gate of world.gates) ctx.fillRect(gate.x * SCALE, gate.y * SCALE, SCALE, SCALE);
   }
 
   setVisible(visible: boolean) {
@@ -49,8 +59,14 @@ export class Minimap {
 
   draw(campaign: Campaign) {
     const { ctx } = this;
+    if (this.current !== campaign.world) this.redraw(campaign.world);
+    const path = paths[worlds.indexOf(campaign.world)];
     ctx.drawImage(this.base, 0, 0);
-    if (!campaign.sheltered && campaign.stage === "horde" && campaign.bloodPoints >= 25) {
+    if (
+      !campaign.sheltered &&
+      (campaign.stage === "horde" || campaign.stage === "boss") &&
+      campaign.bloodPoints >= 25
+    ) {
       let cell = cityCell(campaign.graham);
       ctx.beginPath();
       ctx.moveTo(campaign.graham.x * SCALE, campaign.graham.y * SCALE);
@@ -64,7 +80,7 @@ export class Minimap {
       ctx.lineWidth = 3;
       ctx.stroke();
     }
-    for (const v of venues) {
+    for (const v of campaign.world.rooms) {
       if (v === shop) {
         ctx.fillStyle = v.color;
         ctx.fillRect((v.x + 2.5) * SCALE - 11, (v.y + 2.5) * SCALE - 11, 22, 22);
@@ -90,7 +106,15 @@ export class Minimap {
       ctx.arc(ally.x * SCALE, ally.y * SCALE, 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
-    const boss = campaign.zombies.get(EPSTEIN.id);
+    if (campaign.mission) {
+      const { x, y } = campaign.mission;
+      ctx.fillStyle = "#ffd959";
+      ctx.fillRect(x * SCALE - 6, y * SCALE - 6, 12, 12);
+      ctx.fillStyle = "#182230";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText("!", x * SCALE - 3, y * SCALE + 4);
+    }
+    const boss = campaign.zombies.get(campaign.guardian.id);
     if (boss) {
       ctx.fillStyle = "#fb688a";
       ctx.beginPath();

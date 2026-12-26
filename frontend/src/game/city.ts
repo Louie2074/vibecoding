@@ -1,8 +1,9 @@
-import { roomAt, venues } from "../../../shared/interiors";
+import { worlds } from "../../../shared/worlds";
+import { venues } from "../../../shared/interiors";
 import { Texture } from "playcanvas";
 import { Color, Entity, StandardMaterial, type AppBase, type ContainerResource } from "playcanvas";
-import { BUILDINGS, CITY_MAP, PARK, STREETS, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
-import { ALLIES } from "../Campaign";
+import { CITY_MAP, PARK, STREETS, streetKind } from "../../../shared/cityMap";
+import { ALLIES, missions } from "../Campaign";
 import { loadContainer } from "./assets";
 import { loadSurface, surfaceMaterial } from "./textures";
 
@@ -23,8 +24,9 @@ const BUILDING_SURFACE: Record<string, string> = {
   "4": "facade",
 };
 
+type Scene = Pick<AppBase, "root" | "graphicsDevice">;
 function box(
-  app: AppBase,
+  app: Scene,
   name: string,
   position: [number, number, number],
   scale: [number, number, number],
@@ -39,7 +41,7 @@ function box(
 }
 
 function addModel(
-  app: AppBase,
+  app: Scene,
   resource: ContainerResource,
   name: string,
   position: [number, number, number],
@@ -55,7 +57,7 @@ function addModel(
   return entity;
 }
 
-function lit(app: AppBase, name: string, color: string) {
+function lit(app: Scene, name: string, color: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 96;
@@ -77,7 +79,7 @@ function lit(app: AppBase, name: string, color: string) {
   mat.update();
   return mat;
 }
-function furnish(app: AppBase, room: (typeof venues)[number], wall: StandardMaterial, stock: Map<string, Entity>) {
+function furnish(app: Scene, room: (typeof venues)[number], wall: StandardMaterial, stock: Map<string, Entity>) {
   const { x, y, right, bottom, name, color } = room;
   const shop = name === "SAFEHOUSE";
   const sign = lit(app, shop ? "$ BLOOD SHOP" : name, color);
@@ -126,7 +128,6 @@ function furnish(app: AppBase, room: (typeof venues)[number], wall: StandardMate
 }
 
 export async function buildCity(app: AppBase) {
-  const stock = new Map<string, Entity>();
   const [asphalt, paving, grass, brick, concrete, facade, lamp, treeLarge, treeSmall, planter, van] =
     await Promise.all([
       loadSurface(app, "asphalt"),
@@ -143,102 +144,192 @@ export async function buildCity(app: AppBase) {
     ]);
 
   const surfaces = { asphalt, paving, grass, brick, concrete, facade };
-  box(app, "ground", [WIDTH / 2, -0.05, HEIGHT / 2], [WIDTH, 0.1, HEIGHT], surfaceMaterial(asphalt, 24));
 
   const pavingMat = surfaceMaterial(paving, 1);
   const grassMat = surfaceMaterial(grass, 1);
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      if (CITY_MAP[y][x] !== "0") continue;
-      const kind = streetKind(x + 0.5, y + 0.5);
-      if (kind === "asphalt") continue;
-      box(app, kind, [x + 0.5, 0.02, y + 0.5], [1, 0.04, 1], kind === "park" ? grassMat : pavingMat);
+  const scenes = worlds.map((world, index) => {
+    const root = new Entity(world.name);
+    const scene = { root, graphicsDevice: app.graphicsDevice };
+    const stock = new Map<string, Entity>();
+    function paint(color: string) {
+      const m = new StandardMaterial();
+      m.diffuse = new Color().fromString(color);
+      m.emissive = m.diffuse;
+      m.emissiveIntensity = 0.35;
+      m.update();
+      return m;
     }
-  }
+    const trim = paint(index === 2 ? "#45d5ff" : "#ff8244"),
+      gold = paint("#ffcf58");
+    box(
+      scene,
+      "ground",
+      [WIDTH / 2, -0.05, HEIGHT / 2],
+      [WIDTH, 0.1, HEIGHT],
+      surfaceMaterial(index === 1 ? paving : index === 2 ? concrete : asphalt, 24),
+    );
+    if (!index)
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+          if (CITY_MAP[y][x] !== "0") continue;
+          const kind = streetKind(x + 0.5, y + 0.5);
+          if (kind === "asphalt") continue;
+          box(scene, kind, [x + 0.5, 0.02, y + 0.5], [1, 0.04, 1], kind === "park" ? grassMat : pavingMat);
+        }
+      }
 
-  const buildingMats = Object.fromEntries(
-    Object.entries(BUILDING_SURFACE).map(([tile, name]) => [
-      tile,
-      surfaceMaterial(surfaces[name as keyof typeof surfaces], 2),
-    ]),
-  ) as Record<string, StandardMaterial>;
+    const buildingMats = Object.fromEntries(
+      Object.entries(BUILDING_SURFACE).map(([tile, name]) => [
+        tile,
+        surfaceMaterial(surfaces[name as keyof typeof surfaces], 2),
+      ]),
+    ) as Record<string, StandardMaterial>;
 
-  for (const [left, top, right, bottom, tile] of BUILDINGS) {
-    const width = right - left;
-    const depth = bottom - top;
-    const height = BUILDING_HEIGHT[tile];
-    const room = roomAt(left, top);
-    if (room) {
-      furnish(app, room, buildingMats[tile], stock);
+    for (const [left, top, right, bottom, tile] of world.blocks) {
+      const width = right - left;
+      const depth = bottom - top;
+      const height = BUILDING_HEIGHT[tile];
+      const room = world.rooms.find((v) => v.x === left && v.y === top);
+      if (tile === "5" || tile === "6") {
+        const x = left + width / 2,
+          z = top + depth / 2;
+        if (tile === "5") {
+          box(scene, "timber kiosk", [x, 0.66, z], [width, 1.32, depth], buildingMats["2"]);
+          for (const dx of [-1, 1])
+            for (const dz of [-1, 1])
+              box(
+                scene,
+                "awning post",
+                [x + dx * (width / 2 - 0.15), 2, z + dz * (depth / 2 - 0.15)],
+                [0.14, 2, 0.14],
+                buildingMats["1"],
+              );
+          for (let j = 0; j < width; j++)
+            box(scene, "striped canvas", [left + j + 0.5, 3, z], [1, 0.34, depth + 0.55], j % 2 ? gold : trim);
+          box(scene, "shutter", [x, 2, z], [width - 0.1, 1.7, depth - 0.1], buildingMats["3"]);
+        } else {
+          box(scene, "bastion", [x, 2.6, z], [width, 5.2, depth], buildingMats["3"]);
+          box(scene, "light band", [x, 4.6, z], [width + 0.06, 0.19, depth + 0.06], trim);
+          for (const dx of [-1, 1])
+            for (const dz of [-1, 1])
+              box(
+                scene,
+                "turret",
+                [x + dx * (width / 2 - 0.75), 3.4, z + dz * (depth / 2 - 0.75)],
+                [1.5, 6.8, 1.5],
+                buildingMats["4"],
+              );
+        }
+        continue;
+      }
+      if (room) {
+        furnish(scene, room, buildingMats[tile], stock);
+        box(
+          scene,
+          "upper floors",
+          [left + width / 2, (height + 3.1) / 2, top + depth / 2],
+          [width, height - 3.1, depth],
+          buildingMats[tile],
+        );
+        continue;
+      }
       box(
-        app,
-        "upper floors",
-        [left + width / 2, (height + 3.1) / 2, top + depth / 2],
-        [width, height - 3.1, depth],
+        scene,
+        `building-${tile}`,
+        [left + width / 2, height / 2, top + depth / 2],
+        [width, height, depth],
         buildingMats[tile],
       );
-      continue;
     }
-    box(
-      app,
-      `building-${tile}`,
-      [left + width / 2, height / 2, top + depth / 2],
-      [width, height, depth],
-      buildingMats[tile],
-    );
-  }
 
-  // The solid outer ring has four continuous faces. Avoid one draw per tile.
-  const h = BUILDING_HEIGHT["1"];
-  for (const y of [0.5, HEIGHT - 0.5]) box(app, "rim", [WIDTH / 2, h / 2, y], [WIDTH, h, 1], buildingMats["1"]);
-  for (const x of [0.5, WIDTH - 0.5])
-    box(app, "rim", [x, h / 2, HEIGHT / 2], [1, h, HEIGHT - 2], buildingMats["1"]);
-  // Street bands mark the armory, park and evacuation intersection.
-  for (const [x, y, color] of [
-    [8, 8, 0xffbc52],
-    [16, 16, 0x42d6d0],
-    [16, 34, 0xaff097],
-  ]) {
-    const paint = new StandardMaterial();
-    paint.diffuse = paint.emissive = new Color(
-      (color >> 16) / 255,
-      ((color >> 8) & 255) / 255,
-      (color & 255) / 255,
-    );
-    paint.emissiveIntensity = 0.4;
-    paint.update();
-    for (const offset of [-0.8, -0.4, 0, 0.4, 0.8])
-      box(app, "crosswalk", [x + offset, 0.049, y + 1.35], [0.19, 0.01, 0.78], paint);
-  }
-  const doorMat = new StandardMaterial();
-  doorMat.diffuse = new Color(0.18, 0.14, 0.12);
-  doorMat.update();
-  for (const gate of ZOMBIE_GATES) {
-    box(
-      app,
-      "gate",
-      [gate.x + 0.5 + gate.dx * 0.51, 1.05, gate.y + 0.5 + gate.dy * 0.51],
-      [gate.dx ? 0.08 : 0.78, 2.1, gate.dy ? 0.08 : 0.78],
-      doorMat,
-    );
-  }
-
-  for (const [top, bottom] of STREETS.horizontal) {
-    for (const [left, right] of STREETS.vertical) {
-      addModel(app, lamp, "lamp", [(left + right) / 2, 0, (top + bottom) / 2], [4, 7, 4]);
+    // The solid outer ring has four continuous faces. Avoid one draw per tile.
+    const h = BUILDING_HEIGHT["1"];
+    for (const y of [0.5, HEIGHT - 0.5])
+      box(scene, "rim", [WIDTH / 2, h / 2, y], [WIDTH, h, 1], buildingMats["1"]);
+    for (const x of [0.5, WIDTH - 0.5])
+      box(scene, "rim", [x, h / 2, HEIGHT / 2], [1, h, HEIGHT - 2], buildingMats["1"]);
+    // Street bands mark the armory, park and evacuation intersection.
+    if (!index)
+      for (const [x, y, color] of [
+        [8, 8, 0xffbc52],
+        [16, 16, 0x42d6d0],
+        [16, 34, 0xaff097],
+      ]) {
+        const paint = new StandardMaterial();
+        paint.diffuse = paint.emissive = new Color(
+          (color >> 16) / 255,
+          ((color >> 8) & 255) / 255,
+          (color & 255) / 255,
+        );
+        paint.emissiveIntensity = 0.4;
+        paint.update();
+        for (const offset of [-0.8, -0.4, 0, 0.4, 0.8])
+          box(scene, "crosswalk", [x + offset, 0.049, y + 1.35], [0.19, 0.01, 0.78], paint);
+      }
+    const doorMat = new StandardMaterial();
+    doorMat.diffuse = new Color(0.18, 0.14, 0.12);
+    doorMat.update();
+    for (const gate of world.gates) {
+      box(
+        scene,
+        "gate",
+        [gate.x + 0.5 + gate.dx * 0.51, 1.05, gate.y + 0.5 + gate.dy * 0.51],
+        [gate.dx ? 0.08 : 0.78, 2.1, gate.dy ? 0.08 : 0.78],
+        doorMat,
+      );
     }
-  }
-  for (const [x, z, large] of [
-    [PARK.left + 1.2, PARK.top + 1.2, true],
-    [PARK.right - 1.4, PARK.top + 1.4, false],
-    [PARK.left + 2.4, PARK.bottom - 1.7, true],
-    [PARK.left + 0.8, PARK.bottom - 1.4, false],
-    [PARK.right - 0.9, PARK.bottom - 1.9, true],
-  ] as const) {
-    addModel(app, large ? treeLarge : treeSmall, "tree", [x, 0, z], [6, 6, 6]);
-  }
-  addModel(app, planter, "planter", [(PARK.left + PARK.right) / 2, 0, (PARK.top + PARK.bottom) / 2], [3, 3, 3]);
+
+    if (!index) {
+      for (const [top, bottom] of STREETS.horizontal) {
+        for (const [left, right] of STREETS.vertical) {
+          addModel(scene, lamp, "lamp", [(left + right) / 2, 0, (top + bottom) / 2], [4, 7, 4]);
+        }
+      }
+      for (const [x, z, large] of [
+        [PARK.left + 1.2, PARK.top + 1.2, true],
+        [PARK.right - 1.4, PARK.top + 1.4, false],
+        [PARK.left + 2.4, PARK.bottom - 1.7, true],
+        [PARK.left + 0.8, PARK.bottom - 1.4, false],
+        [PARK.right - 0.9, PARK.bottom - 1.9, true],
+      ] as const) {
+        addModel(scene, large ? treeLarge : treeSmall, "tree", [x, 0, z], [6, 6, 6]);
+      }
+      addModel(
+        scene,
+        planter,
+        "planter",
+        [(PARK.left + PARK.right) / 2, 0, (PARK.top + PARK.bottom) / 2],
+        [3, 3, 3],
+      );
+    }
+    const target = missions[index];
+    const marker = new Entity("mission");
+    root.addChild(marker);
+    if (target) {
+      const ctx = { ...scene, root: marker };
+      const { x, y, label } = target;
+      box(ctx, "terminal", [x, 0.64, y], [0.6, 1.28, 0.6], buildingMats["1"]);
+      box(ctx, "target", [x, 1.4, y], [0.68, 0.28, 0.68], gold);
+      const screen = lit(ctx, label.toUpperCase(), "#ffcf58");
+      for (const angle of [0, 90])
+        box(ctx, "objective sign", [x, 2.12, y], [1.8, 0.4, 0.05], screen).setLocalEulerAngles(0, angle, 0);
+      if (index === 1)
+        for (let j = 0; j < 24; j++) {
+          const a = (j * Math.PI) / 12;
+          box(
+            ctx,
+            "hold perimeter",
+            [x + Math.sin(a) * 2.5, 0.035, y + Math.cos(a) * 2.5],
+            [0.5, 0.04, 0.1],
+            gold,
+          ).setLocalEulerAngles(0, (a * 180) / Math.PI, 0);
+        }
+    }
+    root.enabled = index === 0;
+    app.root.addChild(root);
+    return { root, stock, marker };
+  });
   const extractionVan = addModel(app, van, "van", [ALLIES.aiden.x + 1.2, 0, ALLIES.aiden.y], [1.1, 1.1, 1.1], 90);
   extractionVan.enabled = false;
-  return { stock, extractionVan };
+  return { scenes, extractionVan };
 }

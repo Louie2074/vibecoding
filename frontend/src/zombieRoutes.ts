@@ -1,9 +1,5 @@
 import { CITY_MAP, tileAt } from "../../shared/cityMap.js";
 
-import { roomAt } from "../../shared/interiors.js";
-export const enemyMap = CITY_MAP.map((row, y) =>
-  Array.from(row, (cell, x) => (roomAt(x, y)?.name === "SAFEHOUSE" ? "1" : cell)).join(""),
-);
 type Point = { x: number; y: number };
 const WIDTH = CITY_MAP[0].length;
 const HEIGHT = CITY_MAP.length;

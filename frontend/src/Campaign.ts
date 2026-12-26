@@ -1,9 +1,11 @@
+import { worlds } from "../../shared/worlds.js";
 import { roomAt, rewards, boxes, type Supply } from "../../shared/interiors";
 import { Kit, ammo, perks, type Perk } from "./kit";
 import {
   districts,
   unlockTier,
   monsters,
+  monsterSize,
   presets,
   sites,
   seedFor,
@@ -12,11 +14,11 @@ import {
   type Mode,
 } from "./rules";
 import { HORDE_SIZE, MEGHAN } from "../../shared/campaign.js";
-import { hasLineOfSight, moveInCity, tileAt, ZOMBIE_GATES } from "../../shared/cityMap.js";
+import { hasLineOfSight, moveInCity, tileAt } from "../../shared/cityMap.js";
 import { EPSTEIN, ZOMBIE_POINTS } from "../../shared/enemies.js";
 import { applyFlight, applyMovement, eyeHeight, MOVEMENT_STEP, type PlayerInput } from "../../shared/movement.js";
 import { WEAPONS, weaponStats } from "../../shared/weapons.js";
-import { chaseWaypoint, cityCell, distancesFrom, enemyMap } from "./zombieRoutes.js";
+import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
 import { shortestAngle } from "./scenes/smoothPose.js";
 
 const NPC_RADIUS = 1.35;
@@ -31,6 +33,7 @@ export const ALLIES = {
 type Ally = keyof typeof ALLIES;
 type Point = { x: number; y: number };
 type Zombie = Point & {
+  elite?: boolean;
   health: number;
   kind?: Kind;
   extra?: boolean;
@@ -41,7 +44,30 @@ type Zombie = Point & {
 };
 type Projectile = Point & { acid?: boolean; left?: number; dx: number; dy: number };
 
+const guardians = [
+  { id: "zombie-warden", name: "WARDEN", health: 16, kind: "brute", hint: "Dodge the rush · jump the slam" },
+  { id: "zombie-bloom", name: "BLOOM", health: 24, kind: "spitter", hint: "Keep moving · avoid acid fans" },
+  { id: EPSTEIN.id, name: "EPSTEIN", health: EPSTEIN.health, kind: "boss", hint: "Dodge shots and charges" },
+] as const;
+export const missions = [
+  { x: 8.5, y: 11.5, label: "Breaker" },
+  { x: 8.5, y: 22.5, label: "Beacon" },
+];
 export class Campaign {
+  private powered = false;
+  hold = 0;
+  get mission() {
+    if (this.endless || this.stage !== "horde") return;
+    if (this.level === 1 && !this.powered) return missions[0];
+    if (this.level === 2 && this.hold < 6) return missions[1];
+  }
+  get guardian() {
+    return guardians[this.endless ? 2 : this.level - 1];
+  }
+  private checkGuardian() {
+    if (!this.endless && this.stage === "horde" && !this.left && !this.mission) this.startBossFight();
+  }
+
   readonly graham = {
     x: 2.5,
     y: 7.5,
@@ -103,6 +129,9 @@ export class Campaign {
   }
   get level() {
     return Math.min(3, this.wave);
+  }
+  get world() {
+    return worlds[this.endless ? 0 : this.level - 1];
   }
   get district() {
     return districts[this.level - 1];
@@ -233,7 +262,7 @@ export class Campaign {
     const a = first?.action;
     if (!first || !a) return;
     const left = a.at - this.elapsed;
-    const pushable = first.kind !== "boss" && this.inFront(first) && this.canReach(first, 2.1);
+    const pushable = !first.elite && first.kind !== "boss" && this.inFront(first) && this.canReach(first, 2.1);
     return {
       angle: shortestAngle(Math.atan2(first.y - this.graham.y, first.x - this.graham.x) - this.graham.angle),
       progress: Math.min(1, 1 - left / a.duration),
@@ -244,7 +273,9 @@ export class Campaign {
           : a.swipe
             ? "BACK AWAY"
             : first.kind === "brute"
-              ? "DODGE SLAM"
+              ? first.elite && a.distance > 2.25
+                ? "SIDESTEP"
+                : "JUMP SLAM"
               : first.kind === "spitter"
                 ? "MOVE · ACID"
                 : "SIDESTEP",
@@ -261,7 +292,7 @@ export class Campaign {
     let count = 0,
       perfect = false;
     for (const [id, z] of this.zombies) {
-      if (id === EPSTEIN.id || !this.inFront(z) || !this.canReach(z, 2.1)) continue;
+      if (z.elite || id === EPSTEIN.id || !this.inFront(z) || !this.canReach(z, 2.1)) continue;
       const left = (z.action?.at ?? 0) - this.elapsed;
       const counter = left > 0 && left <= 0.22;
       perfect ||= counter;
@@ -269,7 +300,7 @@ export class Campaign {
       this.interrupt(z, counter ? 1.7 : 0.72);
       const force = z.kind === "brute" ? 0.045 : 0.105;
       for (let i = 0; i < (counter ? 16 : 10); i++)
-        moveInCity(z, Math.cos(angle) * force, Math.sin(angle) * force, enemyMap);
+        moveInCity(z, Math.cos(angle) * force, Math.sin(angle) * force, this.world.enemies);
       count++;
     }
     this.pushAt = this.elapsed + (perfect ? 0.65 : 1.8);
@@ -293,25 +324,27 @@ export class Campaign {
     if (!this.graham.health) this.stage = "overrun";
   }
   private gate() {
-    const gates = ZOMBIE_GATES.map((g) => ({ x: g.x + 0.5 + g.dx * 0.78, y: g.y + 0.5 + g.dy * 0.78 }))
+    const gates = this.world.gates
+      .map((g) => ({ x: g.x + 0.5 + g.dx * 0.78, y: g.y + 0.5 + g.dy * 0.78 }))
       .filter((p) => this.distanceTo(p) >= 4)
       .sort((a, b) => this.distanceTo(a) - this.distanceTo(b));
     const near = gates.slice(0, 5);
-    const hidden = near.filter((p) => !hasLineOfSight(p, this.graham));
+    const hidden = near.filter((p) => !hasLineOfSight(p, this.graham, this.world.grid));
     const choices = hidden.length ? hidden : near;
     return choices[Math.floor(this.roll() * choices.length)];
   }
-  private spawn(kind: Kind, extra = false) {
+  private spawn(kind: Kind, extra = false, elite = false) {
     const point = this.gate();
-    const id = kind === "boss" ? EPSTEIN.id : "zombie-" + ++this.sequence;
+    const id = elite ? this.guardian.id : kind === "boss" ? EPSTEIN.id : "zombie-" + ++this.sequence;
     this.zombies.set(id, {
       ...point,
       kind,
       extra,
-      health: kind === "boss" ? EPSTEIN.health : monsters[kind].hp,
+      elite,
+      health: elite ? this.guardian.health : kind === "boss" ? EPSTEIN.health : monsters[kind].hp,
       nextAttackAt: this.elapsed + 1,
     });
-    if (hasLineOfSight(point, this.graham)) this.alert(kind.toUpperCase() + " AT THE GATE");
+    if (hasLineOfSight(point, this.graham, this.world.grid)) this.alert(kind.toUpperCase() + " AT THE GATE");
   }
   private nextWave() {
     this.lastKill = -10;
@@ -325,6 +358,8 @@ export class Campaign {
     if (!this.endless) {
       const { x, y } = this.district;
       Object.assign(this.graham, { x, y, angle: 0, pitch: 0, airTime: 0, altitude: 0 });
+      this.route = undefined;
+      this.searched.clear();
       this.zombies.clear();
       this.projectiles.length = this.pools.length = this.patrol = 0;
       this.defending = false;
@@ -373,6 +408,8 @@ export class Campaign {
     const t = this.elapsed,
       d = this.distanceTo(z);
     const charge = kind === "boss" && z.health <= EPSTEIN.health / 2;
+    const rush = z.elite && kind === "brute" && (z.action?.distance ?? d) > 2.25;
+    if (rush) kind = "runner";
     if (z.action) {
       const a = z.action;
       if (t < a.at) return true;
@@ -390,25 +427,46 @@ export class Campaign {
         return true;
       }
       if (kind === "spitter") {
-        this.projectiles.push({ x: z.x, y: z.y, dx: a.dx, dy: a.dy, acid: true, left: a.distance });
+        for (const angle of z.elite ? (z.health <= 12 ? [-0.6, -0.3, 0, 0.3, 0.6] : [-0.35, 0, 0.35]) : [0]) {
+          const c = Math.cos(angle),
+            s = Math.sin(angle);
+          this.projectiles.push({
+            x: z.x,
+            y: z.y,
+            dx: a.dx * c - a.dy * s,
+            dy: a.dy * c + a.dx * s,
+            acid: true,
+            left: a.distance,
+          });
+        }
       } else if (kind === "brute") {
         if (visible && !this.airborne() && d < 2.25) this.hurt(22, z);
         else this.feedback("SLAM EVADED");
       } else if (t < a.at + 0.55) {
         const x = z.x,
           y = z.y;
-        moveInCity(z, a.dx * 0.14, a.dy * 0.14, enemyMap);
+        moveInCity(z, a.dx * 0.14, a.dy * 0.14, this.world.enemies);
         if (visible && !this.airborne() && d < 0.95) {
           this.hurt(charge ? 14 : 9, z);
         } else if (Math.hypot(x - z.x, y - z.y) > 0.12) return true;
       }
       z.action = undefined;
-      z.rest = t + 1.1;
-      z.nextAttackAt = t + 2.7;
+      z.rest = t + (z.elite && kind === "spitter" ? 0.38 : 1.1);
+      z.nextAttackAt = t + (z.elite && kind === "brute" ? 1.95 : 2.7);
       return true;
     }
     if ((z.rest ?? 0) > t) return true;
-    const range = charge ? 8 : kind === "runner" ? 5 : kind === "spitter" ? 9 : kind === "brute" ? 2 : 0;
+    const range = rush
+      ? 7
+      : charge
+        ? 8
+        : kind === "runner"
+          ? 5
+          : kind === "spitter"
+            ? 9
+            : kind === "brute"
+              ? 2
+              : 0;
     if (!range || !visible || d > range || t < z.nextAttackAt || t < this.nextSpecial) return false;
     this.nextSpecial = t + 1.3;
     z.action = {
@@ -458,6 +516,7 @@ export class Campaign {
         speed: this.kit.aim ? 0.72 : this.kit.sprint ? 1.35 : 1,
       },
       MOVEMENT_STEP,
+      this.world.grid,
     );
     if (this.room) player.altitude = Math.min(player.altitude, 1);
     if (airTime && !player.airTime) this.events.push("land");
@@ -465,6 +524,15 @@ export class Campaign {
     if (this.steps > 2.3) {
       this.steps = 0;
       this.events.push("step");
+    }
+    if (this.mission === missions[1] && this.canReach(missions[1], 2.5)) {
+      if (!this.spawned) this.nextSpawnAt = this.elapsed;
+      this.hold = Math.min(6, this.hold + MOVEMENT_STEP);
+      if (this.hold >= 6) {
+        this.events.push("reward");
+        this.dispatch = "Supply beacon secured. Finish the horde.";
+        this.checkGuardian();
+      }
     }
     if (this.defending && this.canReach(sites.relay, 3)) {
       this.relay += MOVEMENT_STEP;
@@ -480,7 +548,7 @@ export class Campaign {
     const cell = cityCell(player);
     for (const [id, zombie] of this.zombies) {
       const boss = id === EPSTEIN.id;
-      const visible = !this.sheltered && hasLineOfSight(zombie, player, enemyMap);
+      const visible = !this.sheltered && hasLineOfSight(zombie, player, this.world.enemies);
       const kind = zombie.kind ?? (boss ? "boss" : "walker");
       if (this.special(zombie, kind, visible)) continue;
       const d = this.distanceTo(zombie);
@@ -501,13 +569,13 @@ export class Campaign {
         continue;
       }
       if (!visible && this.route?.cell !== cell) {
-        this.route = { cell, distances: distancesFrom(player, enemyMap) };
+        this.route = { cell, distances: distancesFrom(player, this.world.enemies) };
       }
       const waypoint = visible ? player : chaseWaypoint(zombie, player, this.route!.distances);
       const dx = waypoint.x - zombie.x;
       const dy = waypoint.y - zombie.y;
       const step = Math.min(1, (monsters[kind].speed * MOVEMENT_STEP) / (Math.hypot(dx, dy) || 1));
-      moveInCity(zombie, dx * step, dy * step, enemyMap);
+      moveInCity(zombie, dx * step, dy * step, this.world.enemies);
       if (visible)
         for (const other of this.zombies.values()) {
           const dist = Math.hypot(zombie.x - other.x, zombie.y - other.y);
@@ -516,7 +584,7 @@ export class Campaign {
               zombie,
               ((zombie.x - other.x || 0.1) * 0.013) / (dist || 0.1),
               ((zombie.y - other.y) * 0.013) / (dist || 0.1),
-              enemyMap,
+              this.world.enemies,
             );
         }
     }
@@ -527,7 +595,7 @@ export class Campaign {
       !boss.action &&
       !(boss.rest && boss.rest > this.elapsed) &&
       !this.sheltered &&
-      hasLineOfSight(boss, player, enemyMap) &&
+      hasLineOfSight(boss, player, this.world.enemies) &&
       this.elapsed >= this.nextBossShotAt
     ) {
       const dx = player.x - boss.x;
@@ -549,7 +617,7 @@ export class Campaign {
       const shot = this.projectiles[i];
       shot.x += shot.dx * EPSTEIN.shotSpeed * MOVEMENT_STEP;
       shot.y += shot.dy * EPSTEIN.shotSpeed * MOVEMENT_STEP;
-      if (tileAt(shot.x, shot.y, enemyMap) !== "0") {
+      if (tileAt(shot.x, shot.y, this.world.enemies) !== "0") {
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -606,7 +674,7 @@ export class Campaign {
       for (const [id, z] of this.zombies) {
         const d = this.distanceTo(z),
           boss = id === EPSTEIN.id;
-        const shape = monsters[z.kind ?? (boss ? "boss" : "walker")];
+        const shape = monsterSize(z.kind ?? (boss ? "boss" : "walker"), z.elite);
         const h = eye + Math.tan(p.pitch) * d;
         const angle = Math.abs(
           shortestAngle(Math.atan2(z.y - p.y, z.x - p.x) - p.angle - offset * (this.kit.aim ? 0.65 : 1)),
@@ -616,7 +684,7 @@ export class Campaign {
           angle > (buck ? 0.01 : w.spread) + Math.atan((0.42 * shape.width) / Math.max(d, 0.2)) ||
           h < 0 ||
           h > 2.05 * shape.height ||
-          !hasLineOfSight(p, z)
+          !hasLineOfSight(p, z, this.world.grid)
         )
           continue;
         if (!w.pierce) {
@@ -649,7 +717,7 @@ export class Campaign {
         }
       }
       if (z.health > 0) {
-        if (id !== EPSTEIN.id) {
+        if (!z.elite && id !== EPSTEIN.id) {
           if (z.action && (head || charged || blade || damage >= 3)) {
             this.interrupt(z, 0.85);
             this.warning = "";
@@ -665,18 +733,23 @@ export class Campaign {
         x: z.x,
         y: z.y,
         born: this.elapsed,
-        value: id === EPSTEIN.id ? 50 : z.kind === "brute" ? 25 : z.kind && z.kind !== "walker" ? 15 : 10,
+        value:
+          z.elite || id === EPSTEIN.id ? 50 : z.kind === "brute" ? 25 : z.kind && z.kind !== "walker" ? 15 : 10,
       });
       p.kills++;
       this.streak = this.elapsed - this.lastKill < 5 ? Math.min(5, this.streak + 1) : 1;
       this.stats.best = Math.max(this.stats.best, this.streak);
-      this.award("base", id === EPSTEIN.id ? EPSTEIN.points : ZOMBIE_POINTS);
+      this.award("base", id === EPSTEIN.id ? EPSTEIN.points : z.elite ? 50 : ZOMBIE_POINTS);
       this.award(
         "skill",
         (head ? 5 : 0) + (this.streak - 1) * 2 + (this.previous && this.previous !== name ? 3 : 0),
       );
       this.previous = name;
       this.lastKill = this.elapsed;
+      if (z.elite && id !== EPSTEIN.id) {
+        this.nextWave();
+        break;
+      }
       if (z.extra) continue;
       if (id === EPSTEIN.id) {
         this.projectiles.length = this.pools.length = this.patrol = 0;
@@ -692,7 +765,8 @@ export class Campaign {
         this.undeadRemaining--;
         this.inWave++;
         if (this.inWave === this.quota) {
-          if (this.endless ? this.wave % 5 === 0 : !this.undeadRemaining) this.startBossFight();
+          if (!this.endless) this.checkGuardian();
+          else if (this.wave % 5 === 0) this.startBossFight();
           else this.nextWave();
         }
       }
@@ -726,7 +800,8 @@ export class Campaign {
     return Math.max(0, Math.ceil(this.sprintUntil - this.elapsed));
   }
   get room() {
-    return roomAt(this.graham.x, this.graham.y);
+    const room = roomAt(this.graham.x, this.graham.y);
+    return room && this.world.rooms.includes(room) ? room : undefined;
   }
 
   bloodPoints = 0;
@@ -879,6 +954,17 @@ export class Campaign {
   }
   get interaction() {
     if (this.frozen) return;
+    if (this.mission === missions[0] && this.canReach(missions[0], 1.6))
+      return {
+        label: "Restart breaker",
+        perform: () => {
+          if (this.frozen || this.mission !== missions[0] || !this.canReach(missions[0], 1.6)) return;
+          this.powered = true;
+          this.events.push("reward");
+          this.dispatch = "Gate powered. Finish the horde.";
+          this.checkGuardian();
+        },
+      };
     if (this.stage === "rescue" && this.canReach(MEGHAN, MEGHAN.rescueRadius)) {
       return {
         label: "Rescue Meghan",
@@ -980,7 +1066,7 @@ export class Campaign {
     return (this.graham.altitude ?? 0) > 1.05;
   }
   private canReach(point: Point, radius: number) {
-    return this.distanceTo(point) <= radius && hasLineOfSight(this.graham, point);
+    return this.distanceTo(point) <= radius && hasLineOfSight(this.graham, point, this.world.grid);
   }
 
   private startBossFight() {
@@ -988,7 +1074,10 @@ export class Campaign {
     this.dispatch = "Sam Elstad: The streets are clear. Epstein’s coming through a gate.";
     this.resupply();
     this.kit.armor = Math.max(this.kit.armor, this.difficulty === "Nightmare" ? 10 : 25);
-    this.spawn("boss");
+    const guardian = this.guardian;
+    this.spawn(guardian.kind, false, true);
+    if (guardian.id !== EPSTEIN.id) this.dispatch = guardian.name + " · " + guardian.hint;
+
     if (this.endless) this.dispatch = "Elite wave · dodge the shots, punish the charge.";
   }
 }

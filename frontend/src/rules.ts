@@ -21,9 +21,14 @@ export function seedFor(mode: Mode, date = new Date()) {
 }
 
 export const districts = [
-  { name: "West Gate", x: 2.5, y: 7.5, brief: "Find Ben for armor, then clear the entry street." },
-  { name: "South Market", x: 8.5, y: 29.5, brief: "The Blood Shop is straight ahead. Doug has medical supplies." },
-  { name: "Midtown", x: 22.5, y: 16.5, brief: "Find Louis for flight, then clear the last horde." },
+  { name: "West Gate", x: 2.5, y: 7.5, brief: "Clear the streets and restart the gate breaker." },
+  {
+    name: "South Market",
+    x: 8.5,
+    y: 29.5,
+    brief: "Shop ahead. Hold the supply beacon for 6s and clear the market.",
+  },
+  { name: "Citadel", x: 22.5, y: 16.5, brief: "Break the siege. Defeat the commander and extract Meghan." },
 ];
 export const unlockTier: Record<string, number> = {
   flechette: 2,
@@ -35,3 +40,8 @@ export const unlockTier: Record<string, number> = {
   laser: 3,
   shredder: 3,
 };
+
+export function monsterSize(kind: Kind, elite = false) {
+  const shape = monsters[kind];
+  return elite ? { height: shape.height * 1.18, width: shape.width * 1.35 } : shape;
+}

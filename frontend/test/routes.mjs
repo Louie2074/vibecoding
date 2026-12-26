@@ -20,15 +20,19 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
     }
     const target =
       (goals[0] === sites.relay && c.level === 1 ? null : goals[0]) ??
+      c.mission ??
       (c.stage === "rescue" ? MEGHAN : c.stage === "extract" ? ALLIES.aiden : null);
     let forward = 0;
     if (target) {
       if (target !== goal) {
         goal = target;
-        map = distancesFrom(target);
+        map = distancesFrom(target, c.world.grid);
       }
-      if (Math.hypot(p.x - target.x, p.y - target.y) < (target.shop ? 0.25 : 0.95) && hasLineOfSight(p, target)) {
-        c.interaction?.perform();
+      if (
+        Math.hypot(p.x - target.x, p.y - target.y) < (target.shop ? 0.25 : 0.95) &&
+        hasLineOfSight(p, target, c.world.grid)
+      ) {
+        if (target !== c.mission || c.level === 1) c.interaction?.perform();
         if (c.shopping) {
           c.buy(route);
           c.shopping = false;
@@ -37,7 +41,9 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
         if (!c.defending) goals.shift();
       } else {
         const next =
-          hasLineOfSight(p, target) || cityCell(p) === cityCell(target) ? target : chaseWaypoint(p, target, map);
+          hasLineOfSight(p, target, c.world.grid) || cityCell(p) === cityCell(target)
+            ? target
+            : chaseWaypoint(p, target, map);
         p.angle = Math.atan2(next.y - p.y, next.x - p.x);
         forward = 0.7;
       }
@@ -47,7 +53,9 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
     peak = Math.max(peak, c.zombies.size);
     if (frame % 5 === 0) {
       const dist = (z) => Math.hypot(p.x - z.x, p.y - z.y);
-      const z = [...c.zombies.values()].filter((z) => hasLineOfSight(p, z)).sort((a, b) => dist(a) - dist(b))[0];
+      const z = [...c.zombies.values()]
+        .filter((z) => hasLineOfSight(p, z, c.world.grid))
+        .sort((a, b) => dist(a) - dist(b))[0];
       if (z && dist(z) < ({ shotgun: 4.9, rifle: 11.9, laser: 13.9 }[p.weaponType] ?? 8.9)) {
         p.angle = Math.atan2(z.y - p.y, z.x - p.x);
         p.pitch = 0;

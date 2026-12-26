@@ -101,7 +101,7 @@ test("reward cannot be claimed twice, relay pauses when leaving", () => {
   assert.equal(c.stats.side, 30);
   Object.assign(c.graham, sites.relay);
   assert.equal(c.interaction, undefined);
-  c.wave=2;
+  c.wave = 2;
   c.interaction.perform();
   tick(c, 120);
   const progress = c.relay;
@@ -117,6 +117,16 @@ test("seeded offers are unique and progression freezes until picked", () => {
   c.undeadRemaining = 15;
   c.inWave = 3;
   c.zombies.set("a", target(5, 7.5, 1));
+  c.fire();
+  assert.equal(c.stage, "horde");
+  Object.assign(c.graham, c.mission);
+  c.interaction.perform();
+  assert.equal(c.stage, "boss");
+  assert.equal(c.offers.length, 0);
+  const boss = c.zombies.get(c.guardian.id);
+  Object.assign(c.graham, { x: 2.5, y: 7.5, angle: 0 });
+  Object.assign(boss, { x: 4, y: 7.5, health: 1 });
+  c.nextShotAt = 0;
   c.fire();
   assert.equal(new Set(c.offers).size, 3);
   const before = c.time;
@@ -135,7 +145,7 @@ test("all gates and objectives connect to spawn", () => {
     MEGHAN,
     ...Object.values(ALLIES),
     ...Object.values(sites),
-    {x:12.5,y:29.5},
+    { x: 12.5, y: 29.5 },
     ...ZOMBIE_GATES.map((g) => ({ x: g.x + g.dx, y: g.y + g.dy })),
   ])
     assert.ok(map[cityCell(p)] >= 0);
@@ -249,14 +259,14 @@ test("full and two-slot loadouts retain ammo through shop trades", () => {
     tick(c, 14);
     c.fire();
     const shellCount = c.kit.current.mag;
-    Object.assign(c.graham,{x:12.5,y:29.5})
-    c.bloodPoints=55
-    c.interaction.perform()
-    assert.ok(c.buy("rifle"))
-    assert.equal(c.graham.weapons.length,limited?2:3)
-    if(limited)assert.ok(c.buy("shotgun"))
-    c.shopping=false
-    if(!limited)c.switchWeapon(-1)
+    Object.assign(c.graham, { x: 12.5, y: 29.5 });
+    c.bloodPoints = 55;
+    c.interaction.perform();
+    assert.ok(c.buy("rifle"));
+    assert.equal(c.graham.weapons.length, limited ? 2 : 3);
+    if (limited) assert.ok(c.buy("shotgun"));
+    c.shopping = false;
+    if (!limited) c.switchWeapon(-1);
     assert.equal(c.kit.current.mag, shellCount);
     assert.equal(c.kit.current.reserve, 18);
   }
@@ -264,19 +274,19 @@ test("full and two-slot loadouts retain ammo through shop trades", () => {
 
 test("two empty slots recover a pistol without leaving a duplicate pickup", () => {
   const c = new Campaign("Campaign", "Standard", 77, true);
-  c.kit.give("shotgun")
-  c.switchWeapon()
-  Object.assign(c.graham,{x:12.5,y:29.5})
-  c.bloodPoints=55
-  c.interaction.perform()
-  assert.ok(c.buy("rifle"))
-  assert.ok(c.stock.some(item=>item.id==="pistol"&&item.cost===0))
-  c.shopping=false
-  Object.assign(c.graham,{x:2.5,y:7.5})
+  c.kit.give("shotgun");
+  c.switchWeapon();
+  Object.assign(c.graham, { x: 12.5, y: 29.5 });
+  c.bloodPoints = 55;
+  c.interaction.perform();
+  assert.ok(c.buy("rifle"));
+  assert.ok(c.stock.some((item) => item.id === "pistol" && item.cost === 0));
+  c.shopping = false;
+  Object.assign(c.graham, { x: 2.5, y: 7.5 });
   for (const gun of c.kit.weapons.values()) gun.mag = gun.reserve = 0;
   c.fire();
   assert.equal(c.graham.weaponType, "pistol");
-  assert.ok(!c.stock.some(item=>item.id==="pistol"));
+  assert.ok(!c.stock.some((item) => item.id === "pistol"));
   assert.equal(c.graham.weapons.length, 2);
   assert.equal(c.kit.weapons.size, 2);
   assert.equal(c.kit.current.reserve, Infinity);

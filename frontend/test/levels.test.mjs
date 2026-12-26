@@ -49,7 +49,17 @@ test("levels stage NPCs and bank outstanding blood before departure", () => {
   c.zombies.set("last", { x: 4, y: 7.5, health: 1, nextAttackAt: 0 });
   c.bloodDrops.push({ x: 30, y: 30, value: 25, born: 0 });
   c.fire();
-  assert.equal(c.bloodPoints, 35);
+  assert.equal(c.stage, "horde");
+  Object.assign(c.graham, c.mission);
+  c.interaction.perform();
+  assert.equal(c.stage, "boss");
+  assert.equal(c.offers.length, 0);
+  const boss = c.zombies.get(c.guardian.id);
+  Object.assign(c.graham, { x: 2.5, y: 7.5, angle: 0 });
+  Object.assign(boss, { x: 4, y: 7.5, health: 1 });
+  c.nextShotAt = 0;
+  c.fire();
+  assert.equal(c.bloodPoints, 85);
   assert.equal(c.bloodDrops.length, 0);
   assert.equal(c.level, 2);
   assert.equal(c.graham.y, 29.5);
@@ -60,4 +70,43 @@ test("levels stage NPCs and bank outstanding blood before departure", () => {
   assert.deepEqual(present(), []);
   c.stage = "extract";
   assert.deepEqual(present(), ["aiden"]);
+});
+
+import { worlds, shop } from "../../shared/worlds.ts";
+import { cityCell, distancesFrom } from "../src/zombieRoutes.ts";
+import { MOVEMENT_STEP } from "../../shared/movement.ts";
+test("separate maps connect gates and objectives while protecting the same shop", () => {
+  assert.equal(new Set(worlds.map((w) => w.grid.join(""))).size, 3);
+  const c = new Campaign();
+  for (const [i, w] of worlds.entries()) {
+    c.wave = i + 1;
+    assert.equal(c.world, w);
+    Object.assign(c.graham, { x: 12.5, y: 29.5 });
+    assert.ok(c.sheltered);
+    assert.ok(w.rooms.includes(shop));
+    const paths = distancesFrom(c.graham, w.grid);
+    for (const { x, y, dx, dy } of w.gates)
+      assert.ok(paths[cityCell({ x: x + dx, y: y + dy })] > 0, w.name + " gate " + x + "," + y);
+    if (c.mission) assert.ok(paths[cityCell(c.mission)] > 0);
+    for (let y = shop.y; y < shop.bottom; y++)
+      for (let x = shop.x; x < shop.right; x++) assert.notEqual(w.enemies[y][x], "0");
+  }
+});
+test("beacon progress pauses outside the zone and summons Bloom after the horde", () => {
+  const c = new Campaign();
+  c.wave = 2;
+  c.spawned = c.inWave = c.quota;
+  const beacon = c.mission;
+  Object.assign(c.graham, beacon);
+  tick(c, Math.round(3 / MOVEMENT_STEP));
+  const held = c.hold;
+  assert.ok(held > 2.9);
+  Object.assign(c.graham, { x: 12.5, y: 29.5 });
+  tick(c, 60);
+  assert.equal(c.hold, held);
+  assert.equal(c.stage, "horde");
+  Object.assign(c.graham, beacon);
+  tick(c, Math.ceil(3 / MOVEMENT_STEP) + 2);
+  assert.equal(c.stage, "boss");
+  assert.ok(c.zombies.get("zombie-bloom").elite);
 });

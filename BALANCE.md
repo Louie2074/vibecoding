@@ -8,12 +8,12 @@ discovery, distraction, kiting or the time spent choosing an upgrade.
 
 ## Standard campaign, seed 42
 
-| Route | Initial result | Final result | Seconds | Damage received | Score |
-| --- | --- | --- | ---: | ---: | ---: |
-| Pistol | Down at 104s | Extracted | 111 | 71 | 548 |
-| Blood Shop shotgun | Down at 81s | Extracted | 117 | 50 | 569 |
-| Rifle | Extracted with 28 HP | Extracted with 97 HP | 108 | 38 | 591 |
-| Ben, locker, relay | Down at 44s | Extracted | 109 | 46 | 739 |
+| Three-map route | Result | Seconds | Damage received | Score |
+| --- | --- | ---: | ---: | ---: |
+| Pistol | Extracted with 77 HP | 124 | 123 | 671 |
+| Blood Shop shotgun | Extracted with 50 HP | 153 | 190 | 642 |
+| Rifle | Extracted with 92 HP | 112 | 43 | 706 |
+| Side objective detour | Extracted with 77 HP | 124 | 93 | 752 |
 
 The first pass exhausted shotgun shells and punished staying still during
 simultaneous attacks. We increased per-pellet damage from 0.62 to 0.82, gave

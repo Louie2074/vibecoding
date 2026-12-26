@@ -21,11 +21,17 @@ Enemies and hostile shots cannot enter. You cannot shoot or shove inside.
 | --- | --- | --- |
 | 1 · West Gate | Ben gives armor | Revolver, Machine Pistol, SMG, Sawed-Off, Shotgun, Carbine, Rifle |
 | 2 · South Market | Doug heals injuries | Flechette, Marksman, Hurricane, Lightsaber |
-| 3 · Midtown | Louis gives flight | LMG, Railgun, Laser, Shredder |
+| 3 · Citadel | Louis gives flight | LMG, Railgun, Laser, Shredder |
 
-Each level starts in a different district of the same city. Clear the horde and
-choose a perk to travel. Uncollected blood points are banked before departure.
-In Midtown, defeat the boss and reach Meghan to bring Aiden and the van into play.
+Clear each map’s horde and complete its objective to challenge the boss.
+
+- West Gate — Restart the street breaker, then sidestep the Warden’s rush and jump its slam.
+- South Market — Hold the beacon among the stalls for six seconds. Step out to dodge and resume where you left off. Bloom fires wider acid volleys at half health.
+- Citadel — Break the fortress siege and defeat Epstein. Reach Meghan, then meet Aiden at the van.
+
+Choose a perk after each of the first two bosses to travel. Your weapons, upgrades
+and BP carry over. Uncollected blood is banked before departure. Look for the
+green $ on each map for the same protected shop and prices.
 
 The highest Campaign shop tier stays unlocked in this browser. You still buy
 weapons with blood points on each run. Survival and Daily use the same unlock
