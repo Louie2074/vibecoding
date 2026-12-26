@@ -1161,12 +1161,12 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
   .island-still #film-line {font-size: 14px;max-width: 65ch}
 }
 
-.paul-shot {
+.island-portrait {
   position:absolute; inset:0; overflow:hidden;
   background:radial-gradient(circle at 22% 53%, #fff6b4 0 5%,transparent 5.2%),
     linear-gradient(#152348,#d45849 38%,#ffae53 60%,#237a81 60%,#092332 84%);
 }
-.paul-shot svg {position:absolute;left:50%;transform:translateX(-50%);top:6%;height:94%}
-.paul-shot::after {content:"";position:absolute;inset:0;background:linear-gradient(#090c18aa,transparent 15% 59%,#06090cef 84%)}
-@media (orientation:portrait){.paul-shot svg {height:min(90vw,70%);top:17%;mask-image:linear-gradient(black 82%,transparent)}}
-@media (max-height:420px){.paul-shot svg {height:83%}}
+.island-portrait svg {position:absolute;left:50%;transform:translateX(-50%);top:6%;height:94%}
+.island-portrait::after {content:"";position:absolute;inset:0;background:linear-gradient(#090c18aa,transparent 15% 59%,#06090cef 84%)}
+@media (orientation:portrait){.island-portrait svg {height:min(90vw,70%);top:17%;mask-image:linear-gradient(black 82%,transparent)}}
+@media (max-height:420px){.island-portrait svg {height:83%}}

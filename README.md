@@ -253,4 +253,4 @@ Agent build notes are in [AGENTS.md](AGENTS.md). After finishing a change,
 agents commit on `main` and push straight to `origin/main`. Vercel serves the
 static build from `frontend/dist`.
 
-Paul’s animated close-up follows the voice clock or the caption timer when muted. Reduced motion uses the still throughout. The reply uses an original static illustration based on the [2006 Florida public record photograph](https://commons.wikimedia.org/wiki/File:Jeffrey_Epstein_2006_mug_shot_(3x4_close_cropped).jpg). Paul is a fictional character.
+Both animated close-ups follow the voice clock or the caption timer when muted. Reduced motion uses the still throughout. The still is an original illustration based on the [2006 Florida public record photograph](https://commons.wikimedia.org/wiki/File:Jeffrey_Epstein_2006_mug_shot_(3x4_close_cropped).jpg). Paul is a fictional character.

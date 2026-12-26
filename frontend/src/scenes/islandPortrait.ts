@@ -1,5 +1,5 @@
 // Seconds into paul.mp3, jaw opening and lip width. Close on the P in Paul and trap.
-const keys = [
+const paulKeys = [
   [0, 0, 1],
   [0.15, 0.1, 0.7],
   [0.26, 0.73, 0.9],
@@ -35,11 +35,63 @@ const keys = [
 ];
 for (let i = 0; i < 11; i++) {
   const t = 5.4 + i * 0.25;
-  keys.push([t, 1 - i * 0.058, 1], [t + 0.14, 0.15, 1]);
+  paulKeys.push([t, 1 - i * 0.058, 1], [t + 0.14, 0.15, 1]);
 }
-keys.push([8, 0.16, 1]);
+paulKeys.push([8, 0.16, 1]);
 
-export function expression(time: number) {
+// host.mp3 uses a much slower final chuckle than Paul's clip.
+const hostKeys = [
+  [0, 0, 1],
+  [0.15, 0, 0.9],
+  [0.23, 0.61, 0.96],
+  [0.39, 0.25, 1],
+  [0.47, 0.07, 0.9],
+  [0.56, 0.34, 1],
+  [0.66, 0.05, 0.8],
+  [0.81, 0.45, 0.57],
+  [0.94, 0.04, 0.83],
+  [1.1, 0.58, 1],
+  [1.25, 0, 0.69],
+  [1.44, 0.71, 0.56],
+  [1.61, 0.35, 0.59],
+  [1.74, 0, 1],
+  [1.96, 0, 0.8],
+  [2.06, 0.52, 0.95],
+  [2.24, 0.08, 1],
+  [2.43, 0.85, 0.59],
+  [2.65, 0.09, 0.75],
+  [2.85, 0.65, 0.98],
+  [3.06, 0, 0.8],
+  [3.24, 0, 0.83],
+  [3.36, 0.42, 0.7],
+  [3.46, 0.23, 0.44],
+  [3.56, 0.72, 0.95],
+  [3.78, 0.39, 1],
+  [3.89, 0.07, 0.94],
+  [4.04, 0.62, 0.98],
+  [4.18, 0.36, 0.74],
+  [4.29, 0.06, 0.95],
+  [4.44, 0.12, 0.86],
+  [4.59, 1, 0.74],
+  [4.77, 0.88, 0.72],
+  [4.86, 0, 0.76],
+];
+for (const [beat, peak] of [
+  [4.98, 0.72],
+  [5.24, 1],
+  [5.48, 0.94],
+  [5.69, 0.89],
+  [5.91, 0.81],
+  [6.14, 0.77],
+  [6.39, 0.7],
+  [6.69, 0.63],
+]) {
+  hostKeys.push([beat, peak, 1], [beat + 0.115, 0.13, 1]);
+}
+hostKeys.push([7.06, 0.56, 1], [7.28, 0.46, 1], [7.56, 0.12, 1], [8, 0.1, 1]);
+
+export function expression(time: number, host = false) {
+  const keys = host ? hostKeys : paulKeys;
   const i = keys.findIndex((k) => k[0] >= time);
   if (i <= 0) return { jaw: 0, width: 1 };
   const [a, j, w] = keys[i - 1],
@@ -48,29 +100,45 @@ export function expression(time: number) {
   return { jaw: j + (k - j) * f, width: w + (v - w) * f };
 }
 
-export function paulPortrait(root: HTMLElement) {
+export function islandPortrait(root: HTMLElement, host: boolean) {
   const layer = document.createElement("div");
-  layer.className = "paul-shot";
+  layer.className = "island-portrait";
   layer.innerHTML = `<svg viewBox="0 0 480 400" aria-hidden="true" stroke="#291528" stroke-width="4" stroke-linejoin="round">
  <defs>
  <linearGradient id="skin"><stop stop-color="#ffca79"/><stop offset=".55" stop-color="#ee8753"/><stop offset="1" stop-color="#923849"/></linearGradient>
  <pattern id="flowers" width="58" height="55" patternUnits="userSpaceOnUse"><rect width="58" height="55" fill="#aa2431"/><path fill="#ffb04d" stroke="none" d="M28 28Q-5 7 23 20Q35 -11 34 21Q69 17 38 31Q45 61 28 36Q-2 48 28 28"/></pattern>
  </defs>
- <g id="body-paul">
- <path fill="url(#flowers)" d="M25 427L55 312Q67 279 183 261L294 261Q415 275 429 316L465 427Z"/>
+ <g id="torso">
+ ${
+   host
+     ? `<path fill="#17253c" d="M21 427L47 324Q58 279 155 264L141 222Q233 208 330 222L322 262Q428 283 436 330L464 427Z"/>
+ <path fill="#b85840" d="M180 211L186 272L240 338L300 267L301 216Z"/>
+ <path fill="#314563" d="M142 225L180 218L190 267L240 338L153 265ZM330 222L301 213L293 267L240 338L322 262Z"/>
+ <path stroke="#d2ae78" d="M240 338V413M235 342V359H245V342Z"/>
+ <path stroke="#eb4d36" fill="none" d="M353 359L335 331L353 307L371 331ZM353 311V346L345 338"/>`
+     : ` <path fill="url(#flowers)" d="M25 427L55 312Q67 279 183 261L294 261Q415 275 429 316L465 427Z"/>
  <path fill="#bc5140" d="M189 213L176 276L246 365L306 272L285 210Z"/>
  <path fill="#e33a31" d="M184 236L129 259L148 322L185 302L245 365ZM294 236L352 259L333 322L296 302L245 365Z"/>
- <g id="paul-head">
+`
+ }
+ <g id="portrait-head">
  <path fill="#ef945a" d="M165 160Q110 120 144 193L178 206M311 157Q365 126 334 191L303 208"/>
  <path id="jaw" fill="url(#skin)"/>
- <path fill="#472034" d="M158 172Q111 143 129 104L105 111Q113 68 160 62Q129 60 124 34Q172 55 212 27Q267 -6 295 47Q354 31 350 90L369 76Q363 118 327 158L319 125Q311 74 279 88Q237 121 174 95Z"/>
+ ${
+   host
+     ? `<path fill="#8996a4" d="M155 162Q123 94 170 57Q214 21 271 36Q340 50 327 149L315 157L302 95Q288 59 260 74Q235 86 198 79Q165 84 166 152Z"/>
+ <path stroke="none" fill="#e3e1da" d="M154 108Q153 53 233 43L201 59Q238 43 271 47Q245 49 220 68L236 55Q170 65 154 108M294 57Q323 73 321 130L311 96L315 102Z"/>
+ <path stroke="#b46249" fill="none" stroke-width="2" d="M193 108Q234 99 274 109M208 117Q239 111 263 117M174 170L203 180M301 170L276 181M193 194Q174 206 193 227M282 188Q306 200 292 225"/>`
+     : ` <path fill="#472034" d="M158 172Q111 143 129 104L105 111Q113 68 160 62Q129 60 124 34Q172 55 212 27Q267 -6 295 47Q354 31 350 90L369 76Q363 118 327 158L319 125Q311 74 279 88Q237 121 174 95Z"/>
  <path fill="#a54723" stroke="none" d="M139 86Q220 60 254 32Q252 69 139 86M298 55Q338 46 338 99Q318 60 298 55"/>
  <path fill="#ffb650" stroke="none" d="M147 66Q199 61 239 27Q222 56 147 66"/>
+`
+ }
  <g id="eyes">${[1, -1]
    .map(
      (d) => `<g transform="translate(240 0) scale(${d} 1)">
  <path fill="#ffefce" d="M-68 148Q-46 143 -14 166Q-57 185 -68 148Z"/>
- <circle cx="-40" cy="161" r="9" fill="#4a3631"/><circle cx="-37" cy="158" r="3" stroke="none" fill="white"/>
+ <circle cx="-40" cy="161" r="9" fill="${host ? "#5493ac" : "#4a3631"}"/><circle cx="-37" cy="158" r="3" stroke="none" fill="white"/>
  <path fill="#42202a" d="M-73 137Q-59 113 -12 151L-7 160Q-54 133 -73 137Z"/>
  </g>`,
    )
@@ -81,8 +149,8 @@ export function paulPortrait(root: HTMLElement) {
  </g></g></svg>`;
   root.prepend(layer);
   const part = (id: string) => layer.querySelector("#" + id)!;
-  const head = part("paul-head"),
-    body = part("body-paul"),
+  const head = part("portrait-head"),
+    body = part("torso"),
     eyes = part("eyes"),
     jaw = part("jaw"),
     grin = part("grin"),
@@ -92,11 +160,13 @@ export function paulPortrait(root: HTMLElement) {
   return {
     remove: () => layer.remove(),
     update(t: number) {
-      const { jaw: j, width: w } = expression(t);
-      const laugh = t > 5.25 ? j : 0;
+      const { jaw: j, width: w } = expression(t, host);
+      const laugh = t > (host ? 4.88 : 5.25) ? j : 0;
       const blink = Math.min(
         1,
-        ...[0.94, 2.84, 5.2, 7.1].map((at) => Math.abs(t - at) * 12),
+        ...(host ? [1.82, 3.14, 4.32, 5.63, 6.9] : [0.94, 2.84, 5.2, 7.1]).map(
+          (at) => Math.abs(t - at) * 12,
+        ),
       );
       body.setAttribute(
         "transform",
@@ -104,7 +174,7 @@ export function paulPortrait(root: HTMLElement) {
       );
       head.setAttribute(
         "transform",
-        `rotate(${5 * Math.sin(t * 2) - 6 * laugh} 240 226) translate(0 ${4 * j - 11 * laugh})`,
+        `rotate(${host ? -9 + 4 * Math.sin(2.5 * t) + 8 * laugh : 5 * Math.sin(t * 2) - 6 * laugh} 240 226) translate(0 ${4 * j - 11 * laugh})`,
       );
       eyes.setAttribute(
         "transform",
@@ -116,7 +186,7 @@ export function paulPortrait(root: HTMLElement) {
       );
       grin.setAttribute(
         "transform",
-        `translate(240 0) scale(${w} 1) translate(-240 0)`,
+        `translate(240 0) scale(${host ? w * 0.84 : w} 1) translate(-240 0)`,
       );
       const top = "M182 199Q240 224 298 199";
       lips.setAttribute("d", top + `Q240 ${226 + 82 * j} 182 199Z`);

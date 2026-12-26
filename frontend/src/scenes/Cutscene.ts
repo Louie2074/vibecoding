@@ -1,15 +1,16 @@
-import { paulPortrait } from "./paul";
+import { islandPortrait } from "./islandPortrait";
 import { Color, Entity } from "playcanvas";
 import { groundedY, type CharacterId } from "../game/actors";
 import type { InfectedModels } from "../game/infected";
-import { frame, type Sequence, type Shot } from "./story";
+import { duration, frame, type Sequence, type Shot } from "./story";
 
 const element = (id: string) => document.getElementById(id)!;
 
 export class Cutscene {
   private readonly fill = new Entity("portrait light");
   private elapsed = 0;
-  private portrait?: ReturnType<typeof paulPortrait>;
+  private shotStart = 0;
+  private portrait?: ReturnType<typeof islandPortrait>;
   private hold = 0;
   private lastFrame = performance.now();
   private pulsed = false;
@@ -65,6 +66,7 @@ export class Cutscene {
     const pose = frame(this.scene, this.elapsed, this.reduced, aspect);
     // Let a slightly late recording finish without blocking on unavailable audio.
     if (speaking && pose?.shot !== this.current && this.hold < 1.5 && !document.hidden) {
+      this.portrait?.update(voiceTime ?? this.elapsed - this.shotStart);
       this.elapsed -= seconds;
       this.hold += seconds;
       return true;
@@ -73,7 +75,11 @@ export class Cutscene {
     const { shot, position, drive } = pose;
     if (shot !== this.current) {
       this.portrait?.remove();
-      this.portrait = this.scene.chapter === 0 && shot === this.scene.shots[0] && !this.reduced ? paulPortrait(this.overlay) : undefined;
+      if (this.current) this.shotStart += duration(this.current);
+      this.portrait = this.scene.chapter === 0 && !this.reduced
+        ? islandPortrait(this.overlay, shot === this.scene.shots[1])
+        : undefined;
+      voiceTime = 0;
       for (const actor of this.cast) actor.destroy();
       this.cast = (shot.cast ?? []).map(([id, x, z, tx, tz]) => {
         const actor = this.actor(id);
@@ -98,7 +104,7 @@ export class Cutscene {
       this.hold = 0;
       this.current = shot;
     }
-    this.portrait?.update(voiceTime ?? this.elapsed);
+    this.portrait?.update(voiceTime ?? (this.elapsed - this.shotStart));
     // The entire street responds to one pulse, independent of live combat and its RNG.
     if (shot.infected) {
       const turn = pose.turn * pose.turn * (3 - 2 * pose.turn);

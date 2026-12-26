@@ -39,7 +39,7 @@ test("both voiced trap reveal shots have room for their full eight-second clips"
   assert.equal(frame(islandIntro, 16.3, false), undefined);
 });
 
-import { expression } from "../src/scenes/paul.ts";
+import { expression } from "../src/scenes/islandPortrait.ts";
 test("Paul closes his lips at the pause and hits each recorded laugh", () => {
   assert.equal(expression(1.9).jaw, 0);
   assert.ok(expression(1.4).width < 0.6);
@@ -84,4 +84,12 @@ test("the island director fills a larger crowd and backfills defeated enemies", 
   c.zombies.delete(c.zombies.keys().next().value);
   c.director();
   assert.equal(c.zombies.size, 22);
+});
+
+test("the island host pauses between phrases and laughs on his own recording beats", () => {
+  for (const pause of [1.8, 3.12, 4.86]) assert.equal(expression(pause, true).jaw, 0);
+  for (const beat of [4.98, 5.24, 5.48, 5.69, 5.91, 6.14, 6.39, 6.69]) {
+    assert.ok(expression(beat, true).jaw > expression(beat + 0.115, true).jaw);
+  }
+  assert.ok(expression(7.28, true).jaw > expression(7.56, true).jaw);
 });
