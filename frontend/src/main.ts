@@ -1,3 +1,4 @@
+import { customArm } from "./game/armory";
 import { profile, record, save } from "./profile";
 import { el, options as buildOptions } from "./options";
 import { perks } from "./kit";
@@ -681,7 +682,8 @@ class Game {
       this.jumpRequested = false;
       this.stepTime -= MOVEMENT_STEP;
     }
-    for (const cue of this.campaign.events.splice(0)) this.audio.cue(cue);
+    for (const cue of this.campaign.events.splice(0))
+      if (cue !== "reload" || !customArm(this.campaign.graham.weaponType)) this.audio.cue(cue);
     this.recoil = Math.max(0, this.recoil - delta * 0.16);
     this.camera.camera!.fov = cfg.fov * (this.aim ? 0.77 : 1);
     if (!enemies && this.campaign.zombies.size) this.audio.effect("growl");
@@ -875,7 +877,11 @@ class Game {
     this.viewmodel.setBeam(beaming);
     this.audio.beam(beaming);
     const kick = this.campaign.graham.health > 0 ? this.shotFlash / 0.09 : 0;
-    this.viewmodel.kick(blade || cfg.reduced ? 0 : kick);
+    const kit = this.campaign.kit;
+    const progress = kit.reloadTime ? 1 - kit.reloadTime / kit.duration : 0;
+    this.audio.reloadMotion(this.campaign.graham.weaponType, progress);
+    const custom = this.viewmodel.animateArm(progress, kick, this.camera.camera!.aspectRatio, cfg.reduced);
+    this.viewmodel.kick(custom || blade || cfg.reduced ? 0 : kick);
     this.flash.hidden =
       cfg.reduced ||
       this.shotFlash <= 0 ||
@@ -1051,7 +1057,7 @@ const camera = new Entity("camera");
 camera.addComponent("camera", {
   clearColor: new Color(0.55, 0.7, 0.84),
   fov: 68,
-  nearClip: 0.08,
+  nearClip: 0.024,
   farClip: 140,
 });
 app.root.addChild(camera);

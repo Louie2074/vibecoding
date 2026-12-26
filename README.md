@@ -128,6 +128,17 @@ npm run build
 
 `npm run build` writes the static site to `frontend/dist`.
 
+## First-person weapon effects
+
+The ten specialty weapons use PlayCanvas geometry built on first equip in
+`frontend/src/game/customArms.ts`. Their recoil and reload poses live in
+`frontend/src/game/armory.ts`. Animation progress comes from the kit's
+reload timer so Fast Hands, weapon changes and pauses stay synchronized.
+
+`frontend/src/scenes/armSounds.ts` synthesizes a shot and three mechanical
+sounds for each of these weapons. Web Audio caches the buffers on first use.
+The original pistol, SMG, rifle and shotgun still use recorded gun sounds.
+
 ## Project layout
 
 - `frontend/src/Campaign.ts` runs the mission simulation.

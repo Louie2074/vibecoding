@@ -1,4 +1,5 @@
-import { weaponStats } from "../../../shared/weapons";
+import { customArm, type ArmId } from "../game/armory";
+import { synthesize, reloadStage } from "./armSounds";
 import { Entity, type AppBase, type Asset } from "playcanvas";
 import { shouldResumeAudio } from "../audioUnlock";
 import { loadAsset } from "../game/assets";
@@ -82,7 +83,17 @@ export class WeaponAudio {
     this.source.addComponent("sound", { positional: false });
     this.app.root.addChild(this.source);
     document.addEventListener("visibilitychange", () => this.syncMusic(), { signal });
-    for (const name of ["streets", "ignite", "slash", "strike", "hum", "growl", "radio", "impact", "laser"] as const) {
+    for (const name of [
+      "streets",
+      "ignite",
+      "slash",
+      "strike",
+      "hum",
+      "growl",
+      "radio",
+      "impact",
+      "laser",
+    ] as const) {
       void loadAsset(app, `${import.meta.env.BASE_URL}audio/${name}.mp3`, "audio")
         .then((asset) => {
           if (signal.aborted) return;
@@ -176,6 +187,7 @@ export class WeaponAudio {
     } else if (!laser.isPlaying) laser.play();
   }
   private syncMusic() {
+    if (this.armBus) this.armBus.gain.value = this.muted || this.paused || document.hidden ? 0 : this.effectsGain;
     this.syncHum();
     this.syncBeam();
     const track = this.source.sound?.slot("streets");
@@ -197,9 +209,41 @@ export class WeaponAudio {
     slot.play();
   }
 
+  private armBus?: GainNode;
+  private buffers = new Map<string, AudioBuffer>();
+  private lastArm = "";
+  private stage = 0;
+  reloadMotion(id: string, p: number) {
+    if (this.lastArm !== id || !p) this.stage = 0;
+    this.lastArm = id;
+    if (!customArm(id)) return;
+    const next = reloadStage(id, p);
+    if (next > this.stage) this.armSound(id, next);
+    this.stage = next;
+  }
+  private armSound(id: ArmId, stage: number) {
+    const ctx = this.app.soundManager?.context;
+    if (!ctx || this.muted || this.paused || !this.effectsGain || document.hidden) return;
+    const key = id + stage;
+    let clip = this.buffers.get(key);
+    if (!clip) {
+      const data = synthesize(id, stage, ctx.sampleRate);
+      clip = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      clip.getChannelData(0).set(data);
+      this.buffers.set(key, clip);
+    }
+    if (!this.armBus) {
+      this.armBus = ctx.createGain();
+      this.armBus.gain.value = this.effectsGain;
+      this.armBus.connect(ctx.destination);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = clip;
+    source.connect(this.armBus);
+    source.start();
+  }
   playShot(type?: string) {
-    const stats = weaponStats(type);
-    type = stats.model;
+    if (type && customArm(type)) return this.armSound(type, 0);
     const weapon = type && Object.hasOwn(GAIN, type) ? (type as keyof typeof GAIN) : "pistol";
     const asset = this.assets.get(weapon);
     if (this.muted || !asset || !this.source.sound) return;
@@ -207,11 +251,13 @@ export class WeaponAudio {
       this.source.sound.addSlot(weapon, { asset: asset.id, volume: GAIN[weapon], overlap: true });
     }
     this.source.sound.slot(weapon)!.volume = GAIN[weapon] * this.effectsGain;
-    this.source.sound.slot(weapon)!.pitch = stats.pitch;
+
     this.source.sound.play(weapon);
   }
 
   destroy() {
+    this.armBus?.disconnect();
+    this.buffers.clear();
     this.abort.abort();
   }
 
