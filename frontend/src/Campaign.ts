@@ -39,7 +39,15 @@ type Zombie = Point & {
   extra?: boolean;
   rest?: number;
   flinch?: number;
-  action?: { swipe?: boolean; duration: number; at: number; dx: number; dy: number; distance: number };
+  action?: {
+    released?: boolean;
+    swipe?: boolean;
+    duration: number;
+    at: number;
+    dx: number;
+    dy: number;
+    distance: number;
+  };
   nextAttackAt: number;
 };
 type Projectile = Point & { acid?: boolean; left?: number; dx: number; dy: number };
@@ -98,8 +106,26 @@ export class Campaign {
   private route?: { cell: number; distances: Int16Array };
 
   readonly kit = new Kit(this.graham);
-  readonly events: ("step" | "land" | "reload" | "danger" | "reward" | "shove" | "counter" | "miss" | "swipe")[] =
-    [];
+  readonly events: (
+    | "warden-entry"
+    | "warden-wind"
+    | "warden-smash"
+    | "warden-rush"
+    | "warden-fall"
+    | "bloom-entry"
+    | "bloom-wind"
+    | "bloom-spit"
+    | "bloom-fall"
+    | "step"
+    | "land"
+    | "reload"
+    | "danger"
+    | "reward"
+    | "shove"
+    | "counter"
+    | "miss"
+    | "swipe"
+  )[] = [];
   readonly pools: (Point & { until: number })[] = [];
   readonly stats = { shots: 0, hits: 0, damage: 0, best: 0, heads: 0, base: 0, skill: 0, side: 0, finish: 0 };
   wave = 1;
@@ -227,11 +253,11 @@ export class Campaign {
   reload() {
     if (!this.frozen && this.kit.reload()) this.events.push("reload");
   }
-  private alert(message: string, seconds = 1) {
+  private alert(message: string, seconds = 1, cue: "danger" | "warden-wind" | "bloom-wind" = "danger") {
     if (this.warningUntil > this.elapsed && message.endsWith("GATE")) return;
     this.warning = message;
     this.warningUntil = this.elapsed + seconds;
-    this.events.push("danger");
+    this.events.push(cue);
   }
   private pushAt = 0;
   private swipeAt = 0;
@@ -344,7 +370,8 @@ export class Campaign {
       health: elite ? this.guardian.health : kind === "boss" ? EPSTEIN.health : monsters[kind].hp,
       nextAttackAt: this.elapsed + 1,
     });
-    if (hasLineOfSight(point, this.graham, this.world.grid)) this.alert(kind.toUpperCase() + " AT THE GATE");
+    if ((!elite || kind === "boss") && hasLineOfSight(point, this.graham, this.world.grid))
+      this.alert(kind.toUpperCase() + " AT THE GATE");
   }
   private nextWave() {
     this.lastKill = -10;
@@ -413,6 +440,10 @@ export class Campaign {
     if (z.action) {
       const a = z.action;
       if (t < a.at) return true;
+      if (z.elite && kind !== "boss" && !a.released) {
+        a.released = true;
+        this.events.push(kind === "spitter" ? "bloom-spit" : rush && !a.swipe ? "warden-rush" : "warden-smash");
+      }
       if (a.swipe) {
         const facing = (this.graham.x - z.x) * a.dx + (this.graham.y - z.y) * a.dy;
         if (visible && !this.airborne() && d < 1.38 && (d < 0.12 || facing > d * 0.45))
@@ -484,6 +515,8 @@ export class Campaign {
           : charge
             ? "CHARGE · SIDESTEP"
             : "RUSH · SIDESTEP",
+      1,
+      z.elite && kind !== "boss" ? (kind === "spitter" ? "bloom-wind" : "warden-wind") : "danger",
     );
     return true;
   }
@@ -564,7 +597,7 @@ export class Campaign {
             distance: d,
           };
           this.swipeAt = this.elapsed + 0.34;
-          this.events.push("swipe");
+          this.events.push(zombie.elite && !boss ? (kind === "brute" ? "warden-wind" : "bloom-wind") : "swipe");
         }
         continue;
       }
@@ -747,6 +780,7 @@ export class Campaign {
       this.previous = name;
       this.lastKill = this.elapsed;
       if (z.elite && id !== EPSTEIN.id) {
+        this.events.push(z.kind === "brute" ? "warden-fall" : "bloom-fall");
         this.nextWave();
         break;
       }
@@ -1076,6 +1110,7 @@ export class Campaign {
     this.kit.armor = Math.max(this.kit.armor, this.difficulty === "Nightmare" ? 10 : 25);
     const guardian = this.guardian;
     this.spawn(guardian.kind, false, true);
+    if (guardian.kind !== "boss") this.events.push(guardian.kind === "brute" ? "warden-entry" : "bloom-entry");
     if (guardian.id !== EPSTEIN.id) this.dispatch = guardian.name + " · " + guardian.hint;
 
     if (this.endless) this.dispatch = "Elite wave · dodge the shots, punish the charge.";

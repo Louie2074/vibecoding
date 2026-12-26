@@ -30,11 +30,11 @@
           </div>
           <div class="hud-panel hud-health">
             <p data-fighter>GRAHAM</p>
-            <p data-health>100 HP</p>
-            <span class="hud-bar"><span data-health-bar></span></span>
+            <p data-health>100 HP</p><span id="armor"></span>
+            <span class="hud-bar"><span data-health-bar></span></span><span class="stamina" aria-label="Stamina"><i></i></span>
           </div>
           <div class="hud-panel hud-weapon" data-weapon-panel>
-            <p>EQUIPPED</p>
+            <div id="readout"></div>
             <p data-weapon>PISTOL</p>
             <p data-holstered>HOLSTER  EMPTY</p>
             <p data-score></p>
@@ -44,7 +44,7 @@
             <span class="hud-bar"><span data-boss-bar></span></span>
           </div>
           <div class="hud-prompt" role="status" hidden><kbd id="action-key"></kbd><span data-prompt></span></div>
-          <div id="readout"></div>
+
           <div id="bearing" hidden></div><div id="notice"></div>
           <canvas id="minimap" hidden></canvas>
           <div id="muzzle-flash" hidden></div>
@@ -102,7 +102,7 @@
         <header><div><small>SAFEHOUSE / TIME PAUSED</small><h2 id="shop-title">Blood Shop</h2></div><strong id="balance"></strong></header>
         <p id="receipt" role="status"></p><p id="trade"></p>
         <div id="catalog"></div>
-        <button id="exit-shop" autofocus>Return to city</button>
+        <button id="exit-shop" autofocus>Resume mission</button>
       </dialog>
       <dialog id="upgrade">
         <p class="briefing-kicker" id="completion">STREET SECURED</p>

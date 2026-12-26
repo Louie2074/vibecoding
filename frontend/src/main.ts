@@ -1,3 +1,4 @@
+import { buildGuardian } from "./game/guardians";
 import { customArm } from "./game/armory";
 import { profile, record, save } from "./profile";
 import { el, options as buildOptions } from "./options";
@@ -94,6 +95,7 @@ class Game {
   private connected = false;
   private shotFlash = 0;
   private inBoss = false;
+  private guardianRig?: ReturnType<typeof buildGuardian>;
   private hitFlash = 0;
   private hurtFlash = 0;
   private lastHealth = 100;
@@ -101,6 +103,7 @@ class Game {
   private readonly people = new Map<string, Entity>();
   private readonly pickups = new Map<string, Entity>();
   private readonly bossShots: Entity[] = [];
+  private readonly acidShots: Entity[] = [];
   private readonly zombiePoses = new WeakMap<object, { x: number; y: number; angle: number }>();
   private readonly briefing = document.querySelector<HTMLDialogElement>("#briefing")!;
   private touchLayout = matchMedia("(pointer: coarse)").matches;
@@ -330,7 +333,13 @@ class Game {
       this.viewmodel.setBeam(false);
       this.saberDraw = 0;
       this.viewmodel.setVisible(false);
-      for (const entity of [...this.people.values(), ...this.pickups.values(), ...this.bossShots, ...this.orbs])
+      for (const entity of [
+        ...this.people.values(),
+        ...this.pickups.values(),
+        ...this.bossShots,
+        ...this.acidShots,
+        ...this.orbs,
+      ])
         entity.enabled = false;
       this.campaign = new Campaign();
       this.camera.camera!.fov = cfg.fov;
@@ -351,6 +360,8 @@ class Game {
     if (this.mode === "playing" || this.briefing.open) return;
     setDaylight(1);
     this.fallen.clear();
+    this.guardianRig = undefined;
+    this.inBoss = false;
     for (const [id, e] of this.people)
       if (id.startsWith("zombie-")) {
         e.destroy();
@@ -383,8 +394,6 @@ class Game {
     this.hurt.hidden = true;
     this.hud.start();
     this.updateHud();
-    document.querySelector(".hud-mission .hud-kicker")!.textContent =
-      this.campaign.mode.toUpperCase() + " / " + this.campaign.difficulty.toUpperCase();
     this.minimap.setVisible(true);
     this.viewmodel.setVisible(true);
     this.crosshair.hidden = false;
@@ -425,7 +434,8 @@ class Game {
     if (stage !== this.campaign.stage) {
       const boss = this.campaign.stage === "boss";
       this.audio.setMusic(boss ? "boss" : "playing");
-      this.audio.effect(boss ? "growl" : "radio", boss ? 0.7 : 1);
+      if (!boss || this.campaign.guardian.id === EPSTEIN.id)
+        this.audio.effect(boss ? "growl" : "radio", boss ? 0.7 : 1);
     }
     if (!blade && !laser) this.audio.playShot(shot.weaponType);
   }
@@ -714,17 +724,17 @@ class Game {
       this.jumpRequested = false;
       this.stepTime -= MOVEMENT_STEP;
     }
-    for (const cue of this.campaign.events.splice(0))
-      if (cue !== "reload" || !customArm(this.campaign.graham.weaponType)) this.audio.cue(cue);
     this.recoil = Math.max(0, this.recoil - delta * 0.16);
     this.camera.camera!.fov = cfg.fov * (this.aim ? 0.77 : 1);
-    if (!enemies && this.campaign.zombies.size) this.audio.effect("growl");
+    if (!enemies && this.campaign.zombies.size && this.campaign.stage !== "boss") this.audio.effect("growl");
     if (this.campaign.graham.health < this.lastHealth) {
       this.hurtFlash = cfg.reduced ? 0.09 : 0.32;
       this.audio.effect("impact", 0.65);
     }
     this.lastHealth = this.campaign.graham.health;
     if (this.pointerFiring || this.touch.firing) this.fire();
+    for (const cue of this.campaign.events.splice(0))
+      if (cue !== "reload" || !customArm(this.campaign.graham.weaponType)) this.audio.cue(cue);
     if (this.campaign.stage === "boss" && !this.inBoss) this.audio.setMusic("boss");
     this.inBoss = this.campaign.stage === "boss";
     if (this.campaign.offers.length) {
@@ -808,6 +818,12 @@ class Game {
     }
     for (const [id, entity] of this.people)
       if (id.startsWith("zombie-") && !this.campaign.zombies.has(id)) {
+        if (entity === this.guardianRig?.root) {
+          entity.destroy();
+          this.people.delete(id);
+          this.guardianRig = undefined;
+          continue;
+        }
         if (!this.fallen.has(id)) {
           this.fallen.set(id, this.campaign.clock + 1.2);
           if (entity.anim) {
@@ -824,6 +840,24 @@ class Game {
       const pose = smoothPose(this.zombiePoses.get(zombie), { x: zombie.x, y: zombie.y, angle: 0 }, delta);
       this.zombiePoses.set(zombie, pose);
       const boss = id === EPSTEIN.id;
+      if (zombie.elite && !boss) {
+        if (!this.guardianRig) {
+          this.guardianRig = buildGuardian(zombie.kind === "brute");
+          this.app.root.addChild(this.guardianRig.root);
+          this.people.set(id, this.guardianRig.root);
+        }
+        const { root, pose: animate } = this.guardianRig;
+        const shape = monsterSize(zombie.kind!, true);
+        root.setLocalScale(shape.width * (zombie.kind === "brute" ? 0.74 : 1.04), shape.height, shape.height);
+        root.setPosition(pose.x, 0, pose.y);
+        const a = zombie.action;
+        if (a) {
+          root.lookAt(pose.x + a.dx, 0, pose.y + a.dy);
+          root.rotate(0, 180, 0);
+        } else this.facePlayer(root);
+        animate(this.campaign.clock, a, zombie.health <= 12);
+        continue;
+      }
       const entity = this.person(
         id,
         boss
@@ -875,20 +909,20 @@ class Game {
       e.setLocalScale(0.15, 0.22, 0.15);
       e.setPosition(d.x, 0.65 + 0.09 * Math.sin(5 * (this.campaign.clock - d.born)), d.y);
     });
-    [...this.campaign.projectiles, ...this.campaign.pools].forEach((shot, index) => {
-      let entity = this.bossShots[index];
-      if (!entity) {
-        entity = createBossShot(this.app);
-        this.bossShots[index] = entity;
-      }
+    let fireCount = 0,
+      acidCount = 0;
+    for (const shot of [...this.campaign.projectiles, ...this.campaign.pools]) {
+      const pool = "until" in shot,
+        acid = pool || shot.acid;
+      const list = acid ? this.acidShots : this.bossShots;
+      const i = acid ? acidCount++ : fireCount++;
+      const entity = (list[i] ??= createBossShot(this.app, false, !!acid));
       entity.enabled = true;
-      const pool = "until" in shot;
       entity.setLocalScale(pool ? 2.3 : 0.42, pool ? 0.06 : 0.42, pool ? 2.3 : 0.42);
       entity.setPosition(shot.x, pool ? 0.06 : 1.15, shot.y);
-    });
-    for (let i = this.campaign.projectiles.length + this.campaign.pools.length; i < this.bossShots.length; i++) {
-      this.bossShots[i].enabled = false;
     }
+    for (let i = fireCount; i < this.bossShots.length; i++) this.bossShots[i].enabled = false;
+    for (let i = acidCount; i < this.acidShots.length; i++) this.acidShots[i].enabled = false;
   }
 
   private drawViewmodel(delta: number) {
@@ -960,23 +994,12 @@ class Game {
           ? gun.mag + "/" + (Number.isFinite(gun.reserve) ? gun.reserve : "∞")
           : "MELEE";
     const info = k.reloadTime ? "RELOAD " + Math.floor((1 - k.reloadTime / k.duration) * 100) + "%" : ammo;
-    const status =
-      info +
-      (c.shock ? " · ⚡" + c.shock : "") +
-      (c.boost ? " · BOOST " + c.boost : "") +
-      " · RUN " +
-      Math.round(25 * k.stamina) +
-      "%" +
-      (k.armor ? " · " + k.armor + " ARMOR" : "");
-    if (el("readout").textContent !== status) el("readout").textContent = status;
     const destination = stage === "rescue" ? MEGHAN : stage === "extract" ? ALLIES.aiden : c.mission;
     const bearing = destination
       ? Math.atan2(destination.y - graham.y, destination.x - graham.x) - graham.angle
       : 0;
     const waypoint = destination
-      ? ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][((Math.round((bearing * 4) / Math.PI) % 8) + 8) % 8] +
-        " " +
-        (c.mission ? c.mission.label : stage === "rescue" ? "Meghan" : "Van") +
+      ? (c.mission ? c.mission.label : stage === "rescue" ? "Meghan" : "Van") +
         " · " +
         Math.ceil(Math.hypot(destination.x - graham.x, destination.y - graham.y)) +
         " m"
@@ -1012,27 +1035,37 @@ class Game {
           c.room?.name ||
           (c.defending
             ? "RELAY · Stay close " + Math.ceil(6 - c.relay) + "s"
-            : !profile.tutorial && c.time < 7 && !action
+            : !boss && !profile.tutorial && c.time < 7 && !action
               ? "Earn BP · Shop at the green $"
-              : this.freeAim && !this.touchLayout
+              : this.freeAim && !this.touchLayout && !boss
                 ? "Free aim · Click to capture"
                 : "");
     if (c.time >= 7 && !profile.tutorial) {
       profile.tutorial = true;
       save();
     }
-    if (el("notice").textContent !== notice) el("notice").textContent = notice;
+    if (banner.textContent !== notice) banner.textContent = notice;
+    const navigating = !!waypoint && notice === waypoint;
+    banner.classList.toggle("navigating", navigating);
+    if (navigating) banner.style.setProperty("--heading", bearing + "rad");
     el("aim").classList.toggle("active", this.aim);
     el("run").classList.toggle("active", this.sprint);
     const objective = {
       horde: c.mission
-        ? (c.level === 1 ? "POWER BREAKER" : "HOLD " + Math.ceil(6 - c.hold) + "s") + " · " + c.left + " LEFT"
+        ? (c.level === 1 ? "Restart breaker" : "Hold beacon " + Math.ceil(6 - c.hold) + "s") +
+          " · " +
+          c.left +
+          " left"
         : c.mode === "Campaign"
-          ? "L" + c.level + " " + c.district.name.toUpperCase() + " · " + c.left + " LEFT"
+          ? "Clear the horde · " + c.left + " left"
           : `WAVE ${this.campaign.wave} / ${undeadRemaining} LEFT`,
       boss:
         guardian.id !== EPSTEIN.id
-          ? guardian.name + " · " + (c.level === 1 ? "DODGE / JUMP" : "AVOID ACID")
+          ? c.level === 1
+            ? "Sidestep rushes · Jump slams"
+            : boss && boss.health <= 12
+              ? "Wide volley · Keep moving"
+              : "Dodge the acid spray"
           : boss && boss.health <= 24
             ? "PHASE 2 · DODGE CHARGES"
             : "BOSS · DODGE SHOTS",
@@ -1053,8 +1086,15 @@ class Game {
     }
     this.hud.render({
       health: graham.health,
+      armor: k.armor,
+      stamina: Math.round(25 * k.stamina),
+      ammo: info + (c.shock ? " · ⚡" + c.shock : "") + (c.boost ? " · BOOST " + c.boost : ""),
+      sector:
+        c.mode !== "Campaign"
+          ? c.mode.toUpperCase() + "  /  " + c.difficulty.toUpperCase()
+          : "0" + c.level + "  /  " + c.district.name.toUpperCase(),
       alive,
-      fighter: "GRAHAM · " + c.bloodPoints + " BP",
+      fighter: c.bloodPoints + " BP",
       weapon: graham.weaponType,
       holstered:
         graham.weapons.length > 1 ? graham.weapons[(graham.equippedSlot + 1) % graham.weapons.length] : "",
@@ -1063,7 +1103,7 @@ class Game {
       kills: graham.kills,
       objective,
       dispatch,
-      boss: boss ? `${guardian.name} / ${Math.ceil(boss.health)} HP` : "",
+      boss: boss ? `${guardian.name}   ·   ${Math.ceil(boss.health)} HP` : "",
       bossRatio: (boss?.health ?? 0) / guardian.health,
       prompt: this.touchLayout ? "" : (action ?? ""),
     });

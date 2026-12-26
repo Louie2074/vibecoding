@@ -1,5 +1,9 @@
 type HudState = {
   health: number;
+  armor: number;
+  stamina: number;
+  sector: string;
+  ammo: string;
   alive: boolean;
   fighter: string;
   weapon: string;
@@ -128,13 +132,19 @@ export class CombatHud {
     )
       return;
     this.previous = state;
+    this.root.querySelector(".hud-mission .hud-kicker")!.textContent = state.sector;
+    this.root.querySelector("#armor")!.textContent = state.armor ? "+" + state.armor + " ARM" : "";
+    this.root.querySelector<HTMLElement>(".stamina i")!.style.width = state.stamina + "%";
+    this.root.querySelector("#readout")!.textContent = state.ammo;
+    this.root.dataset.battle = state.boss.split(" ")[0];
+
     this.root.querySelector("[data-health]")!.textContent = `${state.health} HP`;
     this.root.querySelector("[data-fighter]")!.textContent = state.fighter;
     this.root.querySelector("[data-weapon]")!.textContent = state.weapon.toUpperCase();
     this.root.querySelector("[data-holstered]")!.textContent = state.holstered
-      ? `HOLSTER  ${state.holstered.toUpperCase()}`
-      : "HOLSTER  EMPTY";
-    this.root.querySelector("[data-score]")!.textContent = `${state.points} PTS   /   ${state.kills} CLEARED`;
+      ? `↔  ${state.holstered.toUpperCase()}`
+      : "";
+    this.root.querySelector("[data-score]")!.textContent = `${state.points} PTS`;
     this.root.querySelector("[data-objective]")!.textContent = state.objective;
     this.root.querySelector("[data-dispatch]")!.textContent = state.dispatch;
     this.root.querySelector<HTMLElement>(".hud-prompt")!.hidden = !state.alive || !state.prompt;

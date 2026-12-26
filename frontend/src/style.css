@@ -624,7 +624,6 @@ body {
 }
 #loading,
 #tools,
-#readout,
 #notice {
   position: absolute;
   left: 50%;
@@ -730,7 +729,6 @@ dialog:not(#briefing) button {
   display: block;
   color: #badcca;
 }
-#readout,
 #notice {
   font: 700 13px monospace;
   white-space: nowrap;
@@ -739,9 +737,7 @@ dialog:not(#briefing) button {
   border-radius: 4px;
   padding: 5px 9px;
 }
-#readout {
-  bottom: 65px;
-}
+
 #notice {
   top: 32%;
 }
@@ -767,9 +763,7 @@ dialog:not(#briefing) button {
   padding: 4px 7px;
   font-size: 12px;
 }
-.touch-mode #readout {
-  bottom: 58px;
-}
+
 .touch-mode #notice {
   font-size: 11px;
 }
@@ -780,9 +774,7 @@ dialog:not(#briefing) button {
     justify-content: center;
     padding: 5px;
   }
-  .touch-mode #readout {
-    bottom: 5px;
-  }
+
   .touch-mode #sound-toggle {
     position: absolute;
     right: 8px;
@@ -812,6 +804,7 @@ dialog:not(#briefing) button {
   }
   #menu-home [data-page="mission"] {
     grid-row: 2;
+    align-self: center;
   }
   #menu-home [data-page="controls"] {
     grid-row: 3;
@@ -973,9 +966,7 @@ dialog button:focus-visible {
     padding: 3px 5px;
     min-height: 38px;
   }
-  .touch-mode #readout {
-    bottom: 86px;
-  }
+
   .touch-mode #hud #notice {
     left: 61%;
     max-width: 24%;
@@ -1098,3 +1089,78 @@ dialog#shop[open] {display:flex;flex-direction:column;width:min(94vw,720px);max-
 #level-unlock {color:#80ebc4;text-transform:capitalize}
 #level-unlock:empty {display:none}
 @media(max-height:440px){dialog#upgrade {padding:10px 16px;max-height:96dvh}#upgrade h2,#upgrade p{margin:3px 0}#upgrade #offers button{padding:6px;min-height:36px}}
+
+/* Combat instruments */
+#hud {font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#hud :is(.hud-panel,.hud-mission,.hud-boss,#minimap,#notice) {
+  background:linear-gradient(115deg,#09151df7,#0e1c25db);
+  box-shadow:0 3px 14px #0003,inset 0 0 0 1px #d2f5ff26;
+  border-radius:8px;
+}
+#hud .hud-panel {
+  display:grid; grid-template-columns:1fr auto; align-content:center; align-items:center;
+  min-height:66px; padding:8px 12px; gap:3px 6px; border:0;
+}
+#hud .hud-health {border-left:3px solid #71e5c2}
+#hud .hud-weapon {border-left:3px solid #ffbc65}
+#hud :is([data-health],[data-weapon]) {grid-column:1; grid-row:1; font-size:18px; line-height:1.15}
+#hud [data-weapon] {font-size:14px;overflow-wrap:anywhere}
+#hud [data-fighter] {grid-column:2; grid-row:1;color:#ff94a3;font-size:13px}
+#armor {grid-column:2; grid-row:2 / 4; font-size:11px; color:#97d8ff}
+#hud .hud-health .hud-bar,.stamina {grid-column:1; margin:0; height:5px; border-radius:3px; overflow:hidden}
+.stamina {height:2px; background:#324350}
+.stamina i {display:block;height:100%;background:#e7eff4}
+#hud #readout {position:static; transform:none; grid-column:1/-1; grid-row:2;
+  background:none; padding:0;text-align:left; font:700 14px/1.15 system-ui; color:#ffd28b; white-space:normal}
+#hud [data-score] {grid-column:2;grid-row:1; font-size:10px; color:#99b3bd}
+#hud [data-holstered] {grid-column:2;grid-row:2;font-size:10px;letter-spacing:0}
+#hud .hud-weapon:has([data-holstered]:not(:empty)) #readout {grid-column:1}
+#hud .hud-radio {max-width:min(37vw,440px)!important; align-items:start}
+#hud .hud-radio p {font-size:13px;line-height:1.4;text-shadow:0 1px 3px black,0 0 6px black}
+#hud:not([data-battle=""]) .hud-radio,.hud-radio:has([data-dispatch]:empty) {display:none}
+#hud .hud-boss {--boss:#ff687e;color:var(--boss);letter-spacing:.11em; font-size:14px;padding:10px 14px}
+#hud[data-battle="WARDEN"] .hud-boss {--boss:#ffb450}
+#hud[data-battle="BLOOM"] .hud-boss {--boss:#b9f765}
+#hud .hud-boss .hud-bar {height:7px;border-radius:2px;overflow:hidden;
+ mask-image:repeating-linear-gradient(90deg,black 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
+#hud .hud-boss .hud-bar span {background:var(--boss);transition:width .12s}
+#hud #notice {font:750 14px/1.25 system-ui; padding:7px 13px}
+#hud #notice:empty {display:none}
+html:not(.touch-mode) #tools {align-items:center;gap:0;border-radius:8px;background:#09151de6}
+html:not(.touch-mode) #tools :is(#pause,#shortcuts) {background:none;border:0;font-size:12px}
+html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-width:2px}
+[data-phase="playing"] #sound-toggle {display:none}
+@media(max-width:930px){
+ #hud[data-touch="false"] .hud-mission {width:220px!important}
+ #hud[data-touch="false"] .hud-mission [data-objective] {font-size:12px}
+ #hud[data-touch="false"] .hud-boss {width:182px;left:54%}
+ html:not(.touch-mode) #shortcuts span:not(:first-child) {display:none}
+}
+#hud[data-touch="true"] .hud-panel {padding:6px;min-height:51px;gap:3px}
+#hud[data-touch="true"] :is([data-score],[data-holstered]) {display:none}
+#hud[data-touch="true"] [data-weapon] {font-size:12px;grid-column:1/-1}
+#hud[data-touch="true"] :is(#readout,[data-fighter],#armor) {font-size:10px}
+#hud[data-touch="true"] [data-health] {font-size:14px}
+#hud[data-touch="true"] .hud-boss {padding:6px 9px;font-size:11px}
+#hud[data-touch="true"] #notice {font-size:11px;padding:5px 8px}
+#hud[data-touch="true"] .hud-mission [data-objective] {font-size:12px}
+@media(orientation:portrait){
+ .touch-mode #hud .hud-panel {top:auto!important;bottom:10px!important}
+ .touch-mode #hud:has(.hud-boss:not([hidden])) #notice {top:105px;max-width:80%}
+}
+#briefing button, #briefing select, dialog:not(#briefing) button {border-radius:8px}
+#briefing #launch {font-weight:800;box-shadow:0 5px 24px #fa9a3026}
+@media(min-height:540px) and (min-width:700px){
+ #briefing #menu-home:not([hidden]) {width:min(460px,85vw);display:grid;grid-template-columns:1fr 1fr;gap:9px}
+ #menu-home :is(h1,.briefing-kicker,.selectors,#description,#launch) {grid-column:1/-1}
+ #briefing #menu-home h1 {margin:6px 0 18px}
+ #briefing #menu-home button {width:100%;margin:0;font-size:14px}
+ #briefing #menu-home #launch {font-size:18px;margin-block:4px;min-height:52px}
+ #menu-home .selectors {width:100%;max-width:none}
+}
+#hud[data-touch="false"]:not([data-battle=""]) #notice {top:78px}
+#notice.navigating::before {
+  content:"";display:inline-block;width:12px;height:14px;vertical-align:-1px;
+  margin-right:8px;transform:rotate(var(--heading));background:currentColor;
+  clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);
+}

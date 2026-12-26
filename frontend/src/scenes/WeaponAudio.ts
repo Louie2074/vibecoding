@@ -1,3 +1,4 @@
+import { guardianSound } from "./guardianSounds";
 import { customArm, type ArmId } from "../game/armory";
 import { synthesize, reloadStage } from "./armSounds";
 import { Entity, type AppBase, type Asset } from "playcanvas";
@@ -132,6 +133,13 @@ export class WeaponAudio {
     if (name === "reward") return this.effect("radio");
     const ctx = this.app.soundManager?.context;
     if (!ctx || !this.effectsGain || this.muted || this.paused || document.hidden) return;
+    if (name.startsWith("warden-") || name.startsWith("bloom-"))
+      return guardianSound(
+        ctx,
+        name,
+        name.endsWith("-fall") ? ctx.destination : this.effectBus(ctx),
+        name.endsWith("-fall") ? this.effectsGain : 1,
+      );
     const osc = ctx.createOscillator(),
       gain = ctx.createGain();
     const start = ctx.currentTime;
@@ -221,6 +229,14 @@ export class WeaponAudio {
     if (next > this.stage) this.armSound(id, next);
     this.stage = next;
   }
+  private effectBus(ctx: AudioContext) {
+    if (!this.armBus) {
+      this.armBus = ctx.createGain();
+      this.armBus.gain.value = this.effectsGain;
+      this.armBus.connect(ctx.destination);
+    }
+    return this.armBus;
+  }
   private armSound(id: ArmId, stage: number) {
     const ctx = this.app.soundManager?.context;
     if (!ctx || this.muted || this.paused || !this.effectsGain || document.hidden) return;
@@ -232,14 +248,9 @@ export class WeaponAudio {
       clip.getChannelData(0).set(data);
       this.buffers.set(key, clip);
     }
-    if (!this.armBus) {
-      this.armBus = ctx.createGain();
-      this.armBus.gain.value = this.effectsGain;
-      this.armBus.connect(ctx.destination);
-    }
     const source = ctx.createBufferSource();
     source.buffer = clip;
-    source.connect(this.armBus);
+    source.connect(this.effectBus(ctx));
     source.start();
   }
   playShot(type?: string) {

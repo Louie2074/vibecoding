@@ -110,3 +110,38 @@ test("beacon progress pauses outside the zone and summons Bloom after the horde"
   assert.equal(c.stage, "boss");
   assert.ok(c.zombies.get("zombie-bloom").elite);
 });
+
+for (const [wave, distance, cue, count] of [
+  [1, 1.6, "warden-smash", 0],
+  [1, 4, "warden-rush", 0],
+  [2, 4, "bloom-spit", 3],
+  [2, 4, "bloom-spit", 5],
+]) {
+  test(`${cue} telegraphs and releases once at ${distance} m (${count} projectiles)`, () => {
+    const c = new Campaign("Campaign", "Standard", 42);
+    c.wave = wave;
+    c.startBossFight();
+    const boss = c.zombies.get(c.guardian.id);
+    const name = cue.split("-")[0];
+    assert.ok(c.events.includes(name + "-entry"));
+    Object.assign(c.graham, { x: 8.5, y: wave === 1 ? 7.5 : 22.5 });
+    Object.assign(boss, { x: 8.5, y: c.graham.y + distance, nextAttackAt: 0 });
+    if (count === 5) boss.health = 12;
+    tick(c, 1);
+    assert.ok(boss.action);
+    assert.ok(c.events.includes(name + "-wind"));
+    const at = boss.action.at;
+    tick(c, Math.floor(0.5 / MOVEMENT_STEP));
+    assert.ok(!c.events.includes(cue));
+    assert.ok(c.clock < at);
+    c.paused = true;
+    const clock = c.clock;
+    tick(c, 60);
+    assert.equal(c.clock, clock);
+    c.paused = false;
+    tick(c, Math.ceil(0.42 / MOVEMENT_STEP));
+    assert.ok(c.clock >= at);
+    assert.equal(c.events.filter((e) => e === cue).length, 1);
+    assert.equal(c.projectiles.length, count);
+  });
+}

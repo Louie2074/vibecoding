@@ -114,12 +114,13 @@ function groundOffset(entity: Entity) {
   return height > 0.4 && height < 4 ? -bounds.getMin().y : 0;
 }
 
-export function createBossShot(app: AppBase, blood = false) {
+export function createBossShot(app: AppBase, blood = false, acid = false) {
   const mat = new StandardMaterial();
   mat.diffuse = new Color(1, 0.45, 0.08);
   mat.emissive = blood ? new Color(0.92, 0.01, 0.08) : new Color(1, 0.55, 0.12);
-  if (blood) mat.diffuse = mat.emissive;
-  mat.emissiveIntensity = 2.4;
+  if (acid) mat.emissive = new Color(0.23, 0.9, 0.035);
+  if (blood || acid) mat.diffuse = mat.emissive;
+  mat.emissiveIntensity = acid ? 1.2 : 2.4;
   mat.update();
   const entity = new Entity(blood ? "blood" : "boss-shot");
   entity.addComponent("render", { type: "sphere", material: mat, castShadows: false });
