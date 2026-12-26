@@ -133,12 +133,14 @@
           <summary>Playtest · Jump to floor</summary>
           <form id="practice-form">
             <label>Mode<select id="practice-mode">
-              <option>Campaign</option><option>Survival</option>
+              <option>Campaign</option><option value="Boss">Boss fight</option><option>Survival</option>
               <option value="Island">Epstein’s Island</option><option>Daily</option>
             </select></label>
             <label>Floor<select id="practice-chapter"></select></label>
+            <label hidden>Boss<select id="practice-boss"></select></label>
             <label hidden>Arena<select id="practice-map"></select></label>
             <label hidden>Wave<input id="practice-wave" type="number" min="1" step="1" value="1" inputmode="numeric" required disabled></label>
+            <div id="practice-kit"></div>
             <small>Fresh loadout, full shop access and 1,000 Blood Points. Saves, unlocks and scores stay unchanged.</small>
             <button id="practice-start" type="submit">Jump in with 1,000 BP</button>
           </form>

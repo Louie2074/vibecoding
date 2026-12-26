@@ -17,7 +17,7 @@ Enemies and hostile shots cannot enter. You cannot shoot or shove inside.
 
 ## Playtesting
 
-Open **Settings & records → Playtest · Jump to floor** from the menu or pause screen. Choose a campaign floor or a wave in Survival, Daily or Epstein’s Island. Each jump and retry starts with a pistol, 1,000 Blood Points and access to all shop tiers. Playtests skip opening scenes and do not save progress, mastery, achievements or scores. Returning to the main menu ends the test.
+Open **Settings & records → Playtest · Jump to floor** from the menu or pause screen. Choose **Boss fight** for direct access to any guardian, a campaign floor, or a wave in Survival, Daily or Epstein’s Island. Pick a primary and optional secondary weapon, expand their upgrade panels, and choose armor, flight and perks. Each retry restores your selection with 1,000 Blood Points and access to all shop tiers. Playtests skip opening scenes and do not save progress, mastery, achievements or scores. Returning to the main menu ends the test.
 
 ## Campaign cutscenes
 

@@ -15,6 +15,7 @@ type HudState = {
   dispatch: string;
   objective: string;
   boss: string;
+  bossMax: number;
   bossRatio: number;
   prompt: string;
 };
@@ -108,6 +109,7 @@ export class CombatHud {
       element.style.bottom = "auto";
       if (selector === "#minimap") element.style.height = `${panel.h}px`;
     };
+    place(".hud-boss", layout.mission);
     place(".hud-mission", layout.mission);
     place(".hud-health", layout.healthPanel);
     place(".hud-weapon", layout.weaponPanel);
@@ -160,6 +162,9 @@ export class CombatHud {
     (this.root.querySelector("[data-weapon-panel]") as HTMLElement).style.borderTopColor = hex(state.weaponColor);
     const boss = this.root.querySelector<HTMLElement>("[data-boss-panel]")!;
     boss.hidden = !state.boss;
+    if (this.root.dataset.battle === "SIREN") {
+      boss.style.setProperty("--chunk", (800 / state.bossMax) + "%");
+    }
     (this.root.querySelector("[data-boss-bar]") as HTMLElement).style.width = `${state.bossRatio * 100}%`;
     this.root.dataset.touch = String(this.touch);
   }

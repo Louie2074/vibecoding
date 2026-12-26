@@ -1,3 +1,4 @@
+import { practiceControls } from "./practice";
 import { islandIndex } from "../../shared/worlds";
 import { Cutscene } from "./scenes/Cutscene";
 import { islandTaunt, islandDefeat, islandIntro, openings, rescue, ending, type Sequence } from "./scenes/story";
@@ -37,7 +38,7 @@ import { MEGHAN } from "../../shared/campaign";
 import { EPSTEIN } from "../../shared/enemies";
 import { eyeHeight, MOVEMENT_STEP } from "../../shared/movement";
 import { weaponStats } from "../../shared/weapons";
-import { ALLIES, Campaign, missions } from "./Campaign";
+import { ALLIES, Campaign, guardians, missions } from "./Campaign";
 import { CombatHud } from "./scenes/CombatHud";
 import { WeaponAudio } from "./scenes/WeaponAudio";
 import { shortestAngle, smoothPose } from "./scenes/smoothPose";
@@ -157,6 +158,7 @@ class Game {
   private readonly people = new Map<string, Entity>();
   private readonly pickups = new Map<string, Entity>();
   private readonly bossShots: Entity[] = [];
+  private readonly stingerShots: Entity[] = [];
   private readonly acidShots: Entity[] = [];
   private infectedModels?: InfectedModels;
   private rigs = new WeakMap<Entity, ReturnType<InfectedModels["create"]>>();
@@ -495,10 +497,14 @@ class Game {
       chapter.add(new Option((i + 1) + " · " + district.name, String(i + 1)));
       map.add(new Option(district.name, String(i)));
     });
+    const boss = el("practice-boss") as HTMLSelectElement;
+    const readKit = practiceControls(el("practice-form") as HTMLFormElement);
+    guardians.forEach((g,i) => boss.add(new Option(g.name + (i === 1 ? " · Hive" : ""), String(i+1))));
     const showTarget = () => {
+      boss.parentElement!.hidden = practice.value !== "Boss";
       chapter.parentElement!.hidden = practice.value !== "Campaign";
       map.parentElement!.hidden = practice.value !== "Survival";
-      wave.parentElement!.hidden = wave.disabled = practice.value === "Campaign";
+      wave.parentElement!.hidden = wave.disabled = practice.value === "Campaign" || practice.value === "Boss";
     };
     practice.onchange = showTarget;
     document.querySelectorAll(".options").forEach(button => button.addEventListener("click", () => {
@@ -513,10 +519,11 @@ class Game {
     (el("practice-form") as HTMLFormElement).onsubmit = event => {
       event.preventDefault();
       const island = practice.value === "Island";
+      const fight = practice.value === "Boss";
       const run = Campaign.playtest(
-        island ? "Survival" : practice.value as Mode,
-        wave.disabled ? Number(chapter.value) : wave.valueAsNumber,
-        level.value as Difficulty, island ? islandIndex : map.selectedIndex, slots.selectedIndex === 1,
+        fight ? "Campaign" : island ? "Survival" : practice.value as Mode,
+        fight ? Number(boss.value) : wave.disabled ? Number(chapter.value) : wave.valueAsNumber,
+        level.value as Difficulty, island ? islandIndex : map.selectedIndex, slots.selectedIndex === 1, undefined, readKit(fight),
       );
       if (dialog.open && !this.campaign.playtesting) {
         if (this.campaign.mode === "Campaign") {
@@ -764,6 +771,7 @@ class Game {
         ...this.pickups.values(),
         ...this.bossShots,
         ...this.acidShots,
+        ...this.stingerShots,
         ...this.orbs,
       ])
         entity.enabled = false;
@@ -1505,19 +1513,24 @@ class Game {
       e.setLocalScale(0.15, 0.22, 0.15);
       e.setPosition(d.x, 0.65 + 0.09 * Math.sin(5 * (this.campaign.clock - d.born)), d.y);
     });
-    let fireCount = 0,
+    let fireCount = 0, stingerCount = 0,
       acidCount = 0;
     for (const shot of [...this.campaign.projectiles, ...this.campaign.pools]) {
       const pool = "until" in shot,
         acid = pool || shot.acid;
-      const list = acid ? this.acidShots : this.bossShots;
-      const i = acid ? acidCount++ : fireCount++;
-      const entity = (list[i] ??= createBossShot(this.app, false, !!acid));
+      const stinger = !pool && shot.stinger;
+      const list = stinger ? this.stingerShots : acid ? this.acidShots : this.bossShots;
+      const i = stinger ? stingerCount++ : acid ? acidCount++ : fireCount++;
+      const entity = (list[i] ??= createBossShot(this.app, false, !!acid, !!stinger));
       entity.enabled = true;
-      entity.setLocalScale(pool ? 2.3 : 0.42, pool ? 0.06 : 0.42, pool ? 2.3 : 0.42);
+      if (stinger) {
+        entity.setEulerAngles(0, Math.atan2(shot.dx, shot.dy) * 180 / Math.PI, 0);
+        entity.setLocalScale(0.15, 0.15, 0.78);
+      } else entity.setLocalScale(pool ? 2.3 : 0.42, pool ? 0.06 : 0.42, pool ? 2.3 : 0.42);
       entity.setPosition(shot.x, pool ? 0.06 : shot.height ?? 1.15, shot.y);
     }
     for (let i = fireCount; i < this.bossShots.length; i++) this.bossShots[i].enabled = false;
+    for (let i = stingerCount; i < this.stingerShots.length; i++) this.stingerShots[i].enabled = false;
     for (let i = acidCount; i < this.acidShots.length; i++) this.acidShots[i].enabled = false;
   }
 
@@ -1699,7 +1712,7 @@ class Game {
               : boss && boss.health <= guardian.health / 2
                 ? "Wide volley · Keep moving"
                 : "Dodge the acid spray"
-          : ["Strafe the salvo", "Sidestep the ram", "Jump the pulse", "Jump between shots"][c.phase - 1],
+          : ["Strafe the salvo", "Jump stingers", "Dodge the hook", "Sidestep the lunge"][c.phase - 1],
       rescue: "RESCUE MEGHAN  /  GREEN MARKER",
       extract: "AIDEN’S VAN" + (c.escapeAt ? " · " + Math.ceil(c.escapeAt - c.clock) + "s" : ""),
       cleared: "EXTRACTED",
@@ -1729,8 +1742,9 @@ class Game {
       objective,
       dispatch: cfg.subtitles && c.clock < this.messageEnd ? dispatch : "",
       boss: boss
-        ? `${guardian.name}${guardian.kind === "boss" ? "  " + c.phase + "/4" : ""}   ·   ${Math.ceil(boss.health)} HP`
+        ? `${guardian.name}${guardian.kind === "boss" ?  " " + c.phase + "/4 " + ["WARDEN","BLOOM","DREDGER","MIMIC"][c.phase - 1] : ""}   ·   ${Math.ceil(boss.health)} HP`
         : "",
+      bossMax: guardian.health,
       bossRatio: (boss?.health ?? 0) / guardian.health,
       prompt: this.touchLayout ? "" : (action ?? ""),
     });

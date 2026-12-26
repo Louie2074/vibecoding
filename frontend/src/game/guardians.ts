@@ -1,7 +1,7 @@
 import { Color, Entity, StandardMaterial } from "playcanvas";
 
 type Action = {
-  attack?: "salvo" | "ram" | "pulse";
+  attack?: "salvo" | "ram" | "pulse" | "hook" | "lunge" | "stingers";
   at: number;
   duration: number;
   distance: number;
@@ -12,7 +12,9 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x));
 // Local +Z is forward. All rigs use the same 2.05-unit skeleton as the hit test.
 export function buildGuardian(kind: "dredger" | "mimic" | "brute" | "spitter" | "boss") {
   const warden = kind === "brute";
-  const root = new Entity(kind === "boss" ? "siren" : warden ? "warden" : kind === "spitter" ? "bloom" : kind);
+  const root = new Entity(
+    kind === "boss" ? "siren" : warden ? "warden" : kind === "spitter" ? "bloom" : kind,
+  );
   const paints = new Map<string, StandardMaterial>();
   root.once("destroy", () => {
     for (const m of paints.values()) m.destroy();
@@ -77,7 +79,11 @@ export function buildGuardian(kind: "dredger" | "mimic" | "brute" | "spitter" | 
       body.setLocalPosition(0, 1 + Math.sin(t * (rage ? 10 : 5)) * (heavy ? 0.025 : 0.11) - w * 0.15, 0);
       body.setLocalEulerAngles((heavy ? -18 : 42) * w, 0, heavy ? 0 : Math.sin(t * 7) * 9);
       arms.forEach((arm, i) =>
-        arm.setLocalEulerAngles(-w * (heavy ? 155 : 88) + Math.sin(t * 6 + i * 3) * 18, 0, (i ? 1 : -1) * w * 24),
+        arm.setLocalEulerAngles(
+          -w * (heavy ? 155 : 88) + Math.sin(t * 6 + i * 3) * 18,
+          0,
+          (i ? 1 : -1) * w * 24,
+        ),
       );
       chain.enabled = heavy && !!a && a.distance > 3 && w > 0.74;
       if (chain.enabled && a) {
@@ -122,6 +128,31 @@ export function buildGuardian(kind: "dredger" | "mimic" | "brute" | "spitter" | 
       const jet = mesh(arm, "cone", neon, 0, -0.55, -0.13, 0.14, 0.38, 0.14, 180);
       return { arm, barrel, fin, jet, s };
     });
+    // The four captured guardians surround the original reactor.
+    const pods = [-1, 1].map((s) => {
+      const plate = joint(unit, s * 0.65, 0.12, 0.12);
+      mesh(plate, "box", "ce5c19", 0, 0, 0, 0.45, 0.45, 0.52, -s * 15);
+      for (const y of [-0.09, 0, 0.09])
+        mesh(plate, "box", "+ffc050", 0, y, 0.27, 0.29, 0.032, 0.025, -s * 15);
+      const hive = joint(plate, 0, 0.2, 0);
+      for (const i of [-1, 0, 1]) {
+        const pod = joint(hive, s * 0.1 * i, 0, 0);
+        pod.setLocalEulerAngles(0, 0, -s * (25 + i * 26));
+        mesh(pod, "sphere", "74275e", 0, 0.15, 0, 0.19, 0.39, 0.21);
+        mesh(pod, "cone", "+baff36", 0, 0.39, 0, 0.13, 0.34, 0.13);
+      }
+      return { hive, plate };
+    });
+    const anchor = joint(unit, -0.76, -0.08, 0);
+    mesh(anchor, "cylinder", steel, 0, -0.34, 0, 0.1, 0.68, 0.1);
+    for (const side of [-1, 1]) {
+      mesh(anchor, "box", shell, side * 0.13, -0.61, 0, 0.36, 0.09, 0.12, side * 28);
+      mesh(anchor, "cone", neon, side * 0.25, -0.46, 0, 0.16, 0.25, 0.16);
+    }
+    const claw = joint(unit, 0.76, -0.08, 0);
+    mesh(claw, "sphere", "422059", 0, -0.2, 0, 0.37, 0.44, 0.38);
+    for (const i of [-1, 0, 1])
+      mesh(claw, "cone", "+df74ff", i * 0.14, -0.48, 0.1, 0.12, 0.57, 0.12, 180 + i * 12);
     const crown = joint(unit, 0, 0.44, -0.08);
     for (const s of [-1, 0, 1])
       mesh(crown, "cone", red, s * 0.14, 0.18, 0, 0.13, s === 0 ? 0.53 : 0.37, 0.13, -s * 22);
@@ -138,9 +169,15 @@ export function buildGuardian(kind: "dredger" | "mimic" | "brute" | "spitter" | 
       const move = previous?.attack;
       const wind = a ? clamp(1 + age / a.duration) : 0;
       const kick = age >= 0 ? clamp(1 - age / 0.45) : 0;
-      const ram = move === "ram" ? wind + (!a ? kick : 0) : 0;
+      const ram = move === "ram" || move === "lunge" ? wind + (!a ? kick : 0) : 0;
       const charging = move === "pulse" ? wind : 0;
-      const spread = move === "salvo" ? wind : 0;
+      const spread = move === "salvo" || move === "stingers" ? wind : 0;
+      anchor.setLocalEulerAngles(move === "hook" ? 38 * wind - 105 * kick : 9 * Math.sin(t * 4), 0, -10);
+      claw.setLocalEulerAngles(move === "lunge" ? -95 * ram : -12, 0, 12);
+      for (const { hive, plate } of pods) {
+        hive.setLocalEulerAngles(12 * Math.sin(t * 3) + 72 * spread, 0, 0);
+        plate.setLocalScale(1 + ram * 0.3, 1 + ram * 0.3, 1 + ram);
+      }
       crown.enabled = phase >= 3;
       if (phase === 4) crown.setLocalEulerAngles(0, t * 210, 0);
       unit.setLocalPosition(
@@ -233,7 +270,8 @@ export function buildGuardian(kind: "dredger" | "mimic" | "brute" | "spitter" | 
       mesh(arm, "box", rust, 0, 0, 0, 0.394, 0.309, 0.52, s * -9);
       mesh(arm, "box", black, 0, -0.083, 0.276, 0.36, 0.073, 0.028, s * -9);
       mesh(elbow, "box", rust, 0, -0.172, 0.013, 0.373, 0.271, 0.36);
-      for (let i = -1; i <= 1; i++) mesh(elbow, "box", black, i * 0.104, -0.172, 0.2, 0.053, 0.233, 0.02, -22);
+      for (let i = -1; i <= 1; i++)
+        mesh(elbow, "box", black, i * 0.104, -0.172, 0.2, 0.053, 0.233, 0.02, -22);
       mesh(elbow, "box", metal, 0, -0.413, 0.052, 0.404, 0.201, 0.406);
       mesh(elbow, "box", amber, 0, -0.313, 0.208, 0.357, 0.031, 0.039);
       mesh(body, "cylinder", black, s * 0.324, 0.742, -0.204, 0.148, 0.475, 0.148);
@@ -302,7 +340,11 @@ export function buildGuardian(kind: "dredger" | "mimic" | "brute" | "spitter" | 
       elbow.setLocalEulerAngles(-18 - 30 * lift, 0, 0);
     }
     for (const [i, p] of petals.entries())
-      p.setLocalEulerAngles(54 + 6 * Math.sin(t * 3 + i) - lift * 62 + impact * 24 - (enraged ? 13 : 0), 0, 0);
+      p.setLocalEulerAngles(
+        54 + 6 * Math.sin(t * 3 + i) - lift * 62 + impact * 24 - (enraged ? 13 : 0),
+        0,
+        0,
+      );
     const pulse = 1 + 0.5 * lift + 0.1 * Math.sin(t * (enraged ? 14 : 5));
     core.setLocalScale(0.24 * pulse, 0.28 * pulse, 0.17 * pulse);
   }

@@ -176,7 +176,7 @@ export function decode(raw: string): Campaign | undefined {
     for (const [id, z] of c.zombies) {
       if (!id.startsWith("zombie-") && id !== c.guardian.id) return;
       if (z.elite && (id !== c.guardian.id || z.kind !== c.guardian.kind)) return;
-      if (z.action?.attack && !["pulse", "salvo", "ram"].includes(z.action.attack)) return;
+      if (z.action?.attack && !["pulse", "salvo", "ram", "hook", "lunge", "stingers"].includes(z.action.attack)) return;
     }
     for (const [name, n] of c.ranks)
       if (!Object.hasOwn(WEAPONS, name) || !Number.isInteger(n) || n < 0 || n > 3) return;

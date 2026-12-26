@@ -1167,3 +1167,30 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
 #practice :is(select,input) {width:68%;min-width:0;color:white;background:#071923;border:1px solid #4e767a;border-radius:6px;padding:10px;font-size:16px}
 #practice small {color:#bdced2;line-height:1.4}
 #practice #practice-start {background:#87ebca;color:#09232b;font-weight:700;margin:0}
+#practice-kit {display:grid;gap:8px}
+#practice-kit details {padding:4px;background:#071923;border-radius:6px}
+#practice-kit details label {padding:6px;font-size:14px}
+#practice-kit input[type=checkbox] {width:22px;height:22px;flex:none;accent-color:#87ebca}
+#practice-kit summary {font-size:14px}
+
+/* The fight takes over the objective slot until the arena is clear. */
+#hud:has(.hud-boss:not([hidden])) .hud-mission {display:none}
+#hud[data-battle] .hud-boss {
+  transform:none;
+  box-sizing:border-box;
+  padding:7px 6px;
+  letter-spacing:0;
+  font-size:clamp(10px,1.35vw,13px);
+  font-variant-numeric:tabular-nums;
+}
+#hud[data-battle="SIREN"] .hud-boss .hud-bar {
+  mask-image:none;
+  background:linear-gradient(to right,
+    #d08aff calc(var(--chunk) - 2px),#101625 0 var(--chunk),
+    #55dfff 0 calc(2 * var(--chunk) - 2px),#101625 0 calc(2 * var(--chunk)),
+    #b9f765 0 calc(4 * var(--chunk) - 2px),#101625 0 calc(4 * var(--chunk)),#ffb450 0);
+}
+#hud[data-battle="SIREN"] .hud-boss .hud-bar span {
+  background:transparent;
+  box-shadow:280px 0 0 280px #222939;
+}

@@ -106,3 +106,9 @@ Survival and Epstein’s Island add two mandatory enemies each wave without a to
 ## Player health
 
 All modes start and cap at 50 HP. Armor remains separate. The gold supply pickup is retired. Earlier benchmark tables predate this change. On Standard seed 42, the precision pistol simulation died on wave five in Survival and Daily. The prepared route reached wave seven in both.
+
+### Guardian patterns
+
+Bloom alternates acid and seven stingers. At half health the fan expands to nine lanes. Every second fan omits the center projectile. Stingers travel at seven tiles per second and can be jumped.
+
+The Siren bar drains from right to left. The Warden section opens with salvo, charge and pulse. At 32 HP Bloom adds stingers, at 16 HP Dredger adds the hook, and at 8 HP Mimic adds the lunge. The last rotation includes all six moves. Difficulty scales starting health, so only the opening section varies in length.

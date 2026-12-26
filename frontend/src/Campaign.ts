@@ -1,3 +1,4 @@
+import type { PracticeKit } from "./practice";
 import { worlds, arenas, islandIndex } from "../../shared/worlds.js";
 import { roomAt, rewards, boxes, type Supply } from "../../shared/interiors";
 import { Kit, ammo, perks, type Perk } from "./kit";
@@ -56,7 +57,8 @@ type Zombie = Point & {
   rest?: number;
   flinch?: number;
   action?: {
-    attack?: "salvo" | "ram" | "pulse";
+    attack?: "salvo" | "ram" | "pulse" | "hook" | "lunge" | "stingers";
+    fan?: boolean;
     released?: boolean;
     repeat?: boolean;
     swipe?: boolean;
@@ -69,11 +71,22 @@ type Zombie = Point & {
   };
   nextAttackAt: number;
 };
-type Projectile = Point & { height?: number; rise?: number; acid?: boolean; left?: number; dx: number; dy: number };
+type Projectile = Point & { stinger?: boolean; height?: number; rise?: number; acid?: boolean; left?: number; dx: number; dy: number };
 
-const guardians = [
+const fusionPatterns = [
+  ["salvo", "ram", "pulse"],
+  ["ram", "stingers", "salvo"],
+  ["pulse", "hook", "ram", "stingers"],
+  ["pulse", "lunge", "stingers", "hook", "ram", "salvo"],
+] as const;
+const fusionWarnings = {
+  salvo: "SALVO · STRAFE", pulse: "PULSE · JUMP", ram: "CHARGE · SIDESTEP",
+  hook: "HOOK · SIDESTEP", lunge: "LUNGE · DODGE", stingers: "STINGERS · FIND A GAP",
+};
+
+export const guardians = [
   { id: "zombie-warden", name: "WARDEN", health: 16, kind: "brute", hint: "Dodge the rush · jump the slam" },
-  { id: "zombie-bloom", name: "BLOOM", health: 24, kind: "spitter", hint: "Keep moving · avoid acid fans" },
+  { id: "zombie-bloom", name: "BLOOM", health: 24, kind: "spitter", hint: "Dodge acid · jump stingers" },
   {
     id: "zombie-dredger",
     name: "DREDGER",
@@ -144,13 +157,14 @@ export function sirenPhase(hp: number) {
 export class Campaign {
   // Session-only metadata, excluded from checkpoint serialization.
   #testFloor = 0;
+  #loadout?: PracticeKit;
   get playtesting() {
     return this.#testFloor > 0;
   }
 
   static readonly maxTestWave = Math.floor((Number.MAX_SAFE_INTEGER - 10) / 4);
 
-  static playtest(mode: Mode, floor: number, difficulty: Difficulty, arena = 0, twoSlots = false, seed?: number) {
+  static playtest(mode: Mode, floor: number, difficulty: Difficulty, arena = 0, twoSlots = false, seed?: number, loadout?: PracticeKit) {
     if (!Number.isSafeInteger(floor) || floor < 1 || floor > Campaign.maxTestWave ||
         (mode === "Campaign" && floor > districts.length)) throw new RangeError("Invalid playtest floor");
     const daily = mode === "Daily";
@@ -165,6 +179,33 @@ export class Campaign {
     } else {
       c.startChapter(floor);
     }
+    if (loadout) {
+      c.#loadout = loadout;
+      if (loadout.boss) {
+        if (c.endless) throw new RangeError("Choose a campaign boss");
+        // Open, walkable lanes facing east on each guardian's own map.
+        const [x,y] = [[8.5,17.5],[3.5,9.5],[18.5,15.5],[25.5,15.5],[20.5,9.5]][floor-1];
+        Object.assign(c.graham, {x,y,angle:0});
+        c.spawned = c.inWave = c.quota;
+        c.undeadRemaining -= c.quota;
+        c.startBossFight();
+        Object.assign(c.zombies.get(c.guardian.id)!, {x:x+6,y,nextAttackAt:1.25});
+      }
+      if (loadout.armor >= 0) c.kit.armor = loadout.armor;
+      c.graham.suited = loadout.suit;
+      for (const perk of loadout.perks) c.kit.perks.add(perk);
+      c.graham.weapons.length = 0;
+      c.kit.weapons.clear();
+      for (const {name,rank,mod,loader,barrel} of loadout.weapons) {
+        c.kit.give(name);
+        if(rank) c.ranks.set(name,rank);
+        if(loader) c.kit.loaders.add(name);
+        if(barrel) c.kit.barrels.add(name);
+        if(mod === "coolant" || mod === "piercer" || mod === "suppressor") c.mods.set(name,mod);
+      }
+      c.kit.select(loadout.weapons[0].name);
+      c.kit.switching = 0;
+    }
     return c;
   }
 
@@ -176,7 +217,7 @@ export class Campaign {
   }
 
   retryPlaytest() {
-    return Campaign.playtest(this.mode, this.#testFloor, this.difficulty, this.arena, this.twoSlots, this.seed);
+    return Campaign.playtest(this.mode, this.#testFloor, this.difficulty, this.arena, this.twoSlots, this.seed, this.#loadout);
   }
   guardiansDown = 0;
   secrets = new Set<number>();
@@ -559,6 +600,8 @@ export class Campaign {
       progress: Math.min(1, 1 - left / a.duration),
       counter: left > 0 && left <= 0.22 && pushable && !this.pushWait,
       hint:
+        a.fan || a.attack === "stingers" ? "STINGERS · FIND A GAP" :
+        a.attack === "hook" ? "SIDESTEP HOOK" : a.attack === "lunge" ? "DODGE LUNGE" :
         a.elevation !== undefined ? "AIR SHOT · DASH" : first.kind === "howler" && !a.swipe
           ? "STOP HOWL"
           : first.kind === "dredger"
@@ -828,6 +871,29 @@ export class Campaign {
             ? -0.12
             : 0);
   }
+  private fireStingers(z: Zombie, a: NonNullable<Zombie["action"]>, dense: boolean) {
+    // Leave a lane down the middle on alternate fans. Aim is fixed at windup.
+    const count = dense ? 9 : 7;
+    const gap = this.strike % 4 === 0;
+    const aim = Math.atan2(a.dy, a.dx);
+    for (let i = 0; i < count; i++) {
+      const lane = i - (count - 1) / 2;
+      if (gap && !lane) continue;
+      const angle = aim + lane * (dense ? 0.23 : 0.29);
+      this.projectiles.push({ x: z.x, y: z.y, dx: Math.cos(angle), dy: Math.sin(angle), stinger: true });
+    }
+  }
+
+  private pull(z: Zombie, a: NonNullable<Zombie["action"]>, visible: boolean, d: number) {
+    const p = this.graham;
+    if (!visible || d >= 9 || this.sheltered ||
+        Math.abs((p.x - z.x) * a.dy - (p.y - z.y) * a.dx) >= 0.75 ||
+        (p.x - z.x) * a.dx + (p.y - z.y) * a.dy <= 0) return;
+    this.hurt(8, z);
+    for (let i = 0; i < 32 && this.distanceTo(z) > 1.4; i++)
+      moveInCity(p, -a.dx * 0.14, -a.dy * 0.14, this.world.grid);
+  }
+
   private sirenAttack(z: Zombie, visible: boolean, d: number) {
     const t = this.elapsed,
       a = z.action,
@@ -836,7 +902,14 @@ export class Campaign {
       if (t < a.at) return true;
       if (!a.released) {
         a.released = true;
-        this.events.push(`siren-${a.attack}`);
+        if (a.attack === "hook") {
+          this.events.push("dredger-hit");
+          this.pull(z, a, visible, d);
+        } else if (a.attack === "lunge") this.events.push("mimic-hit");
+        else if (a.attack === "stingers") {
+          this.events.push("bloom-spit");
+          this.fireStingers(z, a, phase >= 3);
+        } else this.events.push(`siren-${a.attack}`);
         if (a.attack === "salvo" || (phase === 4 && a.attack === "pulse")) {
           const aim = Math.atan2(a.dy, a.dx);
           for (const offset of phase === 4 ? [-0.65, -0.34, 0.34, 0.65] : [-0.36, 0, 0.36])
@@ -844,9 +917,10 @@ export class Campaign {
         }
         if (a.attack === "pulse" && visible && d < 8 && !this.airborne()) this.hurt(15, z);
       }
-      if (a.attack === "ram" && t < a.at + 0.52) {
+      if ((a.attack === "ram" || a.attack === "lunge") && t < a.at + 0.52) {
         const { x, y } = z;
-        moveInCity(z, a.dx * 0.155, a.dy * 0.155, this.world.enemies);
+        const speed = a.attack === "lunge" ? 0.22 : 0.155;
+        moveInCity(z, a.dx * speed, a.dy * speed, this.world.enemies);
         if (visible && !this.airborne() && d < 1) this.hurt(17, z);
         else if (Math.hypot(x - z.x, y - z.y) > 0.13) return true;
       }
@@ -857,14 +931,11 @@ export class Campaign {
     }
     if ((z.rest ?? 0) > t) return true;
     if (!visible || d > 10 || t < z.nextAttackAt) return false;
-    const attack =
-      phase >= 3 && d < 8 && this.strike % 2 === 0
-        ? "pulse"
-        : phase >= 2 && d < 8 && (phase === 3 || this.strike % 2 === 0)
-          ? "ram"
-          : "salvo";
-    this.strike++;
-    const duration = attack === "pulse" ? 1 : attack === "ram" ? 0.78 : 0.64;
+    const sequence = fusionPatterns[phase - 1];
+    let attack = sequence[this.strike++ % sequence.length];
+    if (d >= 8 && attack !== "stingers") attack = "salvo";
+    const duration = attack === "pulse" ? 1 : attack === "hook" ? 0.94 :
+      attack === "ram" || attack === "stingers" ? 0.78 : 0.64;
     z.action = {
       attack,
       duration,
@@ -874,9 +945,9 @@ export class Campaign {
       dy: (this.graham.y - z.y) / (d || 1),
     };
     this.alert(
-      attack === "ram" ? "CHARGE · SIDESTEP" : attack === "pulse" ? "PULSE · JUMP" : "SALVO · STRAFE",
-      duration,
-      "siren-lock",
+      fusionWarnings[attack], duration,
+      attack === "hook" ? "dredger-wind" : attack === "lunge" ? "mimic-wind" :
+        attack === "stingers" ? "bloom-wind" : attack === "ram" ? "warden-wind" : "siren-lock",
     );
     return true;
   }
@@ -945,19 +1016,9 @@ export class Campaign {
       if (!a.released) this.events.push(heavy ? "dredger-hit" : "mimic-hit");
       a.released = true;
       if (heavy) {
-        const p = this.graham;
         if (a.distance <= 3) {
           if (visible && d < 3.2 && !this.airborne()) this.hurt(20, z);
-        } else if (
-          visible &&
-          d < 9 &&
-          Math.abs((p.x - z.x) * a.dy - (p.y - z.y) * a.dx) < 0.75 &&
-          (p.x - z.x) * a.dx + (p.y - z.y) * a.dy > 0
-        ) {
-          this.hurt(8, z);
-          for (let i = 0; i < 32 && this.distanceTo(z) > 1.4; i++)
-            moveInCity(p, -a.dx * 0.14, -a.dy * 0.14, this.world.grid);
-        }
+        } else this.pull(z, a, visible, d);
       } else if (t < a.at + 0.55) {
         if (d < 1.15 && visible && !this.airborne()) this.hurt(13, z);
         else {
@@ -1026,7 +1087,8 @@ export class Campaign {
         return true;
       }
       if (kind === "spitter") {
-        for (const angle of z.elite ? (z.health <= this.guardian.health / 2 ? [-0.6, -0.3, 0, 0.3, 0.6] : [-0.35, 0, 0.35]) : [0]) {
+        if (a.fan) this.fireStingers(z, a, z.health <= this.guardian.health / 2);
+        else for (const angle of z.elite ? (z.health <= this.guardian.health / 2 ? [-0.6, -0.3, 0, 0.3, 0.6] : [-0.35, 0, 0.35]) : [0]) {
           const c = Math.cos(angle),
             s = Math.sin(angle);
           this.projectiles.push({
@@ -1064,7 +1126,9 @@ export class Campaign {
     const range = rush ? 7 : kind === "runner" ? 5 : kind === "spitter" ? 9 : kind === "brute" ? 2 : 0;
     if (!range || !visible || d > range || t < z.nextAttackAt || t < this.nextSpecial) return false;
     this.nextSpecial = t + 1.3;
+    const fan = !!z.elite && kind === "spitter" && ++this.strike % 2 === 0;
     z.action = {
+      fan,
       duration: 0.85,
       at: t + 0.85,
       dx: (this.graham.x - z.x) / (d || 1),
@@ -1072,7 +1136,7 @@ export class Campaign {
       distance: d,
     };
     this.alert(
-      kind === "brute" ? "SLAM · BACK AWAY" : kind === "spitter" ? "ACID · MOVE" : "RUSH · SIDESTEP",
+      fan ? fusionWarnings.stingers : kind === "brute" ? "SLAM · BACK AWAY" : kind === "spitter" ? "ACID · MOVE" : "RUSH · SIDESTEP",
       1,
       z.elite ? (kind === "spitter" ? "bloom-wind" : "warden-wind") : "danger",
     );
@@ -1332,8 +1396,9 @@ export class Campaign {
         }
         continue;
       }
-      shot.x += shot.dx * EPSTEIN.shotSpeed * MOVEMENT_STEP;
-      shot.y += shot.dy * EPSTEIN.shotSpeed * MOVEMENT_STEP;
+      const travel = (shot.stinger ? 7 : EPSTEIN.shotSpeed) * MOVEMENT_STEP;
+      shot.x += shot.dx * travel;
+      shot.y += shot.dy * travel;
       if (tileAt(shot.x, shot.y, this.world.enemies) !== "0") {
         this.projectiles.splice(i, 1);
         continue;
@@ -1345,7 +1410,7 @@ export class Campaign {
         this.projectiles.splice(i, 1);
         continue;
       }
-      if (this.graham.altitude <= 1.05 && this.canReach(shot, EPSTEIN.shotRadius + 0.18)) {
+      if ((shot.stinger ? !this.airborne() : this.graham.altitude <= 1.05) && this.canReach(shot, shot.stinger ? 0.32 : EPSTEIN.shotRadius + 0.18)) {
         this.projectiles.splice(i, 1);
         this.hurt(EPSTEIN.shotDamage, shot);
       }
@@ -1519,10 +1584,10 @@ export class Campaign {
         this.events.push("siren-shift");
         this.feedback(
           before === 1
-            ? "PHASE 2 · RAM ONLINE"
+            ? "PHASE 2 · BLOOM STINGERS"
             : before === 2
-              ? "PHASE 3 · CORE OVERLOAD"
-              : "PHASE 4 · CROSS FIRE",
+              ? "PHASE 3 · DREDGER HOOK"
+              : "PHASE 4 · MIMIC OVERDRIVE",
         );
       }
       impacts.push({
@@ -1601,6 +1666,7 @@ export class Campaign {
                 ? "warden-fall"
                 : "bloom-fall",
         );
+        this.projectiles.length = this.pools.length = 0;
         this.nextWave();
         break;
       }
