@@ -1,11 +1,4 @@
-import {
-  BoundingBox,
-  Color,
-  Entity,
-  StandardMaterial,
-  type AppBase,
-  type ContainerResource,
-} from "playcanvas";
+import { BoundingBox, Color, Entity, StandardMaterial, type AppBase, type ContainerResource } from "playcanvas";
 import { loadContainer } from "./assets";
 
 export const CHARACTER_IDS = [
@@ -24,9 +17,9 @@ export const CHARACTER_IDS = [
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
 export const ZOMBIE_SCALE: Record<string, number> = {
-  "zombie-a": 0.56,
-  "zombie-b": 0.5,
-  "zombie-c": 0.55,
+  "zombie-a": 0.68,
+  "zombie-b": 0.75,
+  "zombie-c": 0.66,
 };
 
 export async function loadCharacters(app: AppBase) {
@@ -37,8 +30,13 @@ export async function loadCharacters(app: AppBase) {
 }
 
 function playIdle(entity: Entity, model: ContainerResource) {
-  const idle = model.animations.find((asset) => /idle_neutral/i.test(asset.name) || /idle_neutral/i.test(asset.resource?.name ?? ""))
-    ?? model.animations.find((asset) => /(^|\|)idle$/i.test(asset.name) || /^idle$/i.test(asset.resource?.name ?? ""));
+  const idle =
+    model.animations.find(
+      (asset) => /idle_neutral/i.test(asset.name) || /idle_neutral/i.test(asset.resource?.name ?? ""),
+    ) ??
+    model.animations.find(
+      (asset) => /(^|\|)idle$/i.test(asset.name) || /^idle$/i.test(asset.resource?.name ?? ""),
+    );
   if (!idle?.resource) return;
   entity.addComponent("anim", { activate: true });
   entity.anim?.addLayer("base");
@@ -69,7 +67,23 @@ export function createPerson(
   entity.name = id;
   const scale = options.scale ?? ZOMBIE_SCALE[id] ?? (id === "epstein" ? 1.12 : 1);
   entity.setLocalScale(scale, scale, scale);
-  playIdle(entity, model);
+  if (id.startsWith("zombie-")) {
+    entity.addComponent("anim", { activate: true });
+    const layer = entity.anim!.addLayer("base")!;
+    for (const [state, pattern] of Object.entries({
+      walk: /[|]walk$/i,
+      attack: /(punch|attack)$/i,
+      hurt: /hit/i,
+      death: /(death|defeat)$/i,
+      idle: /[|]idle$/i,
+    })) {
+      const clip = model.animations.find(
+        (a) => pattern.test(a.resource?.name ?? "") || pattern.test(a.name),
+      )?.resource;
+      if (clip) layer.assignAnimation(state, clip, 1, state === "walk" || state === "idle");
+    }
+    layer.play("walk");
+  } else playIdle(entity, model);
   paintCharacter(entity);
   app.root.addChild(entity);
   offsets.set(entity, groundOffset(entity));

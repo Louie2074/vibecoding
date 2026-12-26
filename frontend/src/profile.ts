@@ -18,6 +18,7 @@ export const keys: Record<string, string> = {
   Right: "KeyD",
   Jump: "Space",
   Interact: "KeyE",
+  Shove: "KeyV",
   Reload: "KeyR",
   Sprint: "ShiftLeft",
   Swap: "KeyQ",
@@ -51,6 +52,10 @@ export function readProfile(raw: string) {
       if (typeof n === "string" && !options[k]?.includes(n)) continue;
       Object.assign(data.settings, { [k]: n });
     }
+    if (value.bindings && !value.bindings.Shove)
+      value.bindings.Shove = Array.from("VCXBGZHTYUIOP", (l) => "Key" + l).find(
+        (code) => !Object.values(value.bindings).includes(code),
+      );
     const codes = Object.keys(keys).map((k) => value.bindings?.[k]);
     if (codes.every(validKey) && new Set(codes).size === codes.length)
       Object.keys(keys).forEach((k, i) => (data.bindings[k] = codes[i]));

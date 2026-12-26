@@ -1,3 +1,4 @@
+import { venues } from "../../../shared/interiors";
 import { sites } from "../rules";
 import { CITY_MAP, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
 import { MEGHAN } from "../../../shared/campaign";
@@ -46,6 +47,15 @@ export class Minimap {
   draw(campaign: Campaign) {
     const { ctx } = this;
     ctx.drawImage(this.base, 0, 0);
+    for (const v of venues) {
+      const x = (v.x + 2.5) * SCALE,
+        y = (v.y + 2) * SCALE;
+      ctx.fillStyle = v.boxes.some((b) => !campaign.searched.has(b.id)) ? v.color : "#73818c";
+      ctx.fillRect(x - 6, y - 6, 12, 12);
+      ctx.fillStyle = "#091520";
+      ctx.font = "bold 11px monospace";
+      ctx.fillText(v.name[0], x - 3, y + 4);
+    }
     ctx.fillStyle = "#68d8db";
     for (const ally of Object.values(ALLIES)) {
       if (campaign.mode !== "Campaign" && (ally === ALLIES.louis || ally === ALLIES.aiden)) continue;

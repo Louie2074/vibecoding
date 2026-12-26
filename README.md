@@ -29,8 +29,22 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 | Reload | R | Load |
 | Switch weapons | Q, tap Shift, wheel or 1–5 by slot | Switch |
 | Interact | E | Context action |
-| Pause | Esc | Pause |
+| Shove or parry | V | Shove / Parry |
+| Pause | Esc | Shove or parry | V | Shove / Parry |
+| Pause |
 | Retry after defeat | R | Retry |
+
+Follow the colored minimap initials to marked buildings. Enter from the west
+or north and use Interact near a lit supply box. Police and Checkpoint carry
+guns. Hospital and Safehouse have medical supplies. Look for shock rounds
+at Fuel Stop, Radio and Bunker. Market has sprint boosts and ammo. Sealed
+caches alert two extra enemies. The two Metro stations offer repeat rides.
+Zombies can follow you inside, so keep a path to the second exit.
+
+The arrow near the crosshair points toward an incoming attack. Move clear or
+face the attacker and shove within 2.1 m. When the arrow turns green, a
+timed parry stuns the zombie for 1.7 seconds and shortens your cooldown.
+Headshots, saber hits and shock rounds can interrupt windups. Dodge boss attacks.
 
 Choose **All guns** to retain every weapon or **2 slots** to trade the
 equipped weapon for a third pickup. The discarded gun stays where it fell

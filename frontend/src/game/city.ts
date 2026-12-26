@@ -1,3 +1,5 @@
+import { roomAt, venues } from "../../../shared/interiors";
+import { Texture } from "playcanvas";
 import { Color, Entity, StandardMaterial, type AppBase, type ContainerResource } from "playcanvas";
 import { BUILDINGS, CITY_MAP, PARK, STREETS, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
 import { ALLIES } from "../Campaign";
@@ -53,7 +55,64 @@ function addModel(
   return entity;
 }
 
+function lit(app: AppBase, name: string, color: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#0b1927";
+  ctx.fillRect(0, 0, 512, 96);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 512, 5);
+  ctx.fillRect(0, 91, 512, 5);
+  ctx.textAlign = "center";
+  ctx.font = "900 59px system-ui";
+  ctx.fillText(name, 256, 69, 480);
+  const texture = new Texture(app.graphicsDevice, { width: 512, height: 96 });
+  texture.setSource(canvas);
+  const mat = new StandardMaterial();
+  mat.useLighting = false;
+  mat.emissive = Color.WHITE;
+  mat.emissiveMap = texture;
+  mat.update();
+  return mat;
+}
+function furnish(app: AppBase, room: (typeof venues)[number], wall: StandardMaterial, stock: Map<string, Entity>) {
+  const { x, y, right, bottom, name, color } = room;
+  const sign = lit(app, name, color);
+  const trim = new StandardMaterial();
+  trim.diffuse = new Color().fromString(color);
+  trim.emissive = trim.diffuse;
+  trim.emissiveIntensity = 0.65;
+  trim.update();
+  const steel = new StandardMaterial();
+  steel.diffuse = new Color(0.16, 0.22, 0.28);
+  steel.update();
+  for (const [a, b, w, h] of room.walls) box(app, "wall", [a + w / 2, 1.55, b + h / 2], [w, 3.1, h], wall);
+  box(app, "north sign", [x + 2.5, 2.88, y - 0.03], [3, 0.55, 0.04], sign).setLocalEulerAngles(0, 180, 0);
+  box(app, "west sign", [x - 0.03, 2.88, y + 2.5], [3, 0.55, 0.04], sign).setLocalEulerAngles(0, -90, 0);
+  box(app, "ceiling strip", [x + 2.5, 3.05, y + 2], [2.4, 0.04, 0.13], trim);
+  box(app, "entry", [x + 2.5, 0.055, y + 0.5], [1, 0.02, 1], trim);
+  box(app, "entry", [x + 0.5, 0.055, y + 2.5], [1, 0.02, 1], trim);
+  box(app, "inventory rail", [right - 1.025, 1.35, (y + bottom) / 2], [0.045, 0.09, bottom - y - 2], trim);
+  for (const b of room.boxes) {
+    const crate = box(app, b.id, [b.x, 0.49, b.y], [0.56, 0.9, 0.74], steel);
+    const lid = box(app, "supply beacon", [b.x, 0.97, b.y], [0.59, 0.09, 0.77], trim);
+    stock.set(b.id, lid);
+    const tag = box(
+      app,
+      "supply label",
+      [b.x + (b.x < x + 2 ? 0.29 : -0.29), 0.66, b.y],
+      [0.68, 0.18, 0.02],
+      lit(app, b.item.toUpperCase(), color),
+    );
+    tag.setLocalEulerAngles(0, b.x < x + 2 ? 90 : -90, 0);
+    crate.render!.castShadows = false;
+  }
+}
+
 export async function buildCity(app: AppBase) {
+  const stock = new Map<string, Entity>();
   const [asphalt, paving, grass, brick, concrete, facade, lamp, treeLarge, treeSmall, planter, van] =
     await Promise.all([
       loadSurface(app, "asphalt"),
@@ -94,6 +153,18 @@ export async function buildCity(app: AppBase) {
     const width = right - left;
     const depth = bottom - top;
     const height = BUILDING_HEIGHT[tile];
+    const room = roomAt(left, top);
+    if (room) {
+      furnish(app, room, buildingMats[tile], stock);
+      box(
+        app,
+        "upper floors",
+        [left + width / 2, (height + 3.1) / 2, top + depth / 2],
+        [width, height - 3.1, depth],
+        buildingMats[tile],
+      );
+      continue;
+    }
     box(
       app,
       `building-${tile}`,
@@ -154,4 +225,5 @@ export async function buildCity(app: AppBase) {
   }
   addModel(app, planter, "planter", [(PARK.left + PARK.right) / 2, 0, (PARK.top + PARK.bottom) / 2], [3, 3, 3]);
   addModel(app, van, "van", [ALLIES.aiden.x + 1.2, 0, ALLIES.aiden.y], [1.1, 1.1, 1.1], 90);
+  return stock;
 }

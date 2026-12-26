@@ -1067,3 +1067,7 @@ kbd {
     display: none;
   }
 }
+#bearing {position:absolute;top:50%;left:50%;pointer-events:none;z-index:3}
+#bearing::before {content:"";position:absolute;top:-48px;left:-10px;border:10px solid transparent;border-bottom-color:currentColor;filter:drop-shadow(0 1px 2px black)}
+.touch-mode #tools #shove {min-width:51px;color:#ffd291}
+@media(max-width:400px){.touch-mode #tools button{padding-inline:3px}.touch-mode #tools{gap:3px}}

@@ -97,6 +97,7 @@ class Game {
   private hitFlash = 0;
   private hurtFlash = 0;
   private lastHealth = 100;
+  private readonly fallen = new Map<string, number>();
   private readonly people = new Map<string, Entity>();
   private readonly pickups = new Map<string, Entity>();
   private readonly bossShots: Entity[] = [];
@@ -130,6 +131,7 @@ class Game {
   }
   private freeze() {
     this.mode = "paused";
+    for (const [id, e] of this.people) if (id.startsWith("zombie-") && e.anim) e.anim.playing = false;
     this.campaign.paused = true;
     this.stepTime = 0;
     this.clearInput();
@@ -139,6 +141,7 @@ class Game {
   private resume() {
     this.campaign.paused = false;
     this.mode = "playing";
+    for (const [id, e] of this.people) if (id.startsWith("zombie-") && e.anim) e.anim.playing = true;
     this.clearInput();
     this.audio.pause(false);
     void this.captureMouse();
@@ -204,6 +207,9 @@ class Game {
     });
 
     el("reload").onclick = () => this.campaign.reload();
+    el("shove").onpointerdown = () => {
+      if (this.mode === "playing") this.campaign.shove();
+    };
     el("aim").onclick = () => (this.aim = !this.aim);
     el("run").onclick = () => (this.sprint = !this.sprint);
   }
@@ -260,6 +266,12 @@ class Game {
 
   startGame() {
     if (this.mode === "playing" || this.briefing.open) return;
+    this.fallen.clear();
+    for (const [id, e] of this.people)
+      if (id.startsWith("zombie-")) {
+        e.destroy();
+        this.people.delete(id);
+      }
     this.campaign = new Campaign(
       (el("mode") as HTMLSelectElement).value as Mode,
       (el("level") as HTMLSelectElement).value as Difficulty,
@@ -381,6 +393,7 @@ class Game {
           e.preventDefault();
           this.held.add(key);
           if (key === "Jump") this.jump();
+          if (key === "Shove") this.campaign.shove();
           if (key === "Interact") this.interact();
           if (key === "Reload") this.campaign.reload();
           if (key === "Swap") this.cycle();
@@ -669,7 +682,8 @@ class Game {
   }
 
   private syncActors(delta: number) {
-    for (const entity of this.people.values()) entity.enabled = false;
+    for (const [id, lid] of stock) lid.enabled = !this.campaign.searched.has(id);
+    for (const [id, e] of this.people) if (!id.startsWith("zombie-")) e.enabled = false;
     for (const [id, ally] of Object.entries(ALLIES) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
       if (this.campaign.mode !== "Campaign" && (id === "aiden" || id === "louis")) continue;
       const entity = this.person(id, id);
@@ -693,6 +707,15 @@ class Game {
     }
     for (const [id, entity] of this.people)
       if (id.startsWith("zombie-") && !this.campaign.zombies.has(id)) {
+        if (!this.fallen.has(id)) {
+          this.fallen.set(id, this.campaign.clock + 1.2);
+          if (entity.anim) {
+            entity.anim.speed = 2.25;
+            entity.anim.baseLayer!.transition("death", 0.05);
+          }
+        }
+        if (this.campaign.clock < this.fallen.get(id)!) continue;
+        this.fallen.delete(id);
         entity.destroy();
         this.people.delete(id);
       }
@@ -713,10 +736,35 @@ class Game {
                 : zombieId(id),
       );
       const shape = monsters[zombie.kind ?? "walker"];
-      const height = shape.height * (zombie.action ? 0.94 : 1);
+      const height = shape.height;
       const scale = ZOMBIE_SCALE[entity.name] ?? 1;
-      if (!boss) entity.setLocalScale(scale * shape.width, scale * height, scale * shape.width);
+      // Preserve the horizontal footprint of the original meshes in narrow doorways.
+      const width = (entity.name === "zombie-b" ? 0.5 : 0.56) * shape.width;
+      if (!boss) entity.setLocalScale(width, scale * height, width);
       this.placePerson(entity, pose.x, pose.y);
+      if (!boss && entity.anim) {
+        const a = zombie.action;
+        if (a) {
+          entity.lookAt(pose.x + a.dx, entity.getPosition().y, pose.y + a.dy);
+          entity.rotate(0, 180, 0);
+        }
+        const state = a
+          ? "attack"
+          : (zombie.flinch ?? 0) > this.campaign.clock
+            ? "hurt"
+            : (zombie.rest ?? 0) > this.campaign.clock
+              ? "idle"
+              : "walk";
+        const layer = entity.anim.baseLayer!;
+        if (layer.activeState !== state) layer.transition(state, 0.055);
+        entity.anim.speed = a
+          ? (entity.name === "zombie-b" ? 0.5 : 0.75) / a.duration
+          : state === "hurt"
+            ? 2
+            : zombie.kind === "runner"
+              ? 2
+              : 1;
+      }
       if (!boss) entity.setPosition(pose.x, groundedY(entity) * height, pose.y);
     }
     for (const [id, pickup] of this.campaign.weaponPickups) {
@@ -813,7 +861,13 @@ class Game {
       : "MELEE";
     const info = k.reloadTime ? "RELOAD " + Math.floor((1 - k.reloadTime / k.duration) * 100) + "%" : ammo;
     const status =
-      info + " · RUN " + Math.round(25 * k.stamina) + "%" + (k.armor ? " · " + k.armor + " ARMOR" : "");
+      info +
+      (c.shock ? " · ⚡" + c.shock : "") +
+      (c.boost ? " · BOOST " + c.boost : "") +
+      " · RUN " +
+      Math.round(25 * k.stamina) +
+      "%" +
+      (k.armor ? " · " + k.armor + " ARMOR" : "");
     if (el("readout").textContent !== status) el("readout").textContent = status;
     const destination = stage === "rescue" ? MEGHAN : stage === "extract" ? ALLIES.aiden : null;
     const bearing = destination
@@ -827,20 +881,44 @@ class Game {
         Math.ceil(Math.hypot(destination.x - graham.x, destination.y - graham.y)) +
         " m"
       : "";
-    const notice =
-      c.warning ||
-      waypoint ||
-      (c.defending
-        ? "RELAY · Stay close " + Math.ceil(6 - c.relay) + "s"
-        : !profile.tutorial && c.time < 7 && !k.weapons.has("shotgun")
-          ? action
-            ? ""
-            : this.touchLayout
-              ? "Approach Ben · Tap the gold action"
-              : "Approach Ben · Press " + el("action-key").textContent + " for shotgun"
-          : this.freeAim && !this.touchLayout
-            ? "Free aim · Click to capture"
-            : "");
+    const threat = c.threat,
+      hit = c.damageCue,
+      indicator = el("bearing"),
+      banner = el("notice");
+    indicator.hidden = !threat && !hit;
+    indicator.style.transform = "rotate(" + (threat?.angle ?? hit?.angle ?? 0) + "rad)";
+    const color = threat?.counter ? "#6affcf" : "#ff614c";
+    indicator.style.color = color;
+    banner.style.borderBottom = threat ? "2px solid " + color : "";
+    banner.style.backgroundImage = threat
+      ? "linear-gradient(to right, #9c302e " + threat.progress * 100 + "%, transparent 0)"
+      : "";
+    const shove = el("shove") as HTMLButtonElement;
+    shove.disabled = c.pushWait > 0;
+    const pushLabel = c.pushWait ? c.pushWait.toFixed(1) + "s" : threat?.counter ? "Parry" : "Shove";
+    if (shove.textContent !== pushLabel) shove.textContent = pushLabel;
+    if (el("push-label").textContent !== pushLabel) el("push-label").textContent = pushLabel;
+    const notice = threat
+      ? threat.hint === "SHOVE"
+        ? (this.touchLayout ? "TAP " : document.querySelector('[data-bind="Shove"]')!.textContent + " ") +
+          (threat.counter ? "PARRY!" : "SHOVE")
+        : threat.hint
+      : hit?.label ||
+        c.warning ||
+        c.feedbackText ||
+        waypoint ||
+        c.room?.name ||
+        (c.defending
+          ? "RELAY · Stay close " + Math.ceil(6 - c.relay) + "s"
+          : !profile.tutorial && c.time < 7 && !k.weapons.has("shotgun")
+            ? action
+              ? ""
+              : this.touchLayout
+                ? "Approach Ben · Tap the gold action"
+                : "Approach Ben · Press " + el("action-key").textContent + " for shotgun"
+            : this.freeAim && !this.touchLayout
+              ? "Free aim · Click to capture"
+              : "");
     if ((c.time >= 7 || k.weapons.has("shotgun")) && !profile.tutorial) {
       profile.tutorial = true;
       save();
@@ -935,7 +1013,7 @@ sun.addComponent("light", {
 sun.setEulerAngles(48, 32, 0);
 app.root.addChild(sun);
 
-await buildCity(app);
+const stock = await buildCity(app);
 const models = await loadCharacters(app);
 const viewmodels = await loadViewmodels(app);
 let game: Game;

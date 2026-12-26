@@ -109,6 +109,10 @@ export class WeaponAudio {
     this.syncMusic();
   }
   cue(name: string) {
+    if (name === "swipe") return this.effect("growl", 1.6);
+    if (name === "counter") return this.effect("strike", 1.26);
+    if (name === "shove") return this.effect("impact", 0.8);
+    if (name === "miss") return this.effect("slash", 0.74);
     if (name === "danger") return this.effect("growl", 1.3);
     if (name === "reward") return this.effect("radio");
     const ctx = this.app.soundManager?.context;

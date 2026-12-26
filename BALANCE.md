@@ -10,10 +10,10 @@ discovery, distraction, kiting or the time spent choosing an upgrade.
 
 | Route | Initial result | Final result | Seconds | Damage received | Score |
 | --- | --- | --- | ---: | ---: | ---: |
-| Pistol | Down at 104s | Extracted | 117 | 75 | 546 |
-| Ben's shotgun | Down at 81s | Extracted | 118 | 148 | 518 |
+| Pistol | Down at 104s | Extracted | 115 | 61 | 560 |
+| Ben's shotgun | Down at 81s | Extracted | 118 | 122 | 526 |
 | Rifle | Extracted with 28 HP | Extracted with 70 HP | 104 | 65 | 555 |
-| Ben, locker, relay | Down at 44s | Down in wave three | 77 | 153 | 383 |
+| Ben, locker, relay | Down at 44s | Down in wave three | 78 | 135 | 383 |
 
 The first pass exhausted shotgun shells and punished staying still during
 simultaneous attacks. We increased per-pellet damage from 0.62 to 0.82, gave

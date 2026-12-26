@@ -1,3 +1,4 @@
+import { venues, boxes } from "../../shared/interiors.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ALLIES, Campaign } from "../src/Campaign.ts";
@@ -104,6 +105,9 @@ test("movement, loss, and a fresh campaign are local to Graham", () => {
   run.graham.health = 5;
   run.zombies.set("test-zombie", { x: run.graham.x + 0.5, y: run.graham.y, health: 2, nextAttackAt: 0 });
   tick(run, 1);
+  assert.equal(run.graham.health,5);
+  assert.ok(run.threat);
+  tick(run, 45);
   assert.equal(run.stage, "overrun");
   const retry = new Campaign();
   assert.equal(retry.graham.health, 100);
@@ -251,4 +255,97 @@ test("shots hit the head and miss well beside the body", () => {
   run.graham.angle = 0.28;
   assert.equal(run.fire().hit, false);
   assert.equal(zombie.health, 1);
+});
+
+test("every supply room has two clear entrances and a solid east wall", () => {
+  for (const v of venues) {
+    const center = { x: v.x + 2.5, y: v.y + 2.5 };
+    for (const b of v.boxes) assert.equal(tileAt(b.x, b.y), "0", b.id);
+    for (const door of [
+      { x: v.x - 0.5, y: center.y },
+      { x: center.x, y: v.y - 0.5 },
+    ])
+      assert.ok(hasLineOfSight(center, door), v.name);
+    assert.ok(!hasLineOfSight(center, { x: v.right + 0.5, y: center.y }));
+  }
+});
+test("supplies persist when full, cannot be farmed and reset per run", () => {
+  for (const box of boxes) {
+    const run = new Campaign();
+    Object.assign(run.graham, { x: box.x, y: box.y });
+    if (box.item === "pass") {
+      run.interaction.perform();
+      assert.equal(run.room.name, box.id.startsWith("METRO N") ? "METRO S" : "METRO N");
+      assert.equal(run.interaction, undefined);
+      continue;
+    }
+    if (box.item === "med") {
+      run.interaction.perform();
+      assert.equal(run.searched.size, 0);
+      run.graham.health = 32;
+    }
+    if (box.item === "ammo") run.kit.give("smg");
+    const action = run.interaction;
+    action.perform();
+    assert.ok(run.searched.has(box.id), box.id);
+    action.perform();
+    assert.equal(run.interaction, undefined);
+    if (box.item === "med") assert.equal(run.graham.health, 82);
+    if (box.item === "shock") assert.equal(run.shock, 12);
+    if (box.item === "stim") assert.equal(run.boost, 25);
+  }
+});
+function encounter() {
+  const run = new Campaign("Campaign", "Standard", 42);
+  run.graham.angle = 0;
+  run.zombies.set("zombie-99", { x: run.graham.x + 0.9, y: run.graham.y, health: 4, nextAttackAt: 0 });
+  tick(run, 1);
+  assert.equal(run.threat.hint, "SHOVE");
+  return run;
+}
+test("a timed shove interrupts, stuns and recovers faster", () => {
+  const run = encounter();
+  tick(run, 23);
+  assert.ok(run.threat.counter);
+  assert.ok(run.shove());
+  assert.equal(run.threat, undefined);
+  assert.ok(!run.shove());
+  assert.ok(run.events.includes("counter"));
+  tick(run, 45);
+  assert.equal(run.pushWait, 0);
+  assert.equal(run.graham.health, 100);
+  assert.ok(run.zombies.get("zombie-99").rest > run.clock);
+});
+test("swipes lock direction and damage feedback distinguishes armor", () => {
+  const run = encounter();
+  run.graham.x += 1.6;
+  tick(run, 35);
+  assert.equal(run.feedbackText, "DODGED");
+  assert.equal(run.graham.health, 100);
+  const armored = encounter();
+  armored.kit.armor = 25;
+  tick(armored, 35);
+  assert.match(armored.damageCue.label, /ARMOR/);
+  assert.equal(armored.graham.health, 100);
+});
+test("a walker follows the player through the police entrance", () => {
+  const run = new Campaign("Campaign", "Story", 42);
+  Object.assign(run.graham, { x: 12.5, y: 12.5 });
+  const walker = { x: 8.5, y: 12.5, health: 3, nextAttackAt: 0 };
+  run.zombies.set("zombie-99", walker);
+  tick(run, 190);
+  assert.ok(walker.x > 11);
+  assert.ok(walker.action?.swipe);
+});
+test("a charged shot interrupts a winding-up brute", () => {
+  const run = new Campaign("Campaign", "Standard", 42);
+  const brute = { kind: "brute", x: run.graham.x + 1.6, y: run.graham.y, health: 9, nextAttackAt: 0 };
+  run.zombies.set("zombie-99", brute);
+  tick(run, 1);
+  assert.ok(brute.action);
+  run.shock = 1;
+  assert.ok(run.fire().hit);
+  assert.equal(run.shock, 0);
+  assert.equal(brute.action, undefined);
+  assert.equal(run.feedbackText, "INTERRUPTED");
 });

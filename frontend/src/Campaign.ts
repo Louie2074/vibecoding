@@ -1,3 +1,4 @@
+import { roomAt, rewards, boxes, type Supply } from "../../shared/interiors";
 import { Kit, ammo, perks, type Perk } from "./kit";
 import { monsters, presets, sites, seedFor, type Kind, type Difficulty, type Mode } from "./rules";
 import { HORDE_SIZE, MEGHAN } from "../../shared/campaign.js";
@@ -24,7 +25,8 @@ type Zombie = Point & {
   kind?: Kind;
   extra?: boolean;
   rest?: number;
-  action?: { at: number; dx: number; dy: number; distance: number };
+  flinch?: number;
+  action?: { swipe?: boolean; duration: number; at: number; dx: number; dy: number; distance: number };
   nextAttackAt: number;
 };
 type Pickup = Point & { weaponType: string };
@@ -64,7 +66,8 @@ export class Campaign {
   private route?: { cell: number; distances: Int16Array };
 
   readonly kit = new Kit(this.graham);
-  readonly events: ("step" | "land" | "reload" | "danger" | "reward")[] = [];
+  readonly events: ("step" | "land" | "reload" | "danger" | "reward" | "shove" | "counter" | "miss" | "swipe")[] =
+    [];
   readonly pools: (Point & { until: number })[] = [];
   readonly stats = { shots: 0, hits: 0, damage: 0, best: 0, heads: 0, base: 0, skill: 0, side: 0, finish: 0 };
   wave = 1;
@@ -158,11 +161,88 @@ export class Campaign {
     this.warningUntil = this.elapsed + seconds;
     this.events.push("danger");
   }
-  private hurt(n: number) {
+  private pushAt = 0;
+  private swipeAt = 0;
+  private damageUntil = 0;
+  private damageAngle = 0;
+  private damageLabel = "";
+  get clock() {
+    return this.elapsed;
+  }
+  get pushWait() {
+    return Math.max(0, this.pushAt - this.elapsed);
+  }
+  get damageCue() {
+    if (this.damageUntil <= this.elapsed) return;
+    return { angle: shortestAngle(this.damageAngle - this.graham.angle), label: this.damageLabel };
+  }
+  private inFront(z: Point) {
+    return (
+      Math.abs(shortestAngle(Math.atan2(z.y - this.graham.y, z.x - this.graham.x) - this.graham.angle)) < 1.05
+    );
+  }
+  get threat() {
+    let first: Zombie | undefined;
+    for (const z of this.zombies.values()) {
+      if (z.action && (!first || z.action.at < first.action!.at)) first = z;
+    }
+    const a = first?.action;
+    if (!first || !a) return;
+    const left = a.at - this.elapsed;
+    const pushable = first.kind !== "boss" && this.inFront(first) && this.canReach(first, 2.1);
+    return {
+      angle: shortestAngle(Math.atan2(first.y - this.graham.y, first.x - this.graham.x) - this.graham.angle),
+      progress: Math.min(1, 1 - left / a.duration),
+      counter: left > 0 && left <= 0.22 && pushable && !this.pushWait,
+      hint:
+        pushable && !this.pushWait
+          ? "SHOVE"
+          : a.swipe
+            ? "BACK AWAY"
+            : first.kind === "brute"
+              ? "DODGE SLAM"
+              : first.kind === "spitter"
+                ? "MOVE · ACID"
+                : "SIDESTEP",
+    };
+  }
+  private interrupt(z: Zombie, seconds: number) {
+    z.action = undefined;
+    z.flinch = this.elapsed + 0.24;
+    z.rest = this.elapsed + seconds;
+    z.nextAttackAt = z.rest + 0.12;
+  }
+  shove() {
+    if (this.frozen || this.pushWait) return false;
+    let count = 0,
+      perfect = false;
+    for (const [id, z] of this.zombies) {
+      if (id === EPSTEIN.id || !this.inFront(z) || !this.canReach(z, 2.1)) continue;
+      const left = (z.action?.at ?? 0) - this.elapsed;
+      const counter = left > 0 && left <= 0.22;
+      perfect ||= counter;
+      const angle = Math.atan2(z.y - this.graham.y, z.x - this.graham.x);
+      this.interrupt(z, counter ? 1.7 : 0.72);
+      const force = z.kind === "brute" ? 0.045 : 0.105;
+      for (let i = 0; i < (counter ? 16 : 10); i++)
+        moveInCity(z, Math.cos(angle) * force, Math.sin(angle) * force);
+      count++;
+    }
+    this.pushAt = this.elapsed + (perfect ? 0.65 : 1.8);
+    this.warning = "";
+    this.feedback(perfect ? "COUNTER · STUNNED" : count ? "SHOVED ×" + count : "SHOVE · OUT OF REACH");
+    this.events.push(perfect ? "counter" : count ? "shove" : "miss");
+    return true;
+  }
+  private hurt(n: number, source: Point) {
     if (this.elapsed < this.immune || this.finished) return;
     this.immune = this.elapsed + 0.72;
     const raw = Math.max(5, Math.ceil(n * this.rules.hurt)),
       absorbed = Math.min(this.kit.armor, raw);
+    this.damageUntil = this.elapsed + 0.65;
+    this.damageAngle = Math.atan2(source.y - this.graham.y, source.x - this.graham.x);
+    this.damageLabel =
+      (absorbed ? "−" + absorbed + " ARMOR " : "") + (raw > absorbed ? "−" + (raw - absorbed) + " HP" : "");
     this.kit.armor -= absorbed;
     this.stats.damage += Math.min(this.graham.health, raw - absorbed);
     this.graham.health = Math.max(0, this.graham.health - raw + absorbed);
@@ -236,16 +316,29 @@ export class Campaign {
     if (z.action) {
       const a = z.action;
       if (t < a.at) return true;
+      if (a.swipe) {
+        const facing = (this.graham.x - z.x) * a.dx + (this.graham.y - z.y) * a.dy;
+        if (visible && d < 1.38 && (d < 0.12 || facing > d * 0.45)) this.hurt(kind === "boss" ? 7 : 5, z);
+        else {
+          this.feedback("DODGED");
+          this.events.push("miss");
+        }
+        z.action = undefined;
+        z.rest = t + 0.48;
+        z.nextAttackAt = t + 0.82;
+        return true;
+      }
       if (kind === "spitter") {
         this.projectiles.push({ x: z.x, y: z.y, dx: a.dx, dy: a.dy, acid: true, left: a.distance });
       } else if (kind === "brute") {
-        if (visible && d < 2.25) this.hurt(22);
+        if (visible && d < 2.25) this.hurt(22, z);
+        else this.feedback("SLAM EVADED");
       } else if (t < a.at + 0.55) {
         const x = z.x,
           y = z.y;
         moveInCity(z, a.dx * 0.14, a.dy * 0.14);
         if (visible && d < 0.95) {
-          this.hurt(charge ? 14 : 9);
+          this.hurt(charge ? 14 : 9, z);
         } else if (Math.hypot(x - z.x, y - z.y) > 0.12) return true;
       }
       z.action = undefined;
@@ -258,6 +351,7 @@ export class Campaign {
     if (!range || !visible || d > range || t < z.nextAttackAt || t < this.nextSpecial) return false;
     this.nextSpecial = t + 1.3;
     z.action = {
+      duration: 0.85,
       at: t + 0.85,
       dx: (this.graham.x - z.x) / (d || 1),
       dy: (this.graham.y - z.y) / (d || 1),
@@ -281,6 +375,8 @@ export class Campaign {
   advance(input: PlayerInput) {
     if (this.frozen) return;
     this.elapsed += MOVEMENT_STEP;
+    if (this.elapsed >= this.feedbackUntil) this.feedbackText = "";
+    if (this.boost) this.kit.stamina = 4;
     if (this.elapsed > this.warningUntil) this.warning = "";
     const player = this.graham;
     const { x, y, airTime } = player;
@@ -310,14 +406,23 @@ export class Campaign {
       const visible = hasLineOfSight(zombie, player);
       const kind = zombie.kind ?? (boss ? "boss" : "walker");
       if (this.special(zombie, kind, visible)) continue;
-      if (visible && Math.hypot(player.x - zombie.x, player.y - zombie.y) <= (boss ? 1 : 0.8)) {
-        if (this.elapsed >= zombie.nextAttackAt) {
-          zombie.nextAttackAt = this.elapsed + 1;
-          this.hurt(boss ? 7 : 5);
+      const d = this.distanceTo(zombie);
+      if (visible && d <= 1.05) {
+        if (this.elapsed >= zombie.nextAttackAt && this.elapsed >= this.swipeAt) {
+          const duration = this.difficulty === "Story" ? 0.72 : this.difficulty === "Nightmare" ? 0.45 : 0.56;
+          zombie.action = {
+            swipe: true,
+            duration,
+            at: this.elapsed + duration,
+            dx: d ? (player.x - zombie.x) / d : Math.cos(player.angle),
+            dy: d ? (player.y - zombie.y) / d : Math.sin(player.angle),
+            distance: d,
+          };
+          this.swipeAt = this.elapsed + 0.34;
+          this.events.push("swipe");
         }
         continue;
       }
-
       if (!visible && this.route?.cell !== cell) {
         this.route = { cell, distances: distancesFrom(player) };
       }
@@ -359,7 +464,7 @@ export class Campaign {
     for (let i = this.pools.length - 1; i >= 0; i--) {
       const pool = this.pools[i];
       if (pool.until < this.elapsed) this.pools.splice(i, 1);
-      else if (this.canReach(pool, 1.15)) this.hurt(4);
+      else if (this.canReach(pool, 1.15)) this.hurt(4, pool);
     }
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const shot = this.projectiles[i];
@@ -378,7 +483,7 @@ export class Campaign {
       }
       if (this.canReach(shot, EPSTEIN.shotRadius + 0.18)) {
         this.projectiles.splice(i, 1);
-        this.hurt(EPSTEIN.shotDamage);
+        this.hurt(EPSTEIN.shotDamage, shot);
       }
     }
   }
@@ -399,6 +504,8 @@ export class Campaign {
       w = weaponStats(name),
       blade = name === "lightsaber",
       buck = name === "shotgun";
+    const charged = !blade && this.shock > 0;
+    if (charged) this.shock--;
     this.stats.shots++;
     this.nextShotAt = this.elapsed + w.cooldown;
     const targets = new Map<string, { z: Zombie; damage: number; head: boolean }>();
@@ -431,7 +538,7 @@ export class Campaign {
       }
       for (const { id, z, boss, head } of hits) {
         if (!blade && id !== selected) continue;
-        const base = w.damage + (blade && this.kit.perks.has("blade") ? 3 : 0);
+        const base = w.damage + (charged ? (buck ? 0.25 : 1) : 0) + (blade && this.kit.perks.has("blade") ? 3 : 0);
         const damage = base * (head ? (boss ? 1.3 : 2) : 1) * (boss && (z.rest ?? 0) > this.elapsed ? 1.5 : 1);
         targets.set(id, { z, damage: (targets.get(id)?.damage ?? 0) + damage, head });
       }
@@ -449,7 +556,17 @@ export class Campaign {
           this.healAt = this.elapsed + 3;
         }
       }
-      if (z.health > 0) continue;
+      if (z.health > 0) {
+        if (id !== EPSTEIN.id) {
+          if (z.action && (head || charged || blade || damage >= 3)) {
+            this.interrupt(z, 0.85);
+            this.warning = "";
+            this.feedback("INTERRUPTED");
+          } else if (!z.action) z.flinch = this.elapsed + 0.17;
+        }
+        continue;
+      }
+      if (z.action) this.warning = "";
       kill = true;
       this.zombies.delete(id);
       p.kills++;
@@ -499,6 +616,7 @@ export class Campaign {
       this.weaponPickups.set("dropped-" + old, { ...this.dropPoint(), weaponType: old });
       p.weapons[p.equippedSlot] = name;
     }
+    this.weaponPickups.delete("dropped-" + name);
     this.kit.give(name, this.droppedAmmo.get(name));
     this.droppedAmmo.delete(name);
   }
@@ -512,6 +630,109 @@ export class Campaign {
       if (tileAt(point.x, point.y) === "0") return point;
     }
     return { x: player.x, y: player.y };
+  }
+  readonly searched = new Set<string>();
+  shock = 0;
+  private sprintUntil = 0;
+  private transitUntil = 0;
+  get boost() {
+    return Math.max(0, Math.ceil(this.sprintUntil - this.elapsed));
+  }
+  get room() {
+    return roomAt(this.graham.x, this.graham.y);
+  }
+  private supplies() {
+    const room = this.room;
+    if (!room) return;
+    const box = room.boxes
+      .filter(
+        (b) =>
+          !this.searched.has(b.id) &&
+          this.canReach(b, 1.32) &&
+          (b.item !== "pass" || this.elapsed >= this.transitUntil),
+      )
+      .sort((a, b) => this.distanceTo(a) - this.distanceTo(b))[0];
+    if (!box) return;
+    const { item } = box;
+    const weapon = item === "rifle" || item === "smg";
+    const trade = weapon && !this.kit.weapons.has(item) && this.twoSlots && this.graham.weapons.length === 2;
+    const label =
+      item === "pass"
+        ? "Ride to " + (room.name === "METRO N" ? "South" : "North") + " station"
+        : weapon && this.kit.weapons.has(item)
+          ? rewards[item] + " ammo"
+          : rewards[item];
+    return {
+      label: label + (trade ? " · Drop " + this.graham.weaponType : ""),
+      perform: () => this.collect(box, label),
+    };
+  }
+  private collect(box: Supply, label: string) {
+    if (this.frozen || this.searched.has(box.id) || !this.canReach(box, 1.32)) return;
+    const p = this.graham,
+      k = this.kit;
+    if (box.item === "pass") {
+      if (this.elapsed < this.transitUntil) return;
+      const destination = boxes.find((b) => b.item === "pass" && b !== box)!;
+      p.x = destination.x - 1.16;
+      p.y = destination.y;
+      p.angle = -Math.PI / 2;
+      p.pitch = 0;
+      this.transitUntil = this.elapsed + 2;
+      this.dispatch = "Metro · " + this.room?.name;
+      return;
+    }
+    if ((box.item === "med" && p.health >= 100) || (box.item === "armor" && k.armor >= 75)) {
+      this.dispatch = "Already full · supplies left here";
+      this.feedback("FULL · Saved for later");
+      return;
+    }
+    switch (box.item) {
+      case "med":
+        p.health = Math.min(100, p.health + 50);
+        break;
+      case "armor":
+        k.armor = Math.min(75, k.armor + 30);
+        break;
+      case "stim":
+        this.sprintUntil = Math.max(this.elapsed, this.sprintUntil) + 25;
+        break;
+      case "shock":
+        this.shock += 12;
+        break;
+      case "smg":
+      case "rifle":
+        this.takeWeapon(box.item);
+        break;
+      case "cache":
+        k.armor = Math.min(75, k.armor + 40);
+        this.patrol += 2;
+        this.resupply();
+        break;
+      case "ammo": {
+        let loaded = false;
+        for (const [name, gun] of k.weapons)
+          if (Number.isFinite(gun.reserve)) {
+            gun.reserve += 2 * ammo[name][0] * (k.perks.has("stock") ? 2 : 1);
+            loaded = true;
+          }
+        if (!loaded) {
+          this.feedback("Bring a rifle, shotgun or SMG");
+          return;
+        }
+        break;
+      }
+    }
+    this.searched.add(box.id);
+    this.award("side", 10);
+    this.dispatch = "Recovered · " + label;
+    this.feedback("+10 · " + label);
+  }
+  feedbackText = "";
+  private feedbackUntil = 0;
+  private feedback(text: string) {
+    this.feedbackText = text;
+    this.feedbackUntil = this.elapsed + 1.5;
   }
   get interaction() {
     if (this.frozen) return;
@@ -536,6 +757,8 @@ export class Campaign {
       };
     }
 
+    const supply = this.supplies();
+    if (supply) return supply;
     if (!this.locker && this.canReach(sites.locker, 1.6))
       return {
         label: "Supplies + heal / alerts 2 enemies",

@@ -1,3 +1,4 @@
+import { roomAt } from "./interiors.js";
 export const CITY_WIDTH = 64;
 export const CITY_HEIGHT = 52;
 
@@ -23,6 +24,8 @@ export const BUILDINGS = BLOCK_ROWS.flatMap((row, rowIndex) =>
 export const CITY_MAP = Array.from({ length: CITY_HEIGHT }, (_, y) =>
   Array.from({ length: CITY_WIDTH }, (_, x) => {
     if (!x || !y || x === CITY_WIDTH - 1 || y === CITY_HEIGHT - 1) return "1";
+    const room = roomAt(x, y);
+    if (room && !room.walls.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h)) return "0";
     return BUILDINGS.find(([left, top, right, bottom]) =>
       x >= left && x < right && y >= top && y < bottom,
     )?.[4] ?? "0";
