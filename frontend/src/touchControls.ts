@@ -236,7 +236,7 @@ export class TouchControls {
     for (const panel of this.phases) panel.hidden = panel.dataset.phasePanel !== phase;
   }
 
-  updateCombat(alive: boolean, action?: string, canSwitch = false, flying = false) {
+  updateCombat(alive: boolean, action?: string, canSwitch = false, flying = false, dash = false) {
     const label = action ?? "Interact";
     if (this.pickup.textContent !== label) this.pickup.textContent = label;
     this.pickup.hidden = this.pickup.disabled = !alive || !action;
@@ -244,7 +244,7 @@ export class TouchControls {
     if (!alive) this.reset();
     this.fireButton.disabled = !alive;
     this.jumpButton.disabled = !alive;
-    const jumpLabel = flying ? "Fly" : "Jump";
+    const jumpLabel = dash ? "Dash" : flying ? "Fly" : "Jump";
     if (this.jumpButton.textContent !== jumpLabel) this.jumpButton.textContent = jumpLabel;
   }
 

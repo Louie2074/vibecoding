@@ -1,3 +1,5 @@
+import { eyeHeight } from "../../shared/movement.ts";
+import { monsterSize } from "../src/rules.ts";
 import { encode, decode } from "../src/checkpoints.ts";
 import { Campaign, ALLIES } from "../src/Campaign.ts";
 import { MEGHAN } from "../../shared/campaign.ts";
@@ -6,7 +8,7 @@ import { chaseWaypoint, cityCell, distancesFrom } from "../src/zombieRoutes.ts";
 import { WEAPONS } from "../../shared/weapons.ts";
 import { unlockTier } from "../src/rules.ts";
 import { sites } from "../src/rules.ts";
-export function play(mode, difficulty, seed, route = "pistol", limit = 300, reload = false) {
+export function play(mode, difficulty, seed, route = "pistol", limit = 300, reload = false, precision = false) {
   let c = new Campaign(mode, difficulty, seed),
     p = c.graham;
   const goals = route === "detour" ? [ALLIES.ben, sites.locker, sites.relay] : [];
@@ -98,7 +100,7 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300, relo
         .sort((a, b) => dist(a) - dist(b))[0];
       if (z && dist(z) < WEAPONS[p.weaponType].range - 0.1) {
         p.angle = Math.atan2(z.y - p.y, z.x - p.x);
-        p.pitch = 0;
+        p.pitch = precision ? Math.atan2(1.85 * monsterSize(z.kind ?? "walker", z.elite).height - eyeHeight(p), dist(z)) : 0;
         const shot = c.fire();
         if (shot) {
           weapons.add(shot.weaponType);

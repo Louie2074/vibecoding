@@ -101,7 +101,7 @@ test("shop equipment, career stats and chapter state round trip without duplicat
 });
 import { play } from "./routes.mjs";
 test("campaign extracts identically through reloads every two seconds and all perk choices", () => {
-  const result = play("Campaign", "Standard", 42, "rifle", 300, true);
+  const result = play("Campaign", "Standard", 42, "rifle", 300, true, true);
   assert.equal(result.stage, "cleared");
-  assert.deepEqual(result, play("Campaign", "Standard", 42, "rifle"));
+  assert.deepEqual(result, play("Campaign", "Standard", 42, "rifle", 300, false, true));
 });

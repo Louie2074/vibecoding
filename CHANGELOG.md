@@ -58,3 +58,9 @@
 
 - Added 65 original spoken clips generated with Sound for eight roles. Campaign scenes, chapter reports, dispatch calls, discoveries and the post-credits transmission use the same cast.
 - Added independent voice volume, radio filtering, music ducking and a bounded cache. Wave calls use reusable wording with the number on screen.
+
+## Difficulty and movement
+
+- Reduced base damage by 20% for all 14 ranged Blood Shop weapons. Gun upgrades now add 35% per tier and beam upgrades add 15%. The pistol keeps its starting damage and the blade retains its melee stats.
+- Raised new enemy and guardian health on Standard and Nightmare. Existing saves keep the current HP of already spawned enemies.
+- Added sprint leaps and directional air dashes with stamina costs, collision checks, touch hints and checkpoint support.

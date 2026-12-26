@@ -1560,6 +1560,7 @@ class Game {
       : "";
     const shove = el("shove") as HTMLButtonElement;
     shove.disabled = c.pushWait > 0;
+    el("dash-help").hidden = !c.canDash;
     const pushLabel = c.pushWait ? c.pushWait.toFixed(1) + "s" : threat?.counter ? "Parry" : "Shove";
     if (shove.textContent !== pushLabel) shove.textContent = pushLabel;
     if (el("push-label").textContent !== pushLabel) el("push-label").textContent = pushLabel;
@@ -1620,7 +1621,7 @@ class Game {
             ? guardian.hint
             : c.level === 1
               ? "Sidestep rushes · Jump slams"
-              : boss && boss.health <= 12
+              : boss && boss.health <= guardian.health / 2
                 ? "Wide volley · Keep moving"
                 : "Dodge the acid spray"
           : ["Strafe the salvo", "Sidestep the ram", "Jump the pulse", "Jump between shots"][c.phase - 1],
@@ -1631,7 +1632,7 @@ class Game {
     }[stage];
     const alive = graham.health > 0;
     if (this.touchLayout) {
-      this.touch.updateCombat(alive, action, graham.weapons.length > 1, graham.suited);
+      this.touch.updateCombat(alive, action, graham.weapons.length > 1, graham.suited, c.canDash);
     }
     this.hud.render({
       health: graham.health,

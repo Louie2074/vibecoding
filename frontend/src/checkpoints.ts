@@ -23,6 +23,7 @@ function hydrate(target: object, data: Record<string, unknown>) {
     if (value === undefined) {
       if (
         [
+          "burstX", "burstY", "burstTicks", "dashAt", "jumpHeld",
           "secrets",
           "called",
           "guardiansDown",
@@ -94,6 +95,7 @@ export function decode(raw: string): Campaign | undefined {
     )
       return;
     hydrate(c, s);
+    if (!c.validMobility) return;
     for (const [weapon, n] of Object.entries(s.mastery ?? {}))
       if (Object.hasOwn(WEAPONS, weapon) && typeof n === "number" && Number.isSafeInteger(n) && n >= 0)
         c.mastery[weapon] = n;

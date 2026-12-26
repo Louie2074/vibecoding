@@ -96,7 +96,7 @@ test("refuse malformed inventory, effects, and missing state during file transfe
 });
 import { play } from "./routes.mjs";
 test("Nightmare can be extracted with purchased upgrades and timed defenses across saves", () => {
-  const result = play("Campaign", "Nightmare", 7, "prepared", 300, true);
+  const result = play("Campaign", "Nightmare", 7, "prepared", 300, true, true);
   assert.equal(result.stage, "cleared");
   assert.ok(result.weapons.includes("rifle"));
 });

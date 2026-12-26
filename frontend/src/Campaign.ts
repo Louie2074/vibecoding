@@ -30,6 +30,10 @@ import { shortestAngle } from "./scenes/smoothPose.js";
 
 const NPC_RADIUS = 1.35;
 
+function upgradeRate(weapon: string) {
+  return weapon === "laser" ? 0.15 : weapon === "lightsaber" ? 0.5 : 0.35;
+}
+
 export const ALLIES = {
   ben: { x: 8.5, y: 7.5, name: "Ben" },
   doug: { x: 8.5, y: 32.5, name: "Doug" },
@@ -172,7 +176,8 @@ export class Campaign {
     if (this.level >= 3) return operations[this.level - 1][this.task];
   }
   get guardian() {
-    return guardians[this.endless ? guardians.length - 1 : this.level - 1];
+    const boss = guardians[this.endless ? guardians.length - 1 : this.level - 1];
+    return { ...boss, health: Math.round(boss.health * this.rules.toughness) };
   }
   private checkGuardian() {
     if (!this.endless && this.stage === "horde" && !this.left && !this.mission) this.startBossFight();
@@ -643,7 +648,7 @@ export class Campaign {
       kind,
       extra,
       elite,
-      health: elite ? this.guardian.health : kind === "boss" ? EPSTEIN.health : monsters[kind].hp,
+      health: elite ? this.guardian.health : monsters[kind].hp * this.rules.toughness,
       nextAttackAt: this.elapsed + 1,
     });
     if ((!elite || kind === "boss") && hasLineOfSight(point, this.graham, this.world.grid))
@@ -666,6 +671,7 @@ export class Campaign {
     this.nextSpawnAt = this.elapsed + 2;
     if (!this.endless) {
       const { x, y } = this.district;
+      this.burstTicks = 0;
       Object.assign(this.graham, { x, y, angle: 0, pitch: 0, airTime: 0, altitude: 0 });
       this.route = undefined;
       this.searched.clear();
@@ -916,7 +922,7 @@ export class Campaign {
         return true;
       }
       if (kind === "spitter") {
-        for (const angle of z.elite ? (z.health <= 12 ? [-0.6, -0.3, 0, 0.3, 0.6] : [-0.35, 0, 0.35]) : [0]) {
+        for (const angle of z.elite ? (z.health <= this.guardian.health / 2 ? [-0.6, -0.3, 0, 0.3, 0.6] : [-0.35, 0, 0.35]) : [0]) {
           const c = Math.cos(angle),
             s = Math.sin(angle);
           this.projectiles.push({
@@ -931,7 +937,7 @@ export class Campaign {
       } else if (kind === "brute") {
         if (visible && !this.airborne() && d < 2.25) this.hurt(22, z);
         else this.feedback("SLAM EVADED");
-        if (z.elite && z.health <= 8 && !a.repeat) {
+        if (z.elite && z.health <= this.guardian.health / 2 && !a.repeat) {
           z.action = { ...a, repeat: true, duration: 0.76, at: t + 0.76, released: false };
           this.alert("DOUBLE SLAM · JUMP AGAIN", 0.76, "warden-wind");
           return true;
@@ -939,7 +945,7 @@ export class Campaign {
       } else if (t < a.at + 0.55) {
         const x = z.x,
           y = z.y;
-        const speed = rush && z.health <= 8 ? 0.175 : 0.14;
+        const speed = rush && z.health <= this.guardian.health / 2 ? 0.175 : 0.14;
         moveInCity(z, a.dx * speed, a.dy * speed, this.world.enemies);
         if (visible && !this.airborne() && d < 0.95) {
           this.hurt(9, z);
@@ -970,6 +976,44 @@ export class Campaign {
   }
   get finished() {
     return this.stage === "cleared" || this.stage === "overrun";
+  }
+
+  private burstX = 0;
+  private burstY = 0;
+  private burstTicks = 0;
+  private dashAt = 0;
+  private jumpHeld = false;
+
+  get validMobility() {
+    return Number.isInteger(this.burstTicks) && this.burstTicks >= 0 && this.burstTicks <= 18 &&
+      Math.hypot(this.burstX, this.burstY) <= 0.22 && this.dashAt >= 0 && this.dashAt <= this.elapsed + 1.61;
+  }
+
+  get canDash() {
+    return (this.graham.airTime > 0 || this.graham.altitude > 0) &&
+      this.elapsed >= this.dashAt && this.kit.stamina >= 1;
+  }
+
+  private mobility(input: PlayerInput) {
+    const press = input.jump && !this.jumpHeld;
+    this.jumpHeld = !!input.jump;
+    const p = this.graham;
+    const leap = !p.suited && !p.airTime && this.kit.sprint && input.forward > 0 && this.kit.stamina >= 0.5;
+    if (press && (this.canDash || leap)) {
+      const direction = p.angle + (input.forward || input.strafe ? Math.atan2(input.strafe, input.forward) : 0);
+      const speed = leap ? 4 : 13;
+      this.burstX = Math.cos(direction) * speed * MOVEMENT_STEP;
+      this.burstY = Math.sin(direction) * speed * MOVEMENT_STEP;
+      this.burstTicks = leap ? 18 : 10;
+      this.kit.stamina -= leap ? 0.5 : 1;
+      if (!leap) this.dashAt = this.elapsed + 1.6;
+      this.feedback(leap ? "SPRINT LEAP" : "AIR DASH");
+      this.events.push("miss");
+    }
+    if (this.burstTicks > 0) {
+      this.burstTicks--;
+      moveInCity(p, this.burstX, this.burstY, this.world.grid);
+    }
   }
 
   advance(input: PlayerInput, autoReload = true, autoAmmo = false) {
@@ -1011,6 +1055,7 @@ export class Campaign {
       )
     )
       this.events.push("reload");
+    this.mobility(input);
     applyFlight(player, input, MOVEMENT_STEP);
     applyMovement(
       player,
@@ -1310,7 +1355,7 @@ export class Campaign {
       for (const { id, z, boss, head } of hits) {
         if (!w.pierce && id !== selected) continue;
         const base =
-          w.damage * (1 + (laser ? 0.2 : 0.5) * (this.ranks.get(name) ?? 0)) +
+          w.damage * (1 + upgradeRate(name) * (this.ranks.get(name) ?? 0)) +
           (charged ? (buck ? 0.25 : 1) : 0) +
           (blade && this.kit.perks.has("blade") ? 3 : 0) +
           (finisher ? 2 : 0);
@@ -1359,7 +1404,7 @@ export class Campaign {
         boss: !!z.elite || id === EPSTEIN.id,
         damage: hp - Math.max(0, z.health),
       });
-      if (z.elite && z.kind === "brute" && hp > 8 && z.health <= 8 && z.health > 0)
+      if (z.elite && z.kind === "brute" && hp > this.guardian.health / 2 && z.health <= this.guardian.health / 2 && z.health > 0)
         this.feedback("WARDEN ENRAGED · DOUBLE SLAMS");
       if (armored && !head && z.health > 0 && z.health <= 2) {
         z.broken = true;
@@ -1506,7 +1551,7 @@ export class Campaign {
       {
         id: "upgrade",
         title: name.toUpperCase() + " · " + (level === 3 ? "MAX" : "Tier " + (level + 1)),
-        detail: name === "laser" ? "+20% beam damage per tier" : "+50% base damage per tier",
+        detail: "+" + upgradeRate(name) * 100 + "% base damage per tier",
         cost: 30 + level * 25,
         locked: level === 3 ? "Maxed" : "",
       },
@@ -1531,7 +1576,7 @@ export class Campaign {
   gunCard(name: string) {
     const w = weaponStats(name);
     const rank = this.ranks.get(name) ?? 0;
-    const damage = w.damage * (1 + rank * (name === "laser" ? 0.2 : 0.5));
+    const damage = w.damage * (1 + rank * upgradeRate(name));
     const range =
       w.range *
       (this.kit.barrels.has(name) ? 1.25 : 1) *

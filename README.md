@@ -23,6 +23,12 @@ Under **Settings & records → Display & feedback**, turn off **Campaign cutscen
 
 ![Graham and Meghan reunited in the Citadel](docs/reunion.jpg)
 
+## Movement and difficulty
+
+Sprint forward and press Jump for a longer leap (half a stamina unit). Press Jump again in the air to dash in your movement direction, or forward if stationary. With the suit, release and tap Fly again while airborne. The dash costs one of four stamina units and recharges in 1.6 seconds. Neither move grants invulnerability.
+
+Standard enemies have 25% more health than Story enemies. Nightmare adds 40% over Story. Boss totals round to whole HP. Aim for heads, shop for upgrades and save stamina for telegraphed attacks.
+
 ## Field guide
 
 - Press **M** or tap the minimap to track the current mission, a contact, a hidden case or the optional defense. Follow the dashed gold route. The green line always leads to the Blood Shop. Map is rebindable under Settings & records → Keyboard.
@@ -146,9 +152,9 @@ your score and reset each run.
 | Laser | 100 | Fire in bursts to manage heat |
 | Shredder | 110 | Automatic six-pellet blasts |
 
-Upgrade the equipped weapon for 30, 55 and 80 BP. Each tier adds 50% of
-its original damage except for the laser, which gains 20% per tier. The laser
-deals 0.5 damage every 0.05 seconds, overheats after two seconds of sustained
+Upgrade the equipped weapon for 30, 55 and 80 BP. Each tier adds 35% of
+base gun damage, 50% for the blade or 15% for the laser. The laser
+deals 0.4 damage every 0.05 seconds, overheats after two seconds of sustained
 fire and vents for two seconds. It leaves shock ammo for other guns.
 Upgrades and purchases last for the run.
 

@@ -168,10 +168,10 @@ test("repeated runs and multiple difficulty seeds respect caps", () => {
     assert.equal(c.stage, "overrun");
   }
 });
-test("standard weapon routes, seeded survival through first boss and seeded Daily repeatability", () => {
+test("standard precision weapon routes, seeded survival through first boss and seeded Daily repeatability", () => {
   const scores = new Set();
   for (const route of ["pistol", "shotgun", "rifle"]) {
-    const result = play("Campaign", "Standard", 42, route);
+    const result = play("Campaign", "Standard", 42, route, 300, false, true);
     assert.equal(result.stage, "cleared");
     scores.add(result.points);
   }
