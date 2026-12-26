@@ -200,11 +200,24 @@ export async function buildCity(app: AppBase) {
         box(scene, "gantry mast", [x, 5, 5], [1, 10, 1], gold);
         box(scene, "crane beam", [x, 10, 11], [0.75, 0.64, 16], gold);
         box(scene, "cable", [x, 8, 18], [0.12, 4, 0.12], slate);
-        box(scene, "hook", [x, 6, 18], [0.72, 0.6, 0.5], gold);
+        box(scene, "hoist block", [x, 6, 18], [0.72, 0.6, 0.5], gold);
+        box(scene, "shank", [x, 5.37, 18], [0.15, 0.72, 0.16], slate);
+        box(scene, "hook", [x, 5.03, 18.29], [0.15, 0.18, 0.74], gold);
+        box(scene, "hook tip", [x, 5.19, 18.59], [0.15, 0.34, 0.16], gold);
       }
       for (let x = 4; x < 61; x += 4) box(scene, "pier markings", [x, 0.02, 33], [2, 0.04, 0.15], gold);
     }
     if (index === 3) {
+      // A bank of drives on the lab wall beside the server interaction.
+      box(scene, "evidence archive", [26.97, 1.45, 8], [0.1, 2.9, 3.4], slate);
+      for (const z of [7, 8, 9]) {
+        for (let i = 0; i < 6; i++) {
+          box(scene, "drive", [26.89, 0.5 + i * 0.3, z], [0.08, 0.22, 0.9], navy);
+          box(scene, "status", [26.84, 0.5 + i * 0.3, z + 0.3], [0.03, 0.06, 0.15], i === 4 ? trim : cold);
+        }
+      }
+      box(scene, "archive ID", [26.88, 2.54, 8], [2.3, 0.45, 0.04], lit(scene, "HELIX / 04", "#ff5669"))
+        .setLocalEulerAngles(0, -90, 0);
       box(scene, "vault ceiling", [32, 9.5, 26], [64, 0.2, 52], slate);
       for (let z = 3; z < 51; z += 5) box(scene, "overhead strip", [32, 8.9, z], [61, 0.18, 0.32], cold);
     }
@@ -364,6 +377,18 @@ export async function buildCity(app: AppBase) {
         [3, 3, 3],
       );
     }
+    if (index === 4) {
+      // Mount the three transmitters on the bastions beside the ground controls.
+      for (const [x, z] of [[30, 5], [12, 20], [35.8, 34]]) {
+        box(scene, "mast", [x, 9.4, z], [0.26, 8.4, 0.26], slate);
+        for (const h of [8, 10.5, 12.5]) {
+          box(scene, "antenna", [x, h, z], [2.2, 0.15, 0.3], trim);
+          for (const dx of [-1, 1])
+            box(scene, "panel", [x + dx, h, z], [0.32, 1.35, 0.42], cold);
+        }
+        box(scene, "warning light", [x, 13.7, z], [0.36, 0.38, 0.36], gold);
+      }
+    }
     const job = jobs[index];
     const terminal = new Entity("side-job");
     root.addChild(terminal);
@@ -427,7 +452,7 @@ export async function buildCity(app: AppBase) {
     app,
     van,
     "van",
-    [ALLIES.aiden.x + 1.2, 0, ALLIES.aiden.y],
+    [ALLIES.aiden.x + 3.3, 0, ALLIES.aiden.y],
     [1.1, 1.1, 1.1],
     90,
   );

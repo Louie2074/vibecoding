@@ -1,3 +1,5 @@
+import { Cutscene } from "./scenes/Cutscene";
+import { openings, rescue, ending, type Sequence } from "./scenes/story";
 import { Gunfire } from "./game/gunfire";
 import { InfectedModels } from "./game/infected";
 import { encode, decode, storeRun, loadRun, clearRun } from "./checkpoints";
@@ -80,7 +82,47 @@ async function createApp(canvas: HTMLCanvasElement) {
 
 class Game {
   private campaign = new Campaign();
-  private mode: "menu" | "playing" | "paused" | "finished" = "menu";
+  private mode: "cinema" | "menu" | "playing" | "paused" | "finished" = "menu";
+  private film?: Cutscene;
+  private playFilm(scene: Sequence) {
+    if (!cfg.cutscenes || this.campaign.mode !== "Campaign") return;
+    this.mode = "cinema";
+    this.stepTime = 0;
+    this.clearInput();
+    this.resetEffects();
+    this.audio.saber(false);
+    this.audio.beam(false);
+    this.viewmodel.setVisible(false);
+    for (const person of this.people.values()) person.enabled = false;
+    this.film = new Cutscene(
+      scene,
+      this.camera,
+      extractionVan,
+      (id) => createPerson(this.app, id, this.models),
+      (id) => (this.infectedModels ??= new InfectedModels(this.app)).create("walker", id),
+      (cue) => this.audio.effect(cue),
+      cfg.reduced,
+    );
+  }
+
+  private endFilm() {
+    if (!this.film) return;
+    this.film.close();
+    this.film = undefined;
+    this.clearInput();
+    this.camera.camera!.fov = cfg.fov;
+    this.placeCamera(this.campaign.graham);
+    this.syncActors(0);
+    // The victory and profile were already recorded before the final shot.
+    this.mode = this.campaign.finished ? "finished" : "playing";
+    if (this.mode === "playing") {
+      this.viewmodel.setVisible(true);
+      this.drawViewmodel(0);
+      this.updateHud();
+      if (!this.touchLayout && !document.pointerLockElement) this.freeAim = true;
+    }
+  }
+
   private jumpRequested = false;
   private pointerFiring = false;
   private stepTime = 0;
@@ -400,6 +442,7 @@ class Game {
         }
         dialog.close();
         this.resume();
+        if (story) this.playFilm(openings[c.wave - 1]);
       };
       list.append(b);
     }
@@ -449,6 +492,7 @@ class Game {
       this.persist(true);
     });
     document.addEventListener("visibilitychange", () => {
+      this.film?.resetClock();
       if (document.hidden) {
         this.persist(true);
         this.pause();
@@ -478,14 +522,19 @@ class Game {
       };
     window.addEventListener("blur", () => this.pause());
 
-    el("reload").onclick = () => this.campaign.reload();
+    el("reload").onclick = () => {
+      if (this.mode === "playing") this.campaign.reload();
+    };
     el("shove").onpointerdown = () => {
       if (this.mode === "playing") this.campaign.shove();
     };
-    el("aim").onclick = () => (this.aim = !this.aim);
+    el("aim").onclick = () => {
+      if (this.mode === "playing") this.aim = !this.aim;
+    };
   }
   start() {
     this.bindInput();
+    el("skip-film").onclick = () => this.endFilm();
     window.addEventListener("resize", () => this.clearInput());
     this.app.on("update", (dt: number) => this.update(dt));
     const menu = this.briefing;
@@ -567,7 +616,7 @@ class Game {
         c.bloodPoints = 150;
         menu.close();
         storeRun(c, true, true);
-        this.startGame(c);
+        this.startGame(c, 1, true);
       };
       const list = el("chapters-list");
       list.replaceChildren();
@@ -579,7 +628,7 @@ class Game {
           menu.close();
           (el("mode") as HTMLSelectElement).value = "Campaign";
           if (saved) storeRun(saved, true);
-          this.startGame(saved, i + 1);
+          this.startGame(saved, i + 1, true);
         };
         const fresh = document.createElement("button");
         fresh.textContent = i + 1 + " · " + d.name + " / Fresh";
@@ -677,7 +726,7 @@ class Game {
     if (training.selectedIndex > 0 && rank() <= training.selectedIndex) return;
     if (skill && c.mode === "Campaign") c.kit.perks.add(skill as keyof typeof perks);
   }
-  startGame(restored?: Campaign, chapter = 1) {
+  startGame(restored?: Campaign, chapter = 1, replayOpening = false) {
     if (
       !restored &&
       this.mode === "finished" &&
@@ -685,7 +734,7 @@ class Game {
       this.campaign.stage === "overrun"
     )
       restored = loadRun("retry");
-    if (this.mode === "playing" || this.briefing.open) return;
+    if (this.film || this.mode === "playing" || this.briefing.open) return;
     setDaylight(1);
     this.fallen.clear();
     this.guardianRig = undefined;
@@ -727,7 +776,6 @@ class Game {
     this.mode = "playing";
     void this.captureMouse();
     this.audio.setMusic("playing");
-    this.audio.effect("radio");
     this.clearInput();
     this.touch.setPhase("playing");
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -752,6 +800,8 @@ class Game {
     this.syncActors(0);
     this.persist(true, !restored);
     if (c.offers.length) this.upgrade();
+    else if (!restored || replayOpening) this.playFilm(openings[c.wave - 1]);
+    if (!this.film) this.audio.effect("radio");
   }
 
   jump() {
@@ -808,7 +858,13 @@ class Game {
     if (this.mode !== "playing") return;
     const action = this.campaign.interaction;
     if (!action) return;
+    const rescuing = this.campaign.stage === "rescue";
     action.perform();
+    if (rescuing && this.campaign.stage === "extract") {
+      this.persist(true);
+      this.audio.setMusic("extract");
+      this.playFilm(rescue);
+    }
     if (this.campaign.shopping) {
       this.shop();
       return;
@@ -842,6 +898,13 @@ class Game {
       (e) => {
         if (e.repeat || this.briefing.open || this.mode === "paused" || e.target instanceof HTMLSelectElement)
           return;
+        if (this.film) {
+          if (["Space", "Escape", "Enter"].includes(e.code)) {
+            e.preventDefault();
+            this.endFilm();
+          }
+          return;
+        }
         if (this.mode === "finished" && e.code === "KeyR") {
           this.startGame();
           return;
@@ -919,6 +982,10 @@ class Game {
     canvas.addEventListener(
       "pointerdown",
       (event) => {
+        if (this.film && document.pointerLockElement === canvas && event.button === 0) {
+          this.endFilm();
+          return;
+        }
         if (
           this.mode === "playing" &&
           !this.touchLayout &&
@@ -977,7 +1044,7 @@ class Game {
           if (this.captured && !this.touchLayout) this.pause();
           this.captured = false;
           this.clearInput();
-        } else if (this.mode !== "playing" || this.touchLayout) document.exitPointerLock();
+        } else if ((this.mode !== "playing" && !this.film) || this.touchLayout) document.exitPointerLock();
         else this.captured = true;
       },
       { signal },
@@ -1102,6 +1169,10 @@ class Game {
     }
     this.hud.layout(width, height);
     this.audio.fade(Math.min(0.05, deltaMs));
+    if (this.film) {
+      if (!this.film.update()) this.endFilm();
+      return;
+    }
     if (this.mode !== "playing") {
       this.placeCamera(this.campaign.graham);
       return;
@@ -1612,6 +1683,7 @@ class Game {
             : this.campaign.lastHit
               ? "Last hit · " + this.campaign.lastHit + "\n"
               : "") + record(this.campaign);
+    if (won) this.playFilm(ending);
   }
 }
 

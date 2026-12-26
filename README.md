@@ -15,6 +15,14 @@ Campaign, Survival and Daily start with the same pistol. The Blood Shop is
 the only source of additional weapons. The green $ marks the safehouse.
 Enemies and hostile shots cannot enter. You cannot shoot or shove inside.
 
+## Campaign cutscenes
+
+Each chapter opens with a short scene. Two more play when Graham frees Meghan and when they reach Aiden. Dialogue appears as text with radio and environmental sound cues. Press **Space** or tap **Skip** to get straight to the action. Continue and checkpoint retries skip the chapter opening. Mission select plays it again. Combat and the escape clock stop during scenes.
+
+Under **Settings & records → Display & feedback**, turn off **Campaign cutscenes** to skip all seven or use **Reduced motion** for fixed camera shots. Survival and Daily start immediately.
+
+![Graham and Meghan reunited in the Citadel](docs/reunion.jpg)
+
 ## Field guide
 
 - Press **M** or tap the minimap to track the current mission, a contact, a hidden case or the optional defense. Follow the dashed gold route. The green line always leads to the Blood Shop. Map is rebindable under Settings & records → Keyboard.

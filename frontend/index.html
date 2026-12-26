@@ -65,6 +65,15 @@
           </div>
         </div>
       </div>
+      <section id="cinema" hidden aria-label="Campaign cutscene">
+        <header><span id="film-chapter"></span><strong id="film-title"></strong></header>
+        <button type="button" id="skip-film"><kbd>Space</kbd> Skip ▸</button>
+        <div class="film-dialogue" aria-live="polite" aria-atomic="true">
+          <strong id="film-speaker"></strong>
+          <p id="film-line"></p>
+        </div>
+        <div id="film-progress"></div>
+      </section>
       <section id="touch-ui" aria-label="Touch controls">
         <div class="touch-combat" data-phase-panel="playing" hidden>
           <div data-turn aria-label="Swipe to look"></div>

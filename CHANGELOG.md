@@ -46,3 +46,10 @@
 - Added touch mirroring, control sizes, opacity, vertical scaling, assisted aim, optional auto fire, ammo pickup and reload options. Added camera kick, crosshair scale, hints replay and fullscreen where supported.
 - Split sound controls, varied footsteps by district, added stereo direction to selected boss warnings and adapted the existing music mix for hordes and extraction.
 - Reduced minimap refresh work, reused the particle mesh for weather and replaced missing production install icons. Added checkpoint defaults, inventory checks, migration tests and a 192-run balance harness.
+
+## Campaign cutscenes
+
+- Added seven skippable sequences with 21 in-engine shots, character performances, timed dialogue and sound cues. Each chapter now leads into the next clue in Meghan’s trail.
+- Added the synchronized first pulse, a reunion before the escape clock starts counting down and a moving van for the finale. Fixed the parked van overlapping Aiden and Meghan.
+- Added rooftop transmitters, a Helix archive and crane hooks as story landmarks.
+- Added a saved cutscene toggle and fixed-camera playback with reduced motion. Continue and Retry bypass introductions. The game records victory before the final sequence.

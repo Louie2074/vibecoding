@@ -15,6 +15,7 @@ export const defaults = {
   autoAmmo: false,
   autoReload: true,
   subtitles: true,
+  cutscenes: true,
   feedback: false,
   reticle: 100,
   shake: 100,

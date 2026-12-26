@@ -13,7 +13,7 @@ export function options(change: () => void) {
     const groups = {
       "Look & combat": "controls sensitivity zoomSpeed invert toggleAim toggleSprint autoReload autoAmmo",
       "Touch layout": "vertical touchSize fireSize opacity leftHand assist autoFire touchSprint edgeTurn",
-      "Display & feedback": "quality fov reticle feedback subtitles shake reduced blood highContrast",
+      "Display & feedback": "quality fov reticle feedback subtitles cutscenes shake reduced blood highContrast",
       "Sound mixer": "master music effects weapons enemies environment interface radio",
       Keyboard: "",
     };
@@ -48,6 +48,7 @@ export function options(change: () => void) {
             edgeTurn: "Turn at fire stick edge",
             zoomSpeed: "Aim speed (%)",
             highContrast: "High contrast HUD",
+            cutscenes: "Campaign cutscenes",
             reduced: "Reduced motion",
             blood: "Blood effects",
             invert: "Invert Y",
