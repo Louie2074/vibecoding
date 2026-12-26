@@ -150,6 +150,11 @@ export class Minimap {
       ctx.stroke();
       ctx.restore();
     }
+    if (campaign.job) {
+      ctx.fillStyle = "#48dcff";
+      ctx.font = "bold 16px monospace";
+      ctx.fillText("D", campaign.job.x * SCALE - 4, campaign.job.y * SCALE + 5);
+    }
     if (campaign.mission) {
       const { x, y } = campaign.mission;
       ctx.fillStyle = "#ffd959";
@@ -160,10 +165,10 @@ export class Minimap {
     }
     const boss = campaign.zombies.get(campaign.guardian.id);
     ctx.fillStyle = "#ff7a3a";
-    for(const pool of campaign.pools) {
-      ctx.strokeStyle="#eeff56";
+    for (const pool of campaign.pools) {
+      ctx.strokeStyle = "#eeff56";
       ctx.beginPath();
-      ctx.arc(pool.x*SCALE,pool.y*SCALE,1.15*SCALE,0,Math.PI*2);
+      ctx.arc(pool.x * SCALE, pool.y * SCALE, 1.15 * SCALE, 0, Math.PI * 2);
       ctx.stroke();
     }
     for (const shot of campaign.projectiles) {
@@ -191,11 +196,11 @@ export class Minimap {
       ctx.beginPath();
       if (elite || z.kind === "plated") {
         const r = elite ? 6 : 3.5;
-        ctx.rect(z.x*SCALE-r,z.y*SCALE-r,r*2,r*2);
+        ctx.rect(z.x * SCALE - r, z.y * SCALE - r, r * 2, r * 2);
       } else if (z.kind === "spitter" || z.kind === "howler") {
-        ctx.moveTo(z.x*SCALE,z.y*SCALE-5);
-        ctx.lineTo(z.x*SCALE+4,z.y*SCALE+3);
-        ctx.lineTo(z.x*SCALE-4,z.y*SCALE+3);
+        ctx.moveTo(z.x * SCALE, z.y * SCALE - 5);
+        ctx.lineTo(z.x * SCALE + 4, z.y * SCALE + 3);
+        ctx.lineTo(z.x * SCALE - 4, z.y * SCALE + 3);
         ctx.closePath();
       } else ctx.arc(z.x * SCALE, z.y * SCALE, 3.3, 0, 2 * Math.PI);
       ctx.strokeStyle = elite ? "#ffe39b" : "#350716";

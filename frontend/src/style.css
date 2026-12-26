@@ -1047,3 +1047,10 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
   .touch-mode #touch-ui.southpaw [data-pickup] {right:12px;left:auto}
 }
 #shop #catalog h3 {grid-column:1/-1;font:700 13px/1.45 system-ui;color:#81eac8;margin:8px 0 2px} #shop #catalog h3:first-child + button{grid-column:1/-1} #catalog button small {overflow-wrap:anywhere} #tracker {padding:6px;background:#102533;color:white} #tracking {font-size:13px}
+#minimap {z-index:2;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#compare {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#compare>div {background:#091823;padding:8px;border:1px solid #284550;border-radius:10px}
+#compare select {width:100%;padding:6px 0;font:bold 12px system-ui;background:#163442;color:#fff}
+#compare p {font-size:13px;line-height:1.35;margin:8px 0 0;overflow-wrap:anywhere}
+#compare meter {width:100%;height:12px}
+#after-credits summary {cursor:pointer;color:#9bffdf;padding:5px}

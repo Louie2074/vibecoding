@@ -14,6 +14,7 @@ export const defaults = {
   autoFire: false,
   autoAmmo: false,
   autoReload: true,
+  subtitles: true,
   feedback: false,
   reticle: 100,
   shake: 100,
@@ -37,12 +38,12 @@ export const defaults = {
   effects: 90,
 };
 export function limits(key: string): [number, number] {
-  if (key === "fov") return [55,95];
-  if (key === "sensitivity" || key === "vertical") return [10,250];
-  if (key === "zoomSpeed") return [10,100];
-  if (key === "touchSize" || key === "fireSize") return [80,115];
-  if (key === "reticle") return [60,165];
-  return [key === "opacity" ? 35 : 0,100];
+  if (key === "fov") return [55, 95];
+  if (key === "sensitivity" || key === "vertical") return [10, 250];
+  if (key === "zoomSpeed") return [10, 100];
+  if (key === "touchSize" || key === "fireSize") return [80, 115];
+  if (key === "reticle") return [60, 165];
+  return [key === "opacity" ? 35 : 0, 100];
 }
 export const keys: Record<string, string> = {
   Forward: "KeyW",
@@ -51,6 +52,7 @@ export const keys: Record<string, string> = {
   Right: "KeyD",
   Jump: "Space",
   Interact: "KeyE",
+  Map: "KeyM",
   Shove: "KeyV",
   Reload: "KeyR",
   Sprint: "ShiftLeft",
@@ -79,17 +81,16 @@ export function readProfile(raw: string) {
     for (const [k, v] of Object.entries(defaults)) {
       const n = value.settings?.[k];
       if (typeof n !== typeof v) continue;
-      if (
-        typeof n === "number" &&
-        (!Number.isFinite(n) ||
-          n < limits(k)[0] || n > limits(k)[1])
-      )
-        continue;
+      if (typeof n === "number" && (!Number.isFinite(n) || n < limits(k)[0] || n > limits(k)[1])) continue;
       if (typeof n === "string" && !options[k]?.includes(n)) continue;
       Object.assign(data.settings, { [k]: n });
     }
     if (value.bindings && !value.bindings.Shove)
       value.bindings.Shove = Array.from("VCXBGZHTYUIOP", (l) => "Key" + l).find(
+        (code) => !Object.values(value.bindings).includes(code),
+      );
+    if (value.bindings && !value.bindings.Map)
+      value.bindings.Map = Array.from("MNBVCXZLKJHGF", (l) => "Key" + l).find(
         (code) => !Object.values(value.bindings).includes(code),
       );
     const codes = Object.keys(keys).map((k) => value.bindings?.[k]);
@@ -98,8 +99,9 @@ export function readProfile(raw: string) {
     for (const [k, v] of Object.entries(value.records ?? {}))
       if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) data.records[k] = v;
     for (const [k, n] of Object.entries(value.mastery ?? {}))
-      if (typeof n === "number" && Number.isSafeInteger(n) && n > 0 && /^[a-z]+$/.test(k)) data.mastery[k] = n;
-    for (const [k,n] of Object.entries(value.lifetime ?? {}))
+      if (typeof n === "number" && Number.isSafeInteger(n) && n > 0 && /^[a-z]+$/.test(k))
+        data.mastery[k] = n;
+    for (const [k, n] of Object.entries(value.lifetime ?? {}))
       if (/^[a-z]+[.][a-z]+$/.test(k) && typeof n === "number" && Number.isSafeInteger(n) && n >= 0)
         data.lifetime[k] = n;
     if (Array.isArray(value.badges)) data.badges = value.badges.filter((b: unknown) => typeof b === "string");
@@ -128,8 +130,14 @@ export function save() {
 function experience() {
   const xp = Object.values(profile.mastery).reduce((a, n) => a + n * 10, 0) + profile.badges.length * 100;
   const t = profile.lifetime;
-  return xp + (t["all.kills"] ?? 0) * 2 + (t["all.heads"] ?? 0) * 3 +
-    (t["all.bosses"] ?? 0) * 50 + (t["all.extractions"] ?? 0) * 150;
+  return (
+    xp +
+    (t["all.kills"] ?? 0) * 2 +
+    (t["all.heads"] ?? 0) * 3 +
+    (t["all.bosses"] ?? 0) * 50 +
+    (t["all.extractions"] ?? 0) * 150 +
+    (t["all.field"] ?? 0)
+  );
 }
 export function logShot(shot: NonNullable<ReturnType<Campaign["fire"]>>) {
   const t = profile.lifetime;
@@ -152,20 +160,34 @@ export function logShot(shot: NonNullable<ReturnType<Campaign["fire"]>>) {
 }
 export function serviceRecord() {
   const t = profile.lifetime;
-  return Object.keys(WEAPONS).map(w => {
-    const n = (s: string) => t[w + "." + s] ?? 0;
-    const kills = n("kills");
-    const title = kills >= 100 ? "Veteran" : kills >= 30 ? "Expert" : kills >= 10 ? "Trained" : "Rookie";
-    return w.toUpperCase() + " · " + title + " · " + kills + " kills · " + n("heads") + " heads · " +
-      n("bosses") + " bosses · " + Math.round(n("damage") / 100) + " damage · " +
-      (n("shots") ? Math.round(100 * n("hits") / n("shots")) + "%" : "—");
-  }).join("\n");
+  return Object.keys(WEAPONS)
+    .map((w) => {
+      const n = (s: string) => t[w + "." + s] ?? 0;
+      const kills = n("kills");
+      const title = kills >= 100 ? "Veteran" : kills >= 30 ? "Expert" : kills >= 10 ? "Trained" : "Rookie";
+      return (
+        w.toUpperCase() +
+        " · " +
+        title +
+        " · " +
+        kills +
+        " kills · " +
+        n("heads") +
+        " heads · " +
+        n("bosses") +
+        " bosses · " +
+        Math.round(n("damage") / 100) +
+        " damage · " +
+        (n("shots") ? Math.round((100 * n("hits")) / n("shots")) + "%" : "—")
+      );
+    })
+    .join("\n");
 }
 export function rank() {
   return 1 + Math.floor(experience() / 500);
 }
 export function career() {
-  return "Rank " + rank() + " · " + experience() + " XP";
+  return "Rank " + rank() + " · " + experience() + " XP · " + (500 - (experience() % 500)) + " to next rank";
 }
 export function trackMastery(run: Campaign) {
   let changed = false;
@@ -174,7 +196,35 @@ export function trackMastery(run: Campaign) {
       profile.mastery[name] = n;
       changed = true;
     }
-  const earned = achievements(run).filter(([name,,met]) => met && !profile.badges.includes(name));
+  // Five bits per collection. Replaying or importing an old checkpoint
+  // cannot bank the same discovery twice on this profile.
+  const totals = profile.lifetime;
+  function milestone(key: string, next: number, points: number) {
+    const previous = totals[key] ?? 0;
+    if (next <= previous) return;
+    totals[key] = next;
+    totals["all.field"] = (totals["all.field"] ?? 0) + points;
+    changed = true;
+  }
+  if (run.mode === "Campaign") {
+    for (const [key, found] of [
+      ["cases", run.secrets],
+      ["jobs", run.jobsDone],
+      ["intel", run.intel.keys()],
+    ] as const) {
+      for (const index of found) {
+        if (index < 1 || index > 5 || !Number.isInteger(index)) continue;
+        const id = "field." + key;
+        milestone(id, (totals[id] ?? 0) | (1 << (index - 1)), 25);
+      }
+    }
+  } else {
+    const completed = Math.floor((run.wave - 1) / 5);
+    if (run.mode === "Daily" && completed > 0) milestone("field.daily", run.seed, 75);
+    if (run.mode === "Survival")
+      milestone("field.survival", completed, 50 * Math.max(0, completed - (totals["field.survival"] ?? 0)));
+  }
+  const earned = achievements(run).filter(([name, , met]) => met && !profile.badges.includes(name));
   for (const [name] of earned) profile.badges.push(name);
   if (changed || earned.length) save();
   return earned.map(([name]) => name);
@@ -182,7 +232,11 @@ export function trackMastery(run: Campaign) {
 export function record(run: Campaign) {
   const unlocked = trackMastery(run);
   const t = profile.lifetime;
-  if (run.stage === "cleared") {
+  if (run.stage === "cleared" && run.mode === "Campaign") {
+    t["all.difficulty"] = Math.max(
+      t["all.difficulty"] ?? 0,
+      ["Story", "Standard", "Nightmare"].indexOf(run.difficulty) + 1,
+    );
     t["all.extractions"] = (t["all.extractions"] ?? 0) + 1;
     if (run.guardiansDown === 5) t["all.fastest"] = Math.min(t["all.fastest"] ?? Infinity, run.time);
   }
@@ -199,7 +253,10 @@ export function record(run: Campaign) {
   save();
   const s = run.stats;
   return (
-    (unlocked.length ? "Unlocked · " + unlocked.join(", ") + "\n" : "") + career() + "\n" + label +
+    (unlocked.length ? "Unlocked · " + unlocked.join(", ") + "\n" : "") +
+    career() +
+    "\n" +
+    label +
     (run.mode === "Campaign" ? " · Level " : " · Wave ") +
     run.wave +
     " · " +

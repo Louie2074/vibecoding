@@ -3,7 +3,7 @@ import { venues } from "../../../shared/interiors";
 import { Texture } from "playcanvas";
 import { Color, Entity, StandardMaterial, type AppBase, type ContainerResource } from "playcanvas";
 import { CITY_MAP, PARK, STREETS, streetKind } from "../../../shared/cityMap";
-import { ALLIES, missions, deadDrops } from "../Campaign";
+import { ALLIES, missions, deadDrops, jobs } from "../Campaign";
 import { loadContainer } from "./assets";
 import { loadSurface, surfaceMaterial } from "./textures";
 
@@ -79,7 +79,12 @@ function lit(app: Scene, name: string, color: string) {
   mat.update();
   return mat;
 }
-function furnish(app: Scene, room: (typeof venues)[number], wall: StandardMaterial, stock: Map<string, Entity>) {
+function furnish(
+  app: Scene,
+  room: (typeof venues)[number],
+  wall: StandardMaterial,
+  stock: Map<string, Entity>,
+) {
   const { x, y, right, bottom, name, color } = room;
   const shop = name === "SAFEHOUSE";
   const sign = lit(app, shop ? "$ BLOOD SHOP" : name, color);
@@ -221,7 +226,13 @@ export async function buildCity(app: AppBase) {
           lab ? cold : left % 2 ? navy : rust,
         );
         for (const y of lab ? [0.28, 1.5, 4] : [0.16, 2.94])
-          box(scene, "stripe", [x, y, z], [width + 0.04, 0.13, depth + 0.04], lab && y !== 1.5 ? slate : trim);
+          box(
+            scene,
+            "stripe",
+            [x, y, z],
+            [width + 0.04, 0.13, depth + 0.04],
+            lab && y !== 1.5 ? slate : trim,
+          );
         if (!lab) {
           const wide = width > depth;
           for (let j = 1; j < Math.max(width, depth); j += 2)
@@ -250,7 +261,13 @@ export async function buildCity(app: AppBase) {
                 buildingMats["1"],
               );
           for (let j = 0; j < width; j++)
-            box(scene, "striped canvas", [left + j + 0.5, 3, z], [1, 0.34, depth + 0.55], j % 2 ? gold : trim);
+            box(
+              scene,
+              "striped canvas",
+              [left + j + 0.5, 3, z],
+              [1, 0.34, depth + 0.55],
+              j % 2 ? gold : trim,
+            );
           box(scene, "shutter", [x, 2, z], [width - 0.1, 1.7, depth - 0.1], buildingMats["3"]);
         } else {
           box(scene, "bastion", [x, 2.6, z], [width, 5.2, depth], buildingMats["3"]);
@@ -347,6 +364,17 @@ export async function buildCity(app: AppBase) {
         [3, 3, 3],
       );
     }
+    const job = jobs[index];
+    const terminal = new Entity("side-job");
+    root.addChild(terminal);
+    terminal.setLocalPosition(job.x, 0, job.y);
+    const panel = { ...scene, root: terminal };
+    const signal = paint("#43ddff");
+    box(panel, "radio", [0, 0.46, 0], [0.5, 0.92, 0.32], buildingMats["1"]);
+    box(panel, "display", [0, 1, 0], [0.5, 0.22, 0.33], signal);
+    const sign = lit(panel, "DEFEND", "#43ddff");
+    for (const angle of [0, 90])
+      box(panel, "side sign", [0, 1.55, 0], [1.12, 0.26, 0.05], sign).setLocalEulerAngles(0, angle, 0);
     const drop = deadDrops[index];
     const stash = new Entity("hidden-case");
     root.addChild(stash);
@@ -380,7 +408,7 @@ export async function buildCity(app: AppBase) {
     }
     root.enabled = index === 0;
     app.root.addChild(root);
-    return { root, stock, marker, stash };
+    return { root, stock, marker, stash, terminal };
   }
   const scenes = new Map<number, ReturnType<typeof buildMap>>();
   let active = -1;
@@ -395,7 +423,14 @@ export async function buildCity(app: AppBase) {
     return scenes.get(index)!;
   }
   showMap(0);
-  const extractionVan = addModel(app, van, "van", [ALLIES.aiden.x + 1.2, 0, ALLIES.aiden.y], [1.1, 1.1, 1.1], 90);
+  const extractionVan = addModel(
+    app,
+    van,
+    "van",
+    [ALLIES.aiden.x + 1.2, 0, ALLIES.aiden.y],
+    [1.1, 1.1, 1.1],
+    90,
+  );
   extractionVan.enabled = false;
   return { showMap, extractionVan };
 }

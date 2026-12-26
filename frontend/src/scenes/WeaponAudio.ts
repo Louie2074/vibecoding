@@ -124,8 +124,8 @@ export class WeaponAudio {
   private stepGain = 1;
   private uiGain = 1;
   mix(cfg: typeof import("../profile").defaults) {
-    this.musicGain = cfg.music * cfg.master / 10000;
-    const scale = cfg.master * cfg.effects / 1000000;
+    this.musicGain = (cfg.music * cfg.master) / 10000;
+    const scale = (cfg.master * cfg.effects) / 1000000;
     this.effectsGain = cfg.weapons * scale;
     this.enemyGain = cfg.enemies * scale;
     this.radioGain = cfg.radio * scale;
@@ -134,18 +134,23 @@ export class WeaponAudio {
     this.syncMusic();
     this.syncBeam();
   }
-  cue(name: string) {
+  cue(name: string, map = 0, sprint = false, pan = 0) {
     if (name === "leech") return this.effect("growl", 2.1);
-    if (name === "stalker") return this.effect("growl", .58);
+    if (name === "stalker") return this.effect("growl", 0.58);
     if (name === "crawler") return this.effect("growl", 1.14);
     if (name === "swipe") return this.effect("growl", 1.6);
     if (name === "counter") return this.effect("strike", 1.26);
     if (name === "shove") return this.effect("impact", 0.8);
     if (name === "miss") return this.effect("slash", 0.74);
     if (name === "danger") return this.effect("growl", 1.3);
-    if (name === "reward") return this.effect("radio",1.28,this.uiGain);
+    if (name === "reward") return this.effect("radio", 1.28, this.uiGain);
     const ctx = this.app.soundManager?.context;
-    const level = name === "reload" ? this.effectsGain : name === "step" || name === "land" ? this.stepGain : this.enemyGain;
+    const level =
+      name === "reload"
+        ? this.effectsGain
+        : name === "step" || name === "land"
+          ? this.stepGain
+          : this.enemyGain;
     if (!ctx || !level || this.muted || this.paused || document.hidden) return;
     if (
       name.startsWith("dredger-") ||
@@ -153,20 +158,32 @@ export class WeaponAudio {
       name.startsWith("siren-") ||
       name.startsWith("warden-") ||
       name.startsWith("bloom-")
-    )
-      return guardianSound(
-        ctx,
-        name,
-        ctx.destination,
-        level,
-      );
+    ) {
+      if (!pan || !ctx.createStereoPanner) return guardianSound(ctx, name, ctx.destination, level);
+      const stereo = ctx.createStereoPanner();
+      stereo.pan.value = pan * 0.82;
+      stereo.connect(ctx.destination);
+      guardianSound(ctx, name, stereo, level);
+      window.setTimeout(() => stereo.disconnect(), 3000);
+      return;
+    }
     const osc = ctx.createOscillator(),
       gain = ctx.createGain();
     const start = ctx.currentTime;
-    osc.type = name === "reload" ? "triangle" : "sine";
-    osc.frequency.setValueAtTime(name === "reload" ? 1400 : name === "step" ? 105 : 160, start);
+    const steel = map >= 2;
+    osc.type = name === "reload" || steel ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(
+      name === "reload"
+        ? 1400
+        : name === "step"
+          ? [105, 82, 202, 270, 170][map] * (sprint ? 1.2 : 1)
+          : steel
+            ? 230
+            : 160,
+      start,
+    );
     osc.frequency.exponentialRampToValueAtTime(45, start + 0.09);
-    gain.gain.setValueAtTime(level * (name === "land" ? 0.14 : 0.055), start);
+    gain.gain.setValueAtTime(level * (sprint ? 1.25 : 1) * (name === "land" ? 0.14 : 0.055), start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -174,19 +191,27 @@ export class WeaponAudio {
     osc.stop(start + 0.12);
   }
   private blend = 0;
-  private combat = false;
+  private blendGoal = 0;
   private target = 0.14;
   fade(delta: number) {
-    const goal = this.combat && this.source.sound?.slot("overdrive") ? 1 : 0;
+    const goal = this.source.sound?.slot("overdrive") ? this.blendGoal : 0;
     if (Math.abs(this.target - this.musicLevel) < 0.001 && this.blend === goal) return;
     this.blend += Math.sign(goal - this.blend) * Math.min(Math.abs(goal - this.blend), delta * 1.3);
     this.musicLevel += (this.target - this.musicLevel) * delta * 3;
     this.syncMusic();
   }
-  setMusic(scene: "shelter" | "horde" | "menu" | "playing" | "boss" | "finished") {
-    const target = { shelter: 0.1, horde: 0.265, menu: 0.14, playing: 0.21, boss: 0.31, finished: 0.09 }[scene];
+  setMusic(scene: "shelter" | "horde" | "menu" | "playing" | "boss" | "finished" | "extract") {
+    const target = {
+      extract: 0.29,
+      shelter: 0.1,
+      horde: 0.265,
+      menu: 0.14,
+      playing: 0.21,
+      boss: 0.31,
+      finished: 0.09,
+    }[scene];
     if (this.target === target) return;
-    this.combat = scene === "boss";
+    this.blendGoal = scene === "boss" ? 1 : scene === "extract" ? 0.78 : scene === "horde" ? 0.38 : 0;
     this.target = target;
     this.syncMusic();
   }
@@ -221,7 +246,8 @@ export class WeaponAudio {
     } else if (!laser.isPlaying) laser.play();
   }
   private syncMusic() {
-    if (this.armBus) this.armBus.gain.value = this.muted || this.paused || document.hidden ? 0 : this.effectsGain;
+    if (this.armBus)
+      this.armBus.gain.value = this.muted || this.paused || document.hidden ? 0 : this.effectsGain;
     this.syncHum();
     this.syncBeam();
     for (const name of ["streets", "overdrive"]) {
@@ -237,7 +263,11 @@ export class WeaponAudio {
     }
   }
 
-  effect(name: keyof typeof EFFECTS, pitch = 1, level = name === "radio" ? this.radioGain : name === "growl" ? this.enemyGain : this.effectsGain) {
+  effect(
+    name: keyof typeof EFFECTS,
+    pitch = 1,
+    level = name === "radio" ? this.radioGain : name === "growl" ? this.enemyGain : this.effectsGain,
+  ) {
     const slot = this.source.sound?.slot(name);
     if (!slot || this.muted || document.hidden) return;
     slot.volume = EFFECTS[name] * level;
@@ -303,7 +333,11 @@ export class WeaponAudio {
   private async load() {
     await Promise.all(
       Object.keys(GAIN).map(async (weapon) => {
-        const asset = await loadAsset(this.app, `${import.meta.env.BASE_URL}audio/guns/${weapon}.mp3`, "audio");
+        const asset = await loadAsset(
+          this.app,
+          `${import.meta.env.BASE_URL}audio/guns/${weapon}.mp3`,
+          "audio",
+        );
         this.assets.set(weapon, asset);
       }),
     );

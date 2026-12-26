@@ -12,7 +12,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Sirens" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/src/assets/characters/graham.png" />
+    <link rel="icon" href="/beacon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/beacon-192.png" />
     <title>After the Sirens</title>
   </head>
   <body>
@@ -45,7 +46,7 @@
           <div class="hud-prompt" role="status" hidden><kbd id="action-key"></kbd><span data-prompt></span></div>
 
           <div id="bearing" hidden></div><div id="notice"></div>
-          <canvas id="minimap" hidden></canvas>
+          <canvas id="minimap" aria-label="Open tactical map" title="Open tactical map" hidden></canvas>
           <aside id="shop-guide">
             <div>Blood Points <strong id="blood-total">0</strong></div>
             <div><i id="shop-arrow" aria-hidden="true"></i>Blood Shop <span id="shop-distance"></span></div>
@@ -57,6 +58,10 @@
             <h2 data-result-title></h2>
             <p data-result-details></p>
             <p data-result-action></p>
+            <details hidden id="after-credits"><summary>Credits &amp; last transmission</summary>
+              <p>After the Sirens · Built by the vibecoding team with PlayCanvas. Weapon models by Quaternius and street props by Kenney.</p>
+              <p>Sam, 03:17 AM — “Aiden, you said you pulled the van radio. So what’s counting down in the glove box?”</p>
+            </details>
           </div>
         </div>
       </div>
@@ -82,7 +87,7 @@
       <div id="loading">Loading the city… <button onclick="location.reload()">Retry</button></div>
       <div id="tools">
         <div id="shortcuts">
-          <span><kbd data-bind="Interact"></kbd> Interact</span
+          <span><kbd data-bind="Map"></kbd> Map</span><span><kbd data-bind="Interact"></kbd> Interact</span
           ><span><kbd data-bind="Shove"></kbd> <b id="push-label">Shove</b></span><span id="reload-help"><kbd data-bind="Reload"></kbd> Reload</span
           ><span id="swap-help"><kbd data-bind="Swap"></kbd> Switch</span>
         </div>
@@ -92,9 +97,9 @@
       <dialog id="break">
         <p class="briefing-kicker">AFTER THE SIRENS</p>
         <h2>Paused</h2>
-        <details id="field-map"><summary id="map-title"></summary><canvas id="atlas"></canvas><select id="tracker" aria-label="Track destination"><option value="mission">Mission</option><option value="case">Hidden case</option><option value="ally">Available ally</option></select>
-        <b id="tracking"></b><p id="clue"></p><small>White · You　 Gold · Objective　 Green · Blood Shop　 ● Threat　▲ Ranged / Howler　■ Armor / Boss　○ Acid</small>
- <p>Blue armor absorbs body shots. Aim high. Interrupt pink Howlers before they call help. Green carriers leave acid. Aim low at blue Crawlers. Watch your flanks for violet Stalkers. Shove or jump if a pink Leech grabs you.</p></details>
+        <details id="field-map"><summary id="map-title"></summary><canvas id="atlas"></canvas><select id="tracker" aria-label="Track destination"><option value="mission">Mission</option><option value="case">Hidden case</option><option value="ally">Available ally</option><option value="job">Optional defense</option></select><p id="job-description"></p>
+        <b id="tracking"></b><p id="clue"></p><small>D · Defense　 White · You　 Gold · Objective　 Green · Blood Shop　 ● Threat　▲ Ranged / Howler　■ Armor / Boss　○ Acid</small>
+ <p>Blue armor absorbs body shots. Aim high. Interrupt pink Howlers before they call help. Green carriers leave acid. With a blade, shove incoming projectiles for shock ammo. Every third quick cut costs 0.6 stamina for +2 damage. Aim low at blue Crawlers. Watch your flanks for violet Stalkers. Shove or jump if a pink Leech grabs you.</p></details>
  <details id="intel" hidden><summary>Recovered intel</summary><p id="intel-log"></p></details>
         <details><summary>Radio · latest message</summary><p id="dispatch-log"></p></details><details><summary>Active perks</summary><p id="perks-list"></p></details><p id="saved"></p><button id="retry-save">Retry checkpoint</button><button id="resume">Resume</button><button class="options">Settings &amp; records</button
         ><button id="pause-mute">Toggle sound</button><button id="restart">Restart</button
@@ -115,6 +120,9 @@
       <dialog id="options">
         <form method="dialog"><button>Done</button></form>
         <h2>Settings &amp; records</h2>
+        <details><summary>Armory · compare weapons</summary>
+          <div id="compare"></div><small>Base damage assumes every pellet hits. Burst DPS excludes cooling and reloads.</small>
+        </details>
         <details><summary id="award-title">Achievements</summary><p id="awards"></p></details>
         <details><summary>Career &amp; weapon mastery</summary><p id="service"></p></details>
         <div id="fields"></div>
@@ -183,7 +191,7 @@
         </div>
         <div id="controls" hidden>
           <h2>How to play</h2>
-          <p>Zombies drop red blood points. Walk near them or wait five seconds to collect. Follow the green arrow under the minimap to the Blood Shop. Your Blood Points balance is just above the arrow. New weapons unlock at levels 2 and 3. Campaign unlocks stay on this device. Endless modes unlock gear each run. Fire the laser in bursts to avoid overheating. Zombies cannot enter. Weapons are disabled inside. Use the Blood Shop to buy every weapon beyond your starter pistol. Follow colored letters on the map and search glowing boxes with E or Interact. Sealed caches call more zombies. Face a nearby attacker and press V or tap Shove. Wait for green to parry and stun. Dodge boss attacks.</p>
+          <p>Zombies drop red blood points. Walk near them or wait five seconds to collect. Follow the green arrow under the minimap to the Blood Shop. Your Blood Points balance is just above the arrow. New weapons unlock at levels 2 and 3. Campaign unlocks stay on this device. Endless modes unlock gear each run. Fire the laser in bursts to avoid overheating. Zombies cannot enter. Weapons are disabled inside. Use the Blood Shop to buy every weapon beyond your starter pistol. Press Map or tap the minimap to track allies, cases and optional defenses. Activate a blue console and stay nearby until the timer ends. Leaving pauses the timer. Search glowing boxes with Interact. Sealed caches call more zombies. Face a nearby attacker and use Shove. Wait for green to parry and stun. Dodge boss attacks.</p>
           <p>Clear the waves, defeat the boss, rescue Meghan and reach the van.</p>
           <h3>Desktop</h3>
           <p>
@@ -196,7 +204,7 @@
           </p>
           <h3>Touch</h3>
           <p>
-            Move with the left stick. Push past its top edge to sprint. Swipe the opposite side to look or drag on Fire to aim while shooting. Pull Fire farther sideways to keep turning. Tap Aim for precision. Action buttons appear near allies, supplies and the shop. After visiting Louis, hold Fly to rise. Equip the laser and hold Fire for a continuous beam. Touch aim assist and auto fire are optional and disabled in Daily. Tap Retry after
+            Tap the minimap for routes. Move with the stick. Push past its top edge to sprint. Swipe the opposite side to look or drag on Fire to aim while shooting. Pull Fire farther sideways to keep turning. Tap Aim for precision. Action buttons appear near allies, supplies and the shop. After visiting Louis, hold Fly to rise. Equip the laser and hold Fire for a continuous beam. Touch aim assist and auto fire are optional and disabled in Daily. Tap Retry after
             a run. For the best experience, add the site to your home screen and play in landscape.
           </p>
           <button data-page="menu-home">← Back</button>

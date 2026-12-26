@@ -6,23 +6,23 @@ export const perks = {
   grit: "Grit · 20% less incoming damage",
   stride: "Long stride · sprint 15% faster",
   lungs: "Marathon · sprint 50% longer",
-  guard: "Guard · longer protection after a hit",
+  guard: "Guard · 1.15s protection after a hit",
   boxer: "Boxer · halve shove cooldown",
   stun: "Concussion · shove stuns twice as long",
   riposte: "Riposte · counters restore 8 HP",
   bounty: "Bounty · earn 3 BP per kill",
   siphon: "Siphon · kills restore 2 HP",
   plating: "Salvage · kills rebuild 2 armor up to 35",
-  burst: "Hair trigger · fire 10% faster",
+  burst: "Hair trigger · 10% shorter firing delay",
   marksman: "Marksman · +25% headshot damage",
   hunter: "Hunter · +20% guardian damage",
   fury: "Last stand · +40% damage below 35 HP",
-  steady: "Steady feet · move faster when aiming",
+  steady: "Steady feet · 95% speed while aiming",
   reach: "Long barrel · +20% firearm range",
   credit: "Emergency funds · receive 60 BP now",
   loader: "Fast hands · reload 30% faster",
   wind: "Second wind · double stamina recovery",
-  armor: "Body armor · absorb 35 damage",
+  armor: "Body armor · raise armor to 35",
   medic: "Field medic · heal 45 HP",
   focus: "Precision · headshots heal 4 HP every 3s",
   swap: "Quick draw · halve switch delay",
@@ -97,7 +97,8 @@ export class Kit {
         this.tired = true;
         this.rest = 0.8;
       }
-    } else if (this.rest <= 0) this.stamina = Math.min(4, this.stamina + dt * (this.perks.has("wind") ? 2 : 1));
+    } else if (this.rest <= 0)
+      this.stamina = Math.min(4, this.stamina + dt * (this.perks.has("wind") ? 2 : 1));
     if (!this.reloadTime) return autoReload && !this.current.mag && this.reload();
     this.reloadTime = Math.max(0, this.reloadTime - dt);
     if (this.reloadTime) return false;

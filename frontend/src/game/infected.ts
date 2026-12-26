@@ -3,7 +3,14 @@ import { monsters, type Kind } from "../rules";
 type Breed = Exclude<Kind, "boss" | "mimic" | "dredger">;
 type Point = [number, number, number];
 type Attack = { duration: number; at: number; swipe?: boolean };
-type State = { health: number; action?: Attack; rest?: number; flinch?: number };
+type State = {
+  broken?: boolean;
+  latched?: number;
+  health: number;
+  action?: Attack;
+  rest?: number;
+  flinch?: number;
+};
 const black = 0x161323,
   bone = 0xffe4a6,
   blood = 0x951e36,
@@ -157,7 +164,9 @@ export class InfectedModels {
     const seed = [...id].reduce((n, c) => (31 * n + c.charCodeAt(0)) >>> 0, 0);
     const phase = (seed % 37) * 2.4,
       side = seed % 2 ? 1 : -1;
-    const crawler = kind === "crawler", stalker = kind === "stalker", leech = kind === "leech";
+    const crawler = kind === "crawler",
+      stalker = kind === "stalker",
+      leech = kind === "leech";
     const brute = kind === "brute",
       runner = kind === "runner",
       plate = kind === "plated",
@@ -196,7 +205,10 @@ export class InfectedModels {
         geometry.incRefCount();
         this.meshes.set(key, geometry);
       }
-      e.addComponent("render", { meshInstances: [new MeshInstance(geometry, this.paint, e)], castShadows: false });
+      e.addComponent("render", {
+        meshInstances: [new MeshInstance(geometry, this.paint, e)],
+        castShadows: false,
+      });
       return e;
     };
     const shadow = new Entity("contact");
@@ -214,21 +226,19 @@ export class InfectedModels {
     const chest = part(hips, "ribs", 0, 0.07, 0, (f) => {
       f(coat, 0, 0.31, 0, 0.2, 0.61, 0.155, 1.42);
       f(skin, 0, 0.64, 0.045, 0.105, 0.23, 0.11);
-      for (const side of [-1,1]) {
-        if (crawler) for (let i=0;i<4;i++)
-          f(i%2 ? glow : bone, side*.18, .3+i*.09, -.18, .05, .12, .27, .55, side*.06);
+      for (const side of [-1, 1]) {
+        if (crawler)
+          for (let i = 0; i < 4; i++)
+            f(i % 2 ? glow : bone, side * 0.18, 0.3 + i * 0.09, -0.18, 0.05, 0.12, 0.27, 0.55, side * 0.06);
         if (stalker) {
-          f(black, side*.24, .57, -.08, .14, .45, .19, .5, side*.18);
-          f(glow, side*.32, .78, -.08, .035, .25, .04, .25, side*.09);
+          f(black, side * 0.24, 0.57, -0.08, 0.14, 0.45, 0.19, 0.5, side * 0.18);
+          f(glow, side * 0.32, 0.78, -0.08, 0.035, 0.25, 0.04, 0.25, side * 0.09);
         }
-        if (leech) for (let i=0;i<3;i++)
-          f(i===1 ? glow : blood, side*.19, .24+i*.14, .055, .105, .16, .13);
+        if (leech)
+          for (let i = 0; i < 3; i++)
+            f(i === 1 ? glow : blood, side * 0.19, 0.24 + i * 0.14, 0.055, 0.105, 0.16, 0.13);
       }
-      if (plate) {
-        f(steel, 0, 0.38, 0.025, 0.34, 0.5, 0.23, 1.14);
-        for (let i = 0; i < 3; i++) f(0x376aaa, 0, 0.23 + i * 0.12, 0.19, 0.26 + i * 0.025, 0.105, 0.076);
-        f(glow, 0, 0.47, 0.262, 0.13, 0.032, 0.018);
-      } else {
+      {
         f(blood, 0.045, 0.39, 0.155, 0.135, 0.31, 0.074, 0.8, 0.055);
         for (const s of [-1, 1])
           for (let i = 0; i < 3; i++)
@@ -246,16 +256,23 @@ export class InfectedModels {
       if (variant === 2) f(glow, 0, 0.23, 0, 0.252, 0.047, 0.201);
     });
     chest.setLocalScale(bulk, 1, 1);
+    const vest = plate
+      ? part(chest, "vest", 0, 0, 0, (f) => {
+          f(steel, 0, 0.38, 0.025, 0.34, 0.5, 0.23, 1.14);
+          for (let i = 0; i < 3; i++) f(0x376aaa, 0, 0.23 + i * 0.12, 0.218, 0.26 + i * 0.025, 0.105, 0.076);
+          f(glow, 0, 0.47, 0.292, 0.13, 0.032, 0.018);
+        })
+      : undefined;
     const head = part(chest, "skull", 0, 0.72, 0.085, (f) => {
       f(skin, 0, 0.13, 0.04, 0.197, 0.344, 0.17, 1.07);
       if (leech) {
-        f(black,0,-.016,.21,.15,.26,.15);
-        for(let i=0;i<10;i++) {
-          const a=i*Math.PI/5;
-          f(bone,.112*Math.cos(a),.104*Math.sin(a),.317,.028,.055,.076);
+        f(black, 0, -0.016, 0.21, 0.15, 0.26, 0.15);
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI) / 5;
+          f(bone, 0.112 * Math.cos(a), 0.104 * Math.sin(a), 0.317, 0.028, 0.055, 0.076);
         }
       }
-      if (stalker) f(cloth,0,.272,-.02,.245,.31,.204,.76);
+      if (stalker) f(cloth, 0, 0.272, -0.02, 0.245, 0.31, 0.204, 0.76);
       f(black, 0, 0.096, 0.184, 0.183, 0.108, 0.045);
       for (const s of [-1, 1]) {
         if (plate) {
@@ -295,7 +312,8 @@ export class InfectedModels {
         f(black, 0, -0.004, 0.337, 0.063, 0.076, 0.038);
       }
       if (brute)
-        for (const s of [-1, 1]) f(bone, s * 0.139, -0.04, 0.24, 0.047, 0.176, 0.043, 0.06, s * 0.045, 0.04, 6);
+        for (const s of [-1, 1])
+          f(bone, s * 0.139, -0.04, 0.24, 0.047, 0.176, 0.043, 0.06, s * 0.045, 0.04, 6);
       f(black, 0, 0.033, 0.206, 0.036, 0.049, 0.02, 0.4);
       f(blood, 0, -0.032, 0.096, 0.121, 0.104, 0.079);
       for (let i = -2; i <= 2; i++) f(bone, i * 0.031, -0.023, 0.208, 0.015, 0.04, 0.014);
@@ -368,7 +386,9 @@ export class InfectedModels {
           })
         : undefined;
     const limbs = [-1, 1].map((s) => {
-      const thigh = part(hips, "leg" + s, s * 0.116, 0, 0, (f) => f(coat, 0, -0.19, 0, 0.098, 0.45, 0.116, 1.13));
+      const thigh = part(hips, "leg" + s, s * 0.116, 0, 0, (f) =>
+        f(coat, 0, -0.19, 0, 0.098, 0.45, 0.116, 1.13),
+      );
       const shin = part(thigh, "shin" + s, 0, -0.385, 0, (f) => {
         f(variant === 1 && s === 1 ? skin : black, 0, -0.18, 0, 0.075, 0.411, 0.088, 1.23);
         f(plate ? steel : coat, 0, -0.045, 0.051, 0.087, 0.145, 0.076);
@@ -420,6 +440,7 @@ export class InfectedModels {
     function animate(t: number, state?: State, distance = 0, dt = 0, reduced = false) {
       if (!state && fall < 0) fall = t;
       if (state) {
+        if (vest && state.broken) vest.enabled = false;
         if (lastHp !== Infinity && state.health < lastHp) recoil = t;
         lastHp = state.health;
         if (state.action) previous = state.action;
@@ -450,7 +471,23 @@ export class InfectedModels {
       const slump = resting ? 16 * ease(((state?.rest ?? 0) - t) / 0.21) * (1 - flinch) * (1 - hit) : 0;
       const stagger = kind === "walker" ? Math.max(0, step * side) : 0;
       const sway = stalker ? 17 : crawler ? 11 : bomb ? 10 : plate ? 2 : howl ? 8 : 5;
-      const hunch = crawler ? 38 : stalker ? 16 : leech ? 14 + load * 12 : runner ? 19 : brute ? 12 : acid ? 14 : plate ? 2 : 6;
+      const hunch = crawler
+        ? 38
+        : stalker
+          ? 16
+          : leech
+            ? state?.latched
+              ? 31 + (reduced ? 0 : Math.sin(t * 18) * 6)
+              : 14 + load * 12
+            : runner
+              ? 19
+              : brute
+                ? 12
+                : acid
+                  ? 14
+                  : plate
+                    ? 2
+                    : 6;
       const tremor = howl && !reduced ? Math.sin(t * 32) * load * 7 : 0;
       const hipY = 0.829 - (runner ? 0.084 : 0.052) * step * step - 0.084 * load - 0.065 * hit;
       shadow.setLocalScale(1 - sink, 1, 1 - sink);

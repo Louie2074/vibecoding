@@ -42,6 +42,9 @@ export class Gunfire {
   private right = new Vec3();
   private up = new Vec3();
   private eye = new Vec3();
+  private dropStart = new Vec3();
+  private dropEnd = new Vec3();
+  private raining = false;
   constructor(app: AppBase) {
     const mat = new StandardMaterial();
     mat.useLighting = false;
@@ -69,10 +72,11 @@ export class Gunfire {
   }
   clear() {
     this.root.enabled = false;
+    this.raining = false;
     this.volleys.length = this.particles.length = 0;
   }
   get active() {
-    return this.volleys.length > 0 || this.particles.length > 0;
+    return this.raining || this.volleys.length > 0 || this.particles.length > 0;
   }
   private add(kind: Particle["kind"], p: Vec3, v: Vec3, r: number, color: number, life: number) {
     if (this.particles.length >= 180) this.particles.shift();
@@ -121,6 +125,15 @@ export class Gunfire {
           );
     }
     for (const hit of shot.impacts) {
+      if (hit.boss && hit.lethal && !reduced) {
+        for (let i = 0; i < 45; i++) {
+          const origin = new Vec3(hit.x + rand() * 0.35, 1.1 + rand() * 0.65, hit.z + rand() * 0.35);
+          const velocity = new Vec3(rand() * 3.6, 2 + rand() * 2.5, rand() * 3.6);
+          this.add("spark", origin, velocity, 0.025, i % 2 ? warm : ice, 0.45 + Math.random() * 0.5);
+          if (i % 5 === 0)
+            this.add("smoke", origin, new Vec3(rand() * 0.4, 1.2, rand() * 0.4), 0.16, 0x736c67, 0.86);
+        }
+      }
       const wet = blood && !hit.metal;
       const count = hit.lethal ? 25 : hit.head ? 18 : 11;
       this.burst(
@@ -187,11 +200,27 @@ export class Gunfire {
       prev.copy(next);
     }
   }
-  update(dt: number, camera: Entity, reduced: boolean, weapon: string, muzzle?: Vec3) {
+  update(dt: number, camera: Entity, reduced: boolean, weapon: string, muzzle?: Vec3, rain = 0, clock = 0) {
     this.positions.length = this.colors.length = 0;
     this.eye.copy(camera.getPosition());
     this.up.copy(camera.up);
     this.right.copy(camera.right);
+    // Wrap a fixed field around the eye. No new entities or simulation RNG.
+    this.raining = rain > 0 && !reduced;
+    if (this.raining) {
+      const wrap = (v: number) => v - 18 * Math.floor(v / 18);
+      const forward = camera.forward;
+      for (let i = 1; i <= rain; i++) {
+        const x = wrap(i * 7.324 - clock * 1.9 - this.eye.x + 9) - 9;
+        const z = wrap(i * 11.927 - this.eye.z + 9) - 9;
+        if (x * x + z * z < 2 || x * forward.x + z * forward.z < 0) continue;
+        const y = wrap(6.827 * i - clock * 14 - this.eye.y + 6) - 6 + this.eye.y;
+        if (y < 0.2) continue;
+        this.dropStart.set(this.eye.x + x, y, this.eye.z + z);
+        this.dropEnd.set(this.eye.x + x + 0.035, y + 0.25, this.eye.z + z);
+        this.line(this.dropStart, this.dropEnd, 0.005, 0xb4ddff, 0.5);
+      }
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const part = this.particles[i];
       const { kind, p, v, r, color } = part;
@@ -238,7 +267,8 @@ export class Gunfire {
     for (let i = this.volleys.length - 1; i >= 0; i--) {
       const shot = this.volleys[i];
       const { age, origin, ends, color, rail } = shot;
-      if (muzzle && shot.weapon === weapon && i === this.volleys.length - 1 && age < 0.067) origin.copy(muzzle);
+      if (muzzle && shot.weapon === weapon && i === this.volleys.length - 1 && age < 0.067)
+        origin.copy(muzzle);
       const t = age / (rail ? 0.18 : 0.112);
       if (t >= 1) {
         this.volleys.splice(i, 1);
@@ -259,7 +289,8 @@ export class Gunfire {
         this.disc(head, width * 3.5, 0xffffcd, opacity);
       }
       if (!reduced && age < 0.067) {
-        const size = origin.distance(this.eye) * (0.19 + Math.min(ends.length, 6) * 0.008) * (1 - age / 0.067);
+        const size =
+          origin.distance(this.eye) * (0.19 + Math.min(ends.length, 6) * 0.008) * (1 - age / 0.067);
         this.disc(origin, size * 1.55, color, 0.52, false, true);
         for (let j = 0; j < 7; j++) {
           const a = (j * 6.28) / 7 + age * 11;

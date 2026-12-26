@@ -21,7 +21,27 @@ function hydrate(target: object, data: Record<string, unknown>) {
   for (const [k, original] of Object.entries(fields(target))) {
     const value = data[k];
     if (value === undefined) {
-      if (["secrets", "called", "guardiansDown", "arena", "noiseUntil", "noiseRadius", "mods", "tracking", "escapeAt"].includes(k) || original === undefined) continue;
+      if (
+        [
+          "secrets",
+          "called",
+          "guardiansDown",
+          "arena",
+          "noiseUntil",
+          "noiseRadius",
+          "mods",
+          "tracking",
+          "escapeAt",
+          "combo",
+          "bladeUntil",
+          "lastHit",
+          "jobTime",
+          "onJob",
+          "jobsDone",
+        ].includes(k) ||
+        original === undefined
+      )
+        continue;
       throw Error("Incomplete snapshot");
     }
     if (typeof value === "number" && !Number.isFinite(value)) throw Error("Invalid number");
@@ -33,7 +53,9 @@ function hydrate(target: object, data: Record<string, unknown>) {
     } else {
       if (
         original !== undefined &&
-        (typeof original !== typeof value || Array.isArray(original) !== Array.isArray(value) || value === null)
+        (typeof original !== typeof value ||
+          Array.isArray(original) !== Array.isArray(value) ||
+          value === null)
       )
         throw Error("Invalid field");
       Reflect.set(target, k, value);
@@ -76,14 +98,40 @@ export function decode(raw: string): Campaign | undefined {
       if (Object.hasOwn(WEAPONS, weapon) && typeof n === "number" && Number.isSafeInteger(n) && n >= 0)
         c.mastery[weapon] = n;
     hydrate(c.kit, kit);
-    if (!Number.isInteger(c.guardiansDown) || c.guardiansDown < 0 || c.guardiansDown > 5 ||
-        c.secrets.size > 5 || [...c.secrets].some(i => !Number.isInteger(i) || i < 1 || i > c.wave) ||
-        [...c.kit.loaders, ...c.kit.barrels].some(w => !Object.hasOwn(WEAPONS, w))) return;
-    for (const [name,id] of c.mods) {
-      if (!Object.hasOwn(WEAPONS,name) || !["piercer","suppressor","coolant"].includes(id) ||
-          name === "lightsaber" || (id==="coolant") !== (name==="laser")) return;
+    if (
+      !["case", "mission", "ally", "job"].includes(c.tracking) ||
+      c.jobTime < 0 ||
+      c.jobTime > 7 ||
+      [...c.jobsDone].some((i) => !Number.isInteger(i) || i < 1 || i > c.wave) ||
+      c.escapeAt < 0 ||
+      !Number.isInteger(s.wave) ||
+      new Set(c.graham.weapons).size !== c.graham.weapons.length ||
+      c.kit.weapons.size !== c.graham.weapons.length ||
+      !Number.isInteger(s.combo ?? 0) ||
+      s.combo < 0 ||
+      s.combo > 3 ||
+      s.lockerAmmo.some(([w]: [string]) => c.graham.weapons.includes(w))
+    )
+      return;
+    if (
+      !Number.isInteger(c.guardiansDown) ||
+      c.guardiansDown < 0 ||
+      c.guardiansDown > 5 ||
+      c.secrets.size > 5 ||
+      [...c.secrets].some((i) => !Number.isInteger(i) || i < 1 || i > c.wave) ||
+      [...c.kit.loaders, ...c.kit.barrels].some((w) => !Object.hasOwn(WEAPONS, w))
+    )
+      return;
+    for (const [name, id] of c.mods) {
+      if (
+        !Object.hasOwn(WEAPONS, name) ||
+        !["piercer", "suppressor", "coolant"].includes(id) ||
+        name === "lightsaber" ||
+        (id === "coolant") !== (name === "laser")
+      )
+        return;
       const w = WEAPONS[name as keyof typeof WEAPONS];
-      if (id==="suppressor" && (w.pierce || w.pellets>1)) return;
+      if (id === "suppressor" && (w.pierce || w.pellets > 1)) return;
     }
     const p = c.graham;
     if (
@@ -130,10 +178,12 @@ export function decode(raw: string): Campaign | undefined {
     for (const [name, g] of s.lockerAmmo)
       if (!Object.hasOwn(WEAPONS, name) || !(g.mag >= 0 && g.reserve >= 0)) return;
     for (const [n, note] of c.intel) if (!Number.isInteger(n) || typeof note !== "string") return;
-    for (const pt of [...c.projectiles, ...c.pools, ...c.bloodDrops]) if (!Number.isFinite(pt.x + pt.y)) return;
+    for (const pt of [...c.projectiles, ...c.pools, ...c.bloodDrops])
+      if (!Number.isFinite(pt.x + pt.y)) return;
     for (const shot of c.projectiles) if (!Number.isFinite(shot.dx + shot.dy)) return;
     for (const pool of c.pools) if (!Number.isFinite(pool.until)) return;
-    for (const drop of c.bloodDrops) if (!Number.isSafeInteger(drop.value) || !Number.isFinite(drop.born)) return;
+    for (const drop of c.bloodDrops)
+      if (!Number.isSafeInteger(drop.value) || !Number.isFinite(drop.born)) return;
     if (c.stage === "boss" && !c.zombies.has(c.guardian.id)) return;
     return c;
   } catch {

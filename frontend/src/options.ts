@@ -1,9 +1,11 @@
+import { armoryGuide } from "./armoryGuide";
 import { achievements } from "./achievements";
 import { Campaign } from "./Campaign";
 import { limits, serviceRecord, career, profile, save, keys, defaults, validKey } from "./profile";
 export const el = (id: string) => document.getElementById(id)!;
 export function options(change: () => void) {
   const dialog = el("options") as HTMLDialogElement;
+  armoryGuide(el("compare"));
   const render = () => {
     const list = el("fields");
     list.replaceChildren();
@@ -11,28 +13,37 @@ export function options(change: () => void) {
     const groups = {
       "Look & combat": "controls sensitivity zoomSpeed invert toggleAim toggleSprint autoReload autoAmmo",
       "Touch layout": "vertical touchSize fireSize opacity leftHand assist autoFire touchSprint edgeTurn",
-      "Display & feedback": "quality fov reticle feedback shake reduced blood highContrast",
+      "Display & feedback": "quality fov reticle feedback subtitles shake reduced blood highContrast",
       "Sound mixer": "master music effects weapons enemies environment interface radio",
-      "Keyboard": "",
+      Keyboard: "",
     };
-    const panels = Object.entries(groups).map(([title,fields]) => {
+    const panels = Object.entries(groups).map(([title, fields]) => {
       const section = document.createElement("details");
       const heading = document.createElement("summary");
       heading.textContent = title;
       section.append(heading);
       list.append(section);
-      return {section,keys:fields.split(" ")};
+      return { section, keys: fields.split(" ") };
     });
     for (const [key, value] of Object.entries(settings)) {
       const label = document.createElement("label");
       label.textContent =
         (
           {
-            vertical:"Touch vertical speed (%)", touchSize:"Move stick size", fireSize:"Fire button size",
-            opacity:"Touch opacity", leftHand:"Left-handed touch", assist:"Touch aim assist",
-            autoFire:"Touch auto fire", autoAmmo:"Auto loot ammo boxes", autoReload:"Automatic reload",
-            feedback:"Damage numbers", reticle:"Crosshair size", shake:"Camera kick", radio:"Radio cues",
-            environment:"Footsteps & landing",
+            vertical: "Touch vertical speed (%)",
+            touchSize: "Move stick size",
+            fireSize: "Fire button size",
+            opacity: "Touch opacity",
+            leftHand: "Left-handed touch",
+            assist: "Touch aim assist",
+            autoFire: "Touch auto fire",
+            autoAmmo: "Auto loot ammo boxes",
+            autoReload: "Automatic reload",
+            feedback: "Damage numbers",
+            reticle: "Crosshair size",
+            shake: "Camera kick",
+            radio: "Radio cues",
+            environment: "Footsteps & landing",
             touchSprint: "Auto sprint on touch",
             edgeTurn: "Turn at fire stick edge",
             zoomSpeed: "Aim speed (%)",
@@ -45,7 +56,8 @@ export function options(change: () => void) {
             fov: "Field of view",
           } as Record<string, string>
         )[key] ?? key;
-      const input = typeof value === "string" ? document.createElement("select") : document.createElement("input");
+      const input =
+        typeof value === "string" ? document.createElement("select") : document.createElement("input");
       if (input instanceof HTMLSelectElement) {
         for (const item of key === "controls" ? ["Auto", "Mouse", "Touch"] : ["Low", "Medium", "High"])
           input.add(new Option(item, item, false, item === value));
@@ -73,7 +85,7 @@ export function options(change: () => void) {
         save();
       };
       label.append(input, out);
-      panels.find(panel => panel.keys.includes(key))!.section.append(label);
+      panels.find((panel) => panel.keys.includes(key))!.section.append(label);
     }
     for (const name of Object.keys(keys)) {
       const b = document.createElement("button");
@@ -100,15 +112,38 @@ export function options(change: () => void) {
         b.onkeydown = null;
         b.textContent = name + " · " + profile.bindings[name];
       };
-      panels[panels.length-1].section.append(b);
+      panels[panels.length - 1].section.append(b);
     }
     const rows = achievements(new Campaign("Campaign", "Standard", 0));
-    el("award-title").textContent = "Achievements · " + rows.filter(([name]) => profile.badges.includes(name)).length + "/" + rows.length;
-    el("awards").textContent = rows.map(([name, hint]) => (profile.badges.includes(name) ? "✓ " : "○ ") + name + " · " + hint).join("\n");
+    el("award-title").textContent =
+      "Achievements · " + rows.filter(([name]) => profile.badges.includes(name)).length + "/" + rows.length;
+    el("awards").textContent = rows
+      .map(([name, hint]) => (profile.badges.includes(name) ? "✓ " : "○ ") + name + " · " + hint)
+      .join("\n");
     const t = profile.lifetime;
-    el("service").textContent = career() + " · " + (t["all.kills"] ?? 0) + " kills · " + (t["all.extractions"] ?? 0) +
-      " extractions · Best full run " + (t["all.fastest"] ? t["all.fastest"] + "s" : "—") + " · Best wave " + (t["all.wave"] ?? 0) +
-      "\nTitles at 10 / 30 / 100 kills · Last column shows accuracy\n" + serviceRecord();
+    const favorite = Object.entries(t)
+      .filter(([k, v]) => k.endsWith(".kills") && !k.startsWith("all.") && v > 0)
+      .sort(([, a], [, b]) => b - a)[0]?.[0]
+      .split(".")[0];
+    el("service").textContent =
+      "Field XP · " +
+      (t["all.field"] ?? 0) +
+      " · Favorite · " +
+      (favorite ?? "—") +
+      " · Highest clear · " +
+      ["—", "Story", "Standard", "Nightmare"][t["all.difficulty"] ?? 0] +
+      "\n" +
+      career() +
+      " · " +
+      (t["all.kills"] ?? 0) +
+      " kills · " +
+      (t["all.extractions"] ?? 0) +
+      " extractions · Best full run " +
+      (t["all.fastest"] ? t["all.fastest"] + "s" : "—") +
+      " · Best wave " +
+      (t["all.wave"] ?? 0) +
+      "\nTitles at 10 / 30 / 100 kills · Last column shows accuracy\n" +
+      serviceRecord();
     el("records").textContent =
       career() +
       " · 2 XP per kill, +3 per headshot, +50 per boss, +150 per extraction, 10 per weapon best kill, 100 per badge\nWeapon bests · " +
@@ -131,7 +166,9 @@ export function options(change: () => void) {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
-    } catch { el("fullscreen").textContent = "Fullscreen unavailable"; }
+    } catch {
+      el("fullscreen").textContent = "Fullscreen unavailable";
+    }
   };
   el("fullscreen").hidden = !document.fullscreenEnabled;
   el("restore").onclick = () => {
@@ -142,7 +179,9 @@ export function options(change: () => void) {
     render();
   };
   el("erase").onclick = () => {
-    if (confirm("Clear career XP, lifetime totals, local scores, weapon bests, badges and tutorial progress?")) {
+    if (
+      confirm("Clear career XP, lifetime totals, local scores, weapon bests, badges and tutorial progress?")
+    ) {
       profile.lifetime = {};
       profile.mastery = {};
       profile.training = "";
