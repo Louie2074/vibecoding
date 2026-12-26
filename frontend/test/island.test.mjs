@@ -38,3 +38,11 @@ test("both voiced trap reveal shots have room for their full eight-second clips"
   assert.equal(frame(islandIntro, 16.1, true).shot, islandIntro.shots[1]);
   assert.equal(frame(islandIntro, 16.3, false), undefined);
 });
+
+import { expression } from "../src/scenes/paul.ts";
+test("Paul closes his lips at the pause and hits each recorded laugh", () => {
+  assert.equal(expression(1.9).jaw, 0);
+  assert.ok(expression(1.4).width < 0.6);
+  for (let beat = 5.4; beat < 8; beat += 0.25)
+    assert.ok(expression(beat).jaw > expression(beat + 0.14).jaw);
+});

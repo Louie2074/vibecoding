@@ -1196,7 +1196,7 @@ class Game {
     this.hud.layout(width, height);
     this.audio.fade(Math.min(0.05, deltaMs));
     if (this.film) {
-      if (!this.film.update(this.audio.speaking)) this.endFilm();
+      if (!this.film.update(this.audio.speaking, this.audio.voiceTime)) this.endFilm();
       return;
     }
     if (this.mode !== "playing") {

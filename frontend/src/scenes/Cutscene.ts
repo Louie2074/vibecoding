@@ -1,3 +1,4 @@
+import { paulPortrait } from "./paul";
 import { Color, Entity } from "playcanvas";
 import { groundedY, type CharacterId } from "../game/actors";
 import type { InfectedModels } from "../game/infected";
@@ -8,6 +9,7 @@ const element = (id: string) => document.getElementById(id)!;
 export class Cutscene {
   private readonly fill = new Entity("portrait light");
   private elapsed = 0;
+  private portrait?: ReturnType<typeof paulPortrait>;
   private hold = 0;
   private lastFrame = performance.now();
   private pulsed = false;
@@ -53,7 +55,7 @@ export class Cutscene {
     this.lastFrame = performance.now();
   }
 
-  update(speaking = false) {
+  update(speaking = false, voiceTime?: number) {
     // PlayCanvas clamps simulation steps to 100 ms. Time captions separately on slow GPUs.
     const now = performance.now();
     const seconds = Math.min(0.75, (now - this.lastFrame) / 1000);
@@ -70,6 +72,8 @@ export class Cutscene {
     if (!pose) return false;
     const { shot, position, drive } = pose;
     if (shot !== this.current) {
+      this.portrait?.remove();
+      this.portrait = this.scene.chapter === 0 && shot === this.scene.shots[0] && !this.reduced ? paulPortrait(this.overlay) : undefined;
       for (const actor of this.cast) actor.destroy();
       this.cast = (shot.cast ?? []).map(([id, x, z, tx, tz]) => {
         const actor = this.actor(id);
@@ -94,6 +98,7 @@ export class Cutscene {
       this.hold = 0;
       this.current = shot;
     }
+    this.portrait?.update(voiceTime ?? this.elapsed);
     // The entire street responds to one pulse, independent of live combat and its RNG.
     if (shot.infected) {
       const turn = pose.turn * pose.turn * (3 - 2 * pose.turn);
@@ -119,6 +124,7 @@ export class Cutscene {
   }
 
   close() {
+    this.portrait?.remove();
     this.fill.destroy();
     for (const actor of this.cast) actor.destroy();
     this.van.enabled = this.visible;

@@ -126,6 +126,10 @@ export class WeaponAudio {
   private voice?: AudioBufferSourceNode;
   private voiceToken = 0;
   private pendingVoice = false;
+  private voiceStart = 0;
+  get voiceTime() {
+    return this.voice ? this.voice.context.currentTime - this.voiceStart : this.pendingVoice ? 0 : undefined;
+  }
   get speaking() {
     return this.pendingVoice || !!this.voice;
   }
@@ -191,6 +195,7 @@ export class WeaponAudio {
           void next();
         };
         this.voice = source;
+        this.voiceStart = ctx.currentTime;
         this.syncMusic();
         source.start();
       } catch {
