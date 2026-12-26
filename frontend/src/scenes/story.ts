@@ -308,8 +308,8 @@ export const islandIntro: Sequence = {
   shots: [
     {
       speaker: "Paul Kaiser · fictional scene",
-      line: "Jeffrey, it’s your old pal Paul. Trap Graham on the island! [evil laughter]",
-      seconds: 8.1,
+      line: "Jeffrey, it’s your old pal Paul. Trap Graham on the island!",
+      seconds: 5.25,
       from: [25.4, 2.7, -3.2],
       to: [24.1, 2.16, -6.25],
       focus: [24, 2.06, -8],
@@ -317,7 +317,7 @@ export const islandIntro: Sequence = {
     },
     {
       speaker: "Jeffrey Epstein · fictional scene",
-      line: "Anything for a friend, Paul. Ferry’s gone, Graham. The waves never stop! [evil laughter]",
+      line: "Anything for a friend, Paul. Ferry’s gone, Graham. The waves never stop!",
       seconds: 8.1,
       from: [31, 7.1, 31],
       to: [35, 10, 45],

@@ -10,6 +10,19 @@ export class Cutscene {
   private readonly fill = new Entity("portrait light");
   private elapsed = 0;
   private shotStart = 0;
+  private duet = false;
+
+  private animateIsland(voiceTime?: number) {
+    if (!this.portrait) return;
+    const t = voiceTime ?? this.elapsed - this.shotStart;
+    const reply = this.current === this.scene.shots[1];
+    this.portrait.update(t, reply);
+    if (reply && t >= 4.88 && !this.duet) {
+      this.duet = true;
+      element("film-speaker").textContent = "Paul & Jeffrey · fictional scene";
+      element("film-line").textContent = "[Both laugh]";
+    }
+  }
   private portrait?: ReturnType<typeof islandPortrait>;
   private hold = 0;
   private lastFrame = performance.now();
@@ -47,7 +60,8 @@ export class Cutscene {
       scene.chapter === 0 ? "BONUS · FICTION" : "0" + scene.chapter + " / 05";
     element("film-title").textContent = scene.title;
     element("game-shell").classList.add("screening");
-    this.overlay.classList.toggle("island-still", scene.chapter === 0);
+    this.overlay.classList.toggle("island-scene", scene.chapter === 0);
+    if (scene.chapter === 0) this.portrait = islandPortrait(this.overlay, this.reduced);
     this.overlay.hidden = false;
     this.update();
   }
@@ -66,7 +80,7 @@ export class Cutscene {
     const pose = frame(this.scene, this.elapsed, this.reduced, aspect);
     // Let a slightly late recording finish without blocking on unavailable audio.
     if (speaking && pose?.shot !== this.current && this.hold < 1.5 && !document.hidden) {
-      this.portrait?.update(voiceTime ?? this.elapsed - this.shotStart);
+      this.animateIsland(voiceTime);
       this.elapsed -= seconds;
       this.hold += seconds;
       return true;
@@ -74,11 +88,7 @@ export class Cutscene {
     if (!pose) return false;
     const { shot, position, drive } = pose;
     if (shot !== this.current) {
-      this.portrait?.remove();
       if (this.current) this.shotStart += duration(this.current);
-      this.portrait = this.scene.chapter === 0 && !this.reduced
-        ? islandPortrait(this.overlay, shot === this.scene.shots[1])
-        : undefined;
       voiceTime = 0;
       for (const actor of this.cast) actor.destroy();
       this.cast = (shot.cast ?? []).map(([id, x, z, tx, tz]) => {
@@ -104,7 +114,7 @@ export class Cutscene {
       this.hold = 0;
       this.current = shot;
     }
-    this.portrait?.update(voiceTime ?? (this.elapsed - this.shotStart));
+    this.animateIsland(voiceTime);
     // The entire street responds to one pulse, independent of live combat and its RNG.
     if (shot.infected) {
       const turn = pose.turn * pose.turn * (3 - 2 * pose.turn);

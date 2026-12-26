@@ -100,9 +100,38 @@ export function expression(time: number, host = false) {
   return { jaw: j + (k - j) * f, width: w + (v - w) * f };
 }
 
-export function islandPortrait(root: HTMLElement, host: boolean) {
+// The duet places Paul's original 5.25s laugh pickup at 4.83s in the reply.
+export function performanceAt(time: number, reply: boolean, host: boolean) {
+  const together = reply && time >= 4.88;
+  const listening = !together && reply !== host;
+  const t = together && !host ? time + 0.42 : time;
+  const reaction = listening
+    ? Math.max(0, 1 - Math.abs(time - (host ? 3.65 : 2.52)) / 0.65)
+    : 0;
+  const mouth = listening
+    ? { jaw: 0.06 + reaction * 0.16, width: 0.86 + reaction * 0.14 }
+    : expression(t, host);
+  return { ...mouth, listening, reaction, laugh: together ? mouth.jaw : 0 };
+}
+
+export function islandPortrait(root: HTMLElement, reduced: boolean) {
+  const stage = document.createElement("div");
+  stage.className = "island-portrait";
+  root.prepend(stage);
+  const paul = actor(stage, false, reduced);
+  const jeffrey = actor(stage, true, reduced);
+  return {
+    remove: () => stage.remove(),
+    update(time: number, reply: boolean) {
+      paul(time, reply);
+      jeffrey(time, reply);
+    },
+  };
+}
+
+function actor(root: HTMLElement, host: boolean, reduced: boolean) {
   const layer = document.createElement("div");
-  layer.className = "island-portrait";
+  layer.className = host ? "island-host" : "island-paul";
   layer.innerHTML = `<svg viewBox="0 0 480 400" aria-hidden="true" stroke="#291528" stroke-width="4" stroke-linejoin="round">
  <defs>
  <linearGradient id="skin"><stop stop-color="#ffca79"/><stop offset=".55" stop-color="#ee8753"/><stop offset="1" stop-color="#923849"/></linearGradient>
@@ -138,7 +167,7 @@ export function islandPortrait(root: HTMLElement, host: boolean) {
    .map(
      (d) => `<g transform="translate(240 0) scale(${d} 1)">
  <path fill="#ffefce" d="M-68 148Q-46 143 -14 166Q-57 185 -68 148Z"/>
- <circle cx="-40" cy="161" r="9" fill="${host ? "#5493ac" : "#4a3631"}"/><circle cx="-37" cy="158" r="3" stroke="none" fill="white"/>
+ <g class="pupil"><circle cx="-40" cy="161" r="9" fill="${host ? "#5493ac" : "#4a3631"}"/><circle cx="-37" cy="158" r="3" stroke="none" fill="white"/></g>
  <path fill="#42202a" d="M-73 137Q-59 113 -12 151L-7 160Q-54 133 -73 137Z"/>
  </g>`,
    )
@@ -147,8 +176,20 @@ export function islandPortrait(root: HTMLElement, host: boolean) {
  <path d="M193 185L174 209M289 185L306 209" stroke="#ac4837" fill="none"/>
  <g id="grin"><path id="lips" fill="#400f21"/><path id="teeth" fill="#fff7d4" stroke-width="2"/><path id="tongue" fill="#e25965" stroke="none"/></g>
  </g></g></svg>`;
-  root.prepend(layer);
-  const part = (id: string) => layer.querySelector("#" + id)!;
+  // Scope paint servers and face parts to each actor.
+  const prefix = host ? "host-" : "paul-";
+  layer
+    .querySelectorAll("[id]")
+    .forEach((node) => (node.id = prefix + node.id));
+  layer.querySelectorAll('[fill^="url"]').forEach((node) => {
+    node.setAttribute(
+      "fill",
+      node.getAttribute("fill")!.replace("#", "#" + prefix),
+    );
+  });
+  root.append(layer);
+  const pupils = layer.querySelectorAll(".pupil");
+  const part = (id: string) => layer.querySelector("#" + prefix + id)!;
   const head = part("portrait-head"),
     body = part("torso"),
     eyes = part("eyes"),
@@ -157,49 +198,65 @@ export function islandPortrait(root: HTMLElement, host: boolean) {
     lips = part("lips"),
     teeth = part("teeth"),
     tongue = part("tongue");
-  return {
-    remove: () => layer.remove(),
-    update(t: number) {
-      const { jaw: j, width: w } = expression(t, host);
-      const laugh = t > (host ? 4.88 : 5.25) ? j : 0;
-      const blink = Math.min(
-        1,
-        ...(host ? [1.82, 3.14, 4.32, 5.63, 6.9] : [0.94, 2.84, 5.2, 7.1]).map(
-          (at) => Math.abs(t - at) * 12,
-        ),
-      );
-      body.setAttribute(
+  return (t: number, reply: boolean) => {
+    const {
+      jaw: j,
+      width: w,
+      laugh,
+      listening,
+      reaction,
+    } = performanceAt(t, reply, host);
+    const side = host ? -1 : 1;
+    pupils.forEach((pupil, index) =>
+      pupil.setAttribute(
         "transform",
-        `translate(0 ${Math.sin(t * 3) * 3 - 7 * laugh})`,
-      );
-      head.setAttribute(
-        "transform",
-        `rotate(${host ? -9 + 4 * Math.sin(2.5 * t) + 8 * laugh : 5 * Math.sin(t * 2) - 6 * laugh} 240 226) translate(0 ${4 * j - 11 * laugh})`,
-      );
-      eyes.setAttribute(
-        "transform",
-        `translate(0 161) scale(1 ${0.08 + 0.92 * blink - 0.05 * laugh}) translate(0 -161)`,
-      );
-      jaw.setAttribute(
-        "d",
-        `M150 111Q147 211 195 ${247 + j * 22}Q239 ${281 + j * 22} 285 ${247 + j * 22}Q332 201 326 95L229 65Z`,
-      );
-      grin.setAttribute(
-        "transform",
-        `translate(240 0) scale(${host ? w * 0.84 : w} 1) translate(-240 0)`,
-      );
-      const top = "M182 199Q240 224 298 199";
-      lips.setAttribute("d", top + `Q240 ${226 + 82 * j} 182 199Z`);
-      teeth.setAttribute(
-        "d",
-        top + `Q240 ${224 + Math.min(22, j * 120)} 182 199Z`,
-      );
-      tongue.setAttribute(
-        "d",
-        j > 0.38
-          ? `M218 ${209 + 39 * j}Q240 ${200 + 29 * j} 262 ${209 + 39 * j}Q240 ${213 + 41 * j} 218 ${209 + 39 * j}`
-          : "",
-      );
-    },
+        `translate(${(index ? -1 : 1) * side * (listening ? 6 : 0)} 0)`,
+      ),
+    );
+    const tilt = reduced
+      ? side * 4
+      : listening
+        ? side * (6 + 6 * reaction)
+        : host
+          ? -9 + 4 * Math.sin(2.5 * t) + 8 * laugh
+          : 5 * Math.sin(t * 2) - 6 * laugh;
+    const blink = Math.min(
+      1,
+      ...(host ? [1.82, 3.14, 4.32, 5.63, 6.9] : [0.94, 2.84, 5.2, 7.1]).map(
+        (at) => Math.abs(t - at) * 12,
+      ),
+    );
+    body.setAttribute(
+      "transform",
+      `translate(0 ${reduced ? 0 : Math.sin(t * 3 + side) * 3 - 7 * laugh})`,
+    );
+    head.setAttribute(
+      "transform",
+      `rotate(${tilt} 240 226) translate(0 ${reduced ? 0 : 4 * j - 11 * laugh + reaction * 10})`,
+    );
+    eyes.setAttribute(
+      "transform",
+      `translate(0 161) scale(1 ${0.08 + 0.92 * blink - 0.05 * laugh}) translate(0 -161)`,
+    );
+    jaw.setAttribute(
+      "d",
+      `M150 111Q147 211 195 ${247 + j * 22}Q239 ${281 + j * 22} 285 ${247 + j * 22}Q332 201 326 95L229 65Z`,
+    );
+    grin.setAttribute(
+      "transform",
+      `translate(240 0) scale(${host ? w * 0.84 : w} 1) translate(-240 0)`,
+    );
+    const top = "M182 199Q240 224 298 199";
+    lips.setAttribute("d", top + `Q240 ${226 + 82 * j} 182 199Z`);
+    teeth.setAttribute(
+      "d",
+      top + `Q240 ${224 + Math.min(22, j * 120)} 182 199Z`,
+    );
+    tongue.setAttribute(
+      "d",
+      j > 0.38
+        ? `M218 ${209 + 39 * j}Q240 ${200 + 29 * j} 262 ${209 + 39 * j}Q240 ${213 + 41 * j} 218 ${209 + 39 * j}`
+        : "",
+    );
   };
 }

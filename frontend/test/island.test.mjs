@@ -29,17 +29,17 @@ test("bonus waves never offer evacuation or enter Daily rotation", () => {
   }
 });
 
-test("both voiced trap reveal shots have room for their full eight-second clips", () => {
+test("both island lines play in full before the wave begins", () => {
   assert.deepEqual(
     islandIntro.shots.flatMap((s) => dialogueClips(s.line)),
-    ["paul", "host"],
+    ["island-paul", "island-duet"],
   );
-  assert.equal(frame(islandIntro, 8, false).shot, islandIntro.shots[0]);
-  assert.equal(frame(islandIntro, 16.1, true).shot, islandIntro.shots[1]);
-  assert.equal(frame(islandIntro, 16.3, false), undefined);
+  assert.equal(frame(islandIntro, 5.15, false).shot, islandIntro.shots[0]);
+  assert.equal(frame(islandIntro, 13.25, true).shot, islandIntro.shots[1]);
+  assert.equal(frame(islandIntro, 13.4, false), undefined);
 });
 
-import { expression } from "../src/scenes/islandPortrait.ts";
+import { expression, performanceAt } from "../src/scenes/islandPortrait.ts";
 test("Paul closes his lips at the pause and hits each recorded laugh", () => {
   assert.equal(expression(1.9).jaw, 0);
   assert.ok(expression(1.4).width < 0.6);
@@ -92,4 +92,17 @@ test("the island host pauses between phrases and laughs on his own recording bea
     assert.ok(expression(beat, true).jaw > expression(beat + 0.115, true).jaw);
   }
   assert.ok(expression(7.28, true).jaw > expression(7.56, true).jaw);
+});
+
+test("island partners react to each line and laugh together only after the last word", () => {
+  for (const reply of [false, true]) {
+    const cue = reply ? 2.52 : 3.65;
+    assert.equal(performanceAt(cue, reply, !reply).reaction, 1);
+    assert.equal(performanceAt(cue, reply, reply).listening, false);
+    assert.equal(performanceAt(4.6, reply, !reply).laugh, 0);
+  }
+  for (const host of [true, false]) {
+    assert.ok(performanceAt(5.23, true, host).laugh > 0.7);
+    assert.equal(performanceAt(5.23, true, host).listening, false);
+  }
 });

@@ -1141,32 +1141,22 @@ html:not(.touch-mode) #tools kbd {font-size:11px;padding:2px 5px;border-bottom-w
 #briefing #island:hover {background:#195956}
 @media(min-width:800px) and (min-height:600px){#menu-home #island{grid-column:1/-1}}
 
-/* Keep the illustrated two-shot stationary and clear of the captions. */
-#cinema.island-still {
-  background: linear-gradient(#06090caa, transparent 18% 58%, #06090c 82%),
-    #06090c url("/island-duo.webp") center top / auto 90% no-repeat;
-}
-#cinema.island-still::before { display: none }
-@media (orientation: portrait) {
-  #cinema.island-still {
-    background: linear-gradient(transparent 56%, #06090c 74%),
-      #06090c url("/island-duo.webp") center 36% / auto min(100vw,68vh) no-repeat;
-  }
-}
-@media (max-height: 420px) and (orientation: landscape) {
-  #cinema.island-still {
-    background-size: cover, auto 81%;
-  }
-  .island-still .film-dialogue {bottom: 3%}
-  .island-still #film-line {font-size: 14px;max-width: 65ch}
-}
-
+#cinema.island-scene {background:#080e1b}
 .island-portrait {
   position:absolute; inset:0; overflow:hidden;
-  background:radial-gradient(circle at 22% 53%, #fff6b4 0 5%,transparent 5.2%),
+  background:radial-gradient(circle at 50% 53%,#fff6b4 0 5%,transparent 5.2%),
     linear-gradient(#152348,#d45849 38%,#ffae53 60%,#237a81 60%,#092332 84%);
 }
-.island-portrait svg {position:absolute;left:50%;transform:translateX(-50%);top:6%;height:94%}
+.island-portrait svg {position:absolute;top:7%;height:min(92vh,54vw);transform:translateX(-50%)}
+.island-paul svg {left:calc(50% - min(34vh,21vw))}
+.island-host svg {left:calc(50% + min(34vh,21vw));top:10%}
 .island-portrait::after {content:"";position:absolute;inset:0;background:linear-gradient(#090c18aa,transparent 15% 59%,#06090cef 84%)}
-@media (orientation:portrait){.island-portrait svg {height:min(90vw,70%);top:17%;mask-image:linear-gradient(black 82%,transparent)}}
-@media (max-height:420px){.island-portrait svg {height:83%}}
+@media(max-aspect-ratio: 3/2){
+  .island-portrait svg {top:calc(44% - 27vw);mask-image:linear-gradient(black 78%,transparent)}
+  .island-host svg {margin-top:2vw}
+}
+@media(max-height:420px) and (orientation:landscape){
+  .island-portrait svg {height:83vh;top:6%}
+  .island-scene .film-dialogue {bottom:3%}
+  .island-scene #film-line {font-size:14px;max-width:65ch}
+}
