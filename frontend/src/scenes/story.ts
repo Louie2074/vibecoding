@@ -1,8 +1,10 @@
+import { taunts } from "./taunts";
 // Camera positions are in PlayCanvas space (east, height, south). Actors face a ground target.
 type Point = [number, number, number];
 type Actor = "graham" | "ben" | "doug" | "louis" | "meghan" | "aiden";
 type Blocking = [Actor, number, number, number, number];
 export interface Shot {
+  jaw?: string;
   seconds?: number;
   speaker: string;
   radio?: boolean;
@@ -17,6 +19,7 @@ export interface Shot {
   van?: "parked" | "depart";
 }
 export interface Sequence {
+  defeat?: boolean;
   title: string;
   chapter: number;
   shots: Shot[];
@@ -325,4 +328,29 @@ export const islandIntro: Sequence = {
       fov: 51,
     },
   ],
+};
+
+// Reserve the five-wave joke for the first milestone. Cycle the other exchanges.
+export function islandTaunt(cleared: number): Sequence | undefined {
+  if (cleared < 5 || cleared % 5 !== 0) return;
+  const index = cleared === 5 ? 0 : 1 + ((cleared / 5 - 2) % (taunts.length - 1));
+  return {
+    chapter: 0,
+    title: "Wave " + cleared + " cleared",
+    shots: taunts[index].map(({ line, jaw, seconds }, speaker) => ({
+      ...islandIntro.shots[speaker], line, jaw, seconds,
+    })),
+  };
+}
+
+export const islandDefeat: Sequence = {
+  chapter: 0,
+  defeat: true,
+  title: "No way off the island",
+  shots: [{
+    ...islandIntro.shots[1],
+    line: "[Both laugh at Graham]",
+    speaker: "Paul & Jeffrey · fictional scene",
+    seconds: 3.2,
+  }],
 };

@@ -15,8 +15,13 @@ export class Cutscene {
   private animateIsland(voiceTime?: number) {
     if (!this.portrait) return;
     const t = voiceTime ?? this.elapsed - this.shotStart;
+    if (this.scene.defeat) {
+      // The loss clip starts exactly at the shared laugh in the original recording.
+      this.portrait.update(4.88 + t, true);
+      return;
+    }
     const reply = this.current === this.scene.shots[1];
-    this.portrait.update(t, reply);
+    this.portrait.update(t, reply, this.current?.jaw);
     if (reply && t >= 4.88 && !this.duet) {
       this.duet = true;
       element("film-speaker").textContent = "Paul & Jeffrey · fictional scene";

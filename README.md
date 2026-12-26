@@ -254,3 +254,5 @@ agents commit on `main` and push straight to `origin/main`. Vercel serves the
 static build from `frontend/dist`.
 
 Both island characters share the screen. Their expressions follow the audio clock or scene timing when muted. Reduced Motion keeps facial reactions and lip-sync while holding their bodies still. The scene is fictional.
+
+On the island, clearing every fifth wave triggers a skippable two-voice taunt before upgrades. The first exchange plays once per run, followed by five rotating exchanges. Defeat plays a three-second shared laugh before the score screen. Both respect Story cutscenes and the voice mixer.

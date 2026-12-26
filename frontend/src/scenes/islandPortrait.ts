@@ -101,12 +101,20 @@ export function expression(time: number, host = false) {
 }
 
 // The duet places Paul's original 5.25s laugh pickup at 4.83s in the reply.
-export function performanceAt(time: number, reply: boolean, host: boolean) {
+export function performanceAt(time: number, reply: boolean, host: boolean, jaw?: string) {
+  if (jaw && reply === host) {
+    const frame = Math.max(0, time * 20);
+    const i = Math.floor(frame);
+    const a = Number(jaw[i] ?? 0);
+    const b = Number(jaw[i + 1] ?? 0);
+    const open = (a + (b-a) * (frame-i)) / 10;
+    return { jaw: open, width: 0.7 + open * 0.3, listening: false, reaction: 0, laugh: 0 };
+  }
   const together = reply && time >= 4.88;
   const listening = !together && reply !== host;
   const t = together && !host ? time + 0.42 : time;
   const reaction = listening
-    ? Math.max(0, 1 - Math.abs(time - (host ? 3.65 : 2.52)) / 0.65)
+    ? Math.max(0, 1 - Math.abs(time - (jaw ? 1.55 : host ? 3.65 : 2.52)) / 0.65)
     : 0;
   const mouth = listening
     ? { jaw: 0.06 + reaction * 0.16, width: 0.86 + reaction * 0.14 }
@@ -122,9 +130,9 @@ export function islandPortrait(root: HTMLElement, reduced: boolean) {
   const jeffrey = actor(stage, true, reduced);
   return {
     remove: () => stage.remove(),
-    update(time: number, reply: boolean) {
-      paul(time, reply);
-      jeffrey(time, reply);
+    update(time: number, reply: boolean, track?: string) {
+      paul(time, reply, track);
+      jeffrey(time, reply, track);
     },
   };
 }
@@ -198,14 +206,14 @@ function actor(root: HTMLElement, host: boolean, reduced: boolean) {
     lips = part("lips"),
     teeth = part("teeth"),
     tongue = part("tongue");
-  return (t: number, reply: boolean) => {
+  return (t: number, reply: boolean, track?: string) => {
     const {
       jaw: j,
       width: w,
       laugh,
       listening,
       reaction,
-    } = performanceAt(t, reply, host);
+    } = performanceAt(t, reply, host, track);
     const side = host ? -1 : 1;
     pupils.forEach((pupil, index) =>
       pupil.setAttribute(

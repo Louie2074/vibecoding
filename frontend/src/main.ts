@@ -1,6 +1,6 @@
 import { islandIndex } from "../../shared/worlds";
 import { Cutscene } from "./scenes/Cutscene";
-import { islandIntro, openings, rescue, ending, type Sequence } from "./scenes/story";
+import { islandTaunt, islandDefeat, islandIntro, openings, rescue, ending, type Sequence } from "./scenes/story";
 import { Gunfire } from "./game/gunfire";
 import { InfectedModels } from "./game/infected";
 import { encode, decode, storeRun, loadRun, clearRun } from "./checkpoints";
@@ -85,6 +85,7 @@ class Game {
   private campaign = new Campaign();
   private mode: "cinema" | "menu" | "playing" | "paused" | "finished" = "menu";
   private film?: Cutscene;
+  private lastIslandTaunt = 0;
   private playFilm(scene: Sequence) {
     if (!cfg.cutscenes || (this.campaign.mode !== "Campaign" && !this.campaign.island)) return;
     this.lastCall = "";
@@ -766,6 +767,7 @@ class Game {
         e.destroy();
         this.people.delete(id);
       }
+    this.lastIslandTaunt = 0;
     this.campaign =
       restored ??
       new Campaign(
@@ -1261,6 +1263,15 @@ class Game {
       this.drawViewmodel(delta);
       return;
     }
+    const cleared = this.campaign.wave - 1;
+    if (this.campaign.island && !this.campaign.finished && cleared > this.lastIslandTaunt) {
+      this.lastIslandTaunt = cleared;
+      const taunt = islandTaunt(cleared);
+      if (taunt && cfg.cutscenes) {
+        this.playFilm(taunt);
+        return;
+      }
+    }
     if (this.campaign.offers.length) {
       this.upgrade();
       return;
@@ -1716,6 +1727,7 @@ class Game {
               ? "Last hit · " + this.campaign.lastHit + "\n"
               : "") + record(this.campaign);
     if (won) this.playFilm(ending);
+    else if (this.campaign.island) this.playFilm(islandDefeat);
   }
 }
 

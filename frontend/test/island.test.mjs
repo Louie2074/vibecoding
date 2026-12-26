@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Campaign } from "../src/Campaign.ts";
 import { island, islandIndex, shop, worlds } from "../../shared/worlds.ts";
 import { cityCell, distancesFrom } from "../src/zombieRoutes.ts";
-import { islandIntro, frame } from "../src/scenes/story.ts";
+import { islandIntro, islandTaunt, islandDefeat, frame } from "../src/scenes/story.ts";
 import { dialogueClips } from "../src/scenes/voiceLines.ts";
 
 test("island gates, Blood Shop and allies are reachable from the beach", () => {
@@ -105,4 +105,31 @@ test("island partners react to each line and laugh together only after the last 
     assert.ok(performanceAt(5.23, true, host).laugh > 0.7);
     assert.equal(performanceAt(5.23, true, host).listening, false);
   }
+});
+
+test("island duos interrupt only after five clears and rotate without repeating the opening joke", () => {
+  const clips = new Set();
+  let previous;
+  for (let cleared = 0; cleared <= 100; cleared++) {
+    const scene = islandTaunt(cleared);
+    assert.equal(!!scene, cleared > 0 && cleared % 5 === 0);
+    if (!scene) continue;
+    assert.equal(scene.shots.length, 2);
+    assert.notEqual(scene.shots[0].line, previous);
+    previous = scene.shots[0].line;
+    assert.equal(previous.startsWith("Five waves"), cleared === 5);
+    for (const shot of scene.shots) {
+      const ids = dialogueClips(shot.line);
+      assert.equal(ids.length, 1);
+      clips.add(ids[0]);
+      assert.ok(Math.abs(shot.jaw.length / 20 - shot.seconds) < 0.15);
+    }
+  }
+  assert.equal(clips.size, 12);
+});
+
+test("island defeat plays the shared laugh before returning to results", () => {
+  assert.equal(islandDefeat.defeat, true);
+  assert.deepEqual(dialogueClips(frame(islandDefeat, 3.1, false).shot.line), ["island-loss"]);
+  assert.equal(frame(islandDefeat, 3.21, true), undefined);
 });

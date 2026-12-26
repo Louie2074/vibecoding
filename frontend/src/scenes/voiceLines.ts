@@ -1,4 +1,7 @@
+import { taunts } from "./taunts";
 export const voiceLines: Record<string, string> = {
+  ...Object.fromEntries(taunts.flat().map(({line, clip}) => [line, clip])),
+  "[Both laugh at Graham]": "island-loss",
   "Jeffrey, it’s your old pal Paul. Trap Graham on the island!": "island-paul",
   "Anything for a friend, Paul. Ferry’s gone, Graham. The waves never stop!": "island-duet",
   "Graham, keep your headphones on. The next siren isn’t a drill.": "meghan1",
