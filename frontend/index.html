@@ -93,7 +93,7 @@
       <dialog id="break">
         <p class="briefing-kicker">AFTER THE SIRENS</p>
         <h2>Paused</h2>
-        <button id="resume">Resume</button><button class="options">Settings &amp; records</button
+        <p id="saved"></p><button id="retry-save">Retry checkpoint</button><button id="resume">Resume</button><button class="options">Settings &amp; records</button
         ><button id="pause-mute">Toggle sound</button><button id="restart">Restart</button
         ><button id="leave">Main menu</button>
       </dialog>
@@ -138,11 +138,19 @@
             </select>
           </div>
           <small id="description">3 levels · West Gate → South Market → Citadel</small>
+          <button id="continue" hidden></button><button data-page="chapters">Mission select</button>
           <button id="launch" autofocus>Start campaign <span>→</span></button>
           <button data-page="mission">Mission briefing</button>
           <button data-page="controls">How to play</button>
           <button class="options">Settings &amp; records</button>
           <button id="menu-audio" aria-label="Mute sound"></button>
+        </div>
+        <div id="chapters" hidden>
+          <p class="briefing-kicker">Campaign / Mission select</p>
+          <h2>Choose your entry point</h2>
+          <p>Replay with your chapter loadout, or start fresh with a pistol. Saves stay in this browser.</p>
+          <div id="chapters-list"></div>
+          <button data-page="menu-home">← Back</button>
         </div>
         <div id="mission" hidden>
           <h2>Get Meghan home.</h2>
