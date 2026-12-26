@@ -15,6 +15,18 @@ Campaign, Survival and Daily start with the same pistol. The Blood Shop is
 the only source of additional weapons. The green $ marks the safehouse.
 Enemies and hostile shots cannot enter. You cannot shoot or shove inside.
 
+## Field guide
+
+- Press **M** or tap the minimap to track the current mission, a contact, a hidden case or the optional defense. Follow the dashed gold route. The green line always leads to the Blood Shop. Map is rebindable under Settings & records → Keyboard.
+- Activate the blue console marked **D** and stay within 1.8 m. The clock pauses outside the zone. Two extra enemies respond. Each defense pays 60 points once. West Gate police gives 25 armor, South Market hospital restores 40 HP, the dock checkpoint gives 18 shock rounds, the Helix radio room pays 100 BP and the Citadel bunker prevents two extraction pursuers.
+- After Meghan is free, reach Aiden in 120 seconds or 75 on Nightmare. A retry restores the escape checkpoint. Open the credits after extraction for Sam’s final message.
+- Watch low blue Crawlers and violet Stalkers on your flanks. Use Shove or jump to remove a Leech before it bites. Expect a second Warden slam at half health. With the blade equipped, shove incoming projectiles to catch shock ammo. Chain three swings within 0.8s of each other to spend 0.6 stamina for +2 damage.
+- Open **Settings & records** for the weapon comparison, 37 achievements, mastery titles, lifetime totals and sound mixer. Touch layout includes left-handed controls, vertical sensitivity, control sizes, opacity and optional horizontal aim assist and auto fire. Both assists are disabled for Daily. Toggle ammo collection, reload, hit numbers, crosshair size and camera kick separately.
+- Survival offers all five arenas. After every fifth wave you can take 20 points per completed wave and evacuate or keep fighting. From wave 10 the modifier pool includes runner swarms, armored groups and reduced healing. Daily picks the arena and rules from the UTC seed.
+- Shop ammo and shock packs refill supplies. Buy a loader and barrel independently. Choose one permanent mod per gun for the run. Compatible guns can fit a suppressor instead of armor piercing. The laser has a heat sink. Shop purchases and storage persist through Continue.
+
+[Infected lineup](docs/new-threats.jpg) · [Tactical map](docs/tactical-map.jpg) · [Armory](docs/armory.jpg) · [Validation and limitations](DEVELOPMENT.md)
+
 ## Returning to a campaign
 
 Use **Pause → Save & return to menu** and choose **Continue** in the same browser on the same site. Campaign autosaves every five seconds of play, after shopping, at mission milestones and when the page goes into the background. Continue restores position, threats, health, equipment and objectives. Defeat returns you to the latest checkpoint. Pause also offers Retry checkpoint and Restart mission.
@@ -54,9 +66,9 @@ Louis remains the contact in endless modes.
 
 ## Play
 
-Choose Campaign, Survival or Daily and a difficulty. Standard introduces the special
+Choose a difficulty for Campaign or Survival. Daily uses Standard and all-guns capacity. Standard introduces the special
 enemies across five missions. Story has 26 regular enemies plus reinforcements. Nightmare starts mixing threats
-earlier and has less recovery. Survival and Daily are endless, with an elite every
+earlier and has less recovery. Survival and Daily have endless waves, with an elite every
 fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in this browser.
 
 | Action | Desktop | Touch |
@@ -69,10 +81,11 @@ fifth wave. Daily shares one UTC seed for the day. Scores and badges stay in thi
 | Switch weapons | Q, tap Shift, wheel or 1–9 by slot | Switch |
 | Interact | E | Context action |
 | Shove or parry | V | Shove / Parry |
+| Tactical map | M | Tap minimap |
 | Pause | Esc | Pause |
 | Retry after defeat | R | Retry |
 
-### Field guide
+### Enemy field guide
 
 ![Walker, Runner, Brute, Plated, Howler, Volatile and Spitter, left to right](docs/infected.jpg)
 
@@ -80,7 +93,7 @@ The Runner crouches before charging. The Brute raises both fists before a slam. 
 
 The dotted gold line follows a walkable route to your objective. The green line leads to the Blood Shop. Open **Pause → Map** for the full map, current assignment, enemy tips and a clue to a hidden case. Each mission has one case containing 40 BP and six shock rounds. Recover all five in a campaign for Treasure hunter.
 
-- Blue armor halves body-shot damage. Aim for the head or use melee.
+- Blue armor halves body-shot damage until it breaks at 2 HP. Aim for the head or use melee.
 - Pink Howlers summon two reinforcements. Hit them or break sight during the warning.
 - Green Volatiles leave acid for four seconds when killed. Back up before finishing them.
 
@@ -88,7 +101,9 @@ Survival changes rules every three waves. Daily uses one rule for the entire UTC
 
 ### Progress and equipment
 
-The first successful supply search on each map reveals a note under Pause → Recovered intel. Settings & records tracks your best single-run kills per weapon. Each personal-best kill counts for 10 XP, and each badge adds 100 XP. Every 500 XP raises your rank. In Mission select, ranks 2 through 5 unlock Grit, Stride, Fast hands and Hunter. Choose one starting skill for new campaigns or New Game+. Existing saves and endless modes keep their own perks. Replaying the same save cannot repeatedly bank those kills.
+First-time defenses, cases and reports give 25 XP each. Personal-best Survival milestones pay 50 XP per five waves. Completing wave five in Daily gives 75 XP once for that UTC challenge.
+
+The first successful supply search on each map reveals a note under Pause → Recovered intel. Settings & records tracks your best single-run kills per weapon. Each personal-best kill counts for 10 XP and each badge adds 100 XP. Live kills add 2 XP, headshots 3, bosses 50 and campaign extractions 150. Every 500 XP raises your rank. In Mission select, ranks 2 through 5 unlock Grit, Stride, Fast hands and Hunter. Choose one starting skill for new campaigns or New Game+. Existing saves and endless modes keep their own perks. Loading a save never credits old attacks. New attacks after a retry count toward lifetime totals.
 
 The shop sells armor plates for 45 BP, a trauma kit for 35 BP, a speed loader for 65 BP and an extended barrel for 55 BP. Attachments apply to the equipped firearm for the run. Choose from a pool of 25 perks between maps.
 

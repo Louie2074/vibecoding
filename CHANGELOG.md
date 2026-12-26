@@ -23,3 +23,26 @@
 
 - All 14 firearms now show [muzzle flashes and tracers](docs/gunfire.jpg) that follow the barrel through recoil. Shotguns show each pellet's path.
 - Added smoke, ejected casings, impact sparks and animated blood droplets that leave fading stains. Turn off Blood effects in Settings & records or enable Reduced motion to tone down the action.
+
+## Field operations
+
+### Missions and encounters
+
+- Expanded the optional briefing, radio reports, critical-health warning, case discoveries and guardian handoffs. Meghan cuts the alarm and releases evidence at extraction. A final transmission is available under the victory credits.
+- Each district gains a defense terminal with an optional hold timer, two reinforcements, a once-only reward and a map route. The bunker job clears the final escape patrol. Aiden waits 120 seconds after the rescue, or 75 on Nightmare.
+- Added articulated Crawlers, Stalkers and Leeches with distinct silhouettes, attack cues and responses. Stalkers check collision before flanking. Shove and jump both release a Leech. Body fire can knock the vest off a Plated enemy.
+- Adjusted reinforcement cadence for recovery, weapon noise and ammunition. The Warden accelerates at low health and chains slams. Guardians collapse with debris. Blackwater has rain on Medium and High with motion enabled.
+
+### Weapons and progression
+
+- The Blood Shop separates inventory, stored gear, supplies and attachments. It compares weapon stats, shows shortfalls and equips carried weapons for free. Added bullet and shock refills, armor piercing, suppressors and laser cooling with one special mod slot per weapon.
+- Added a three-hit blade combo and a timed shove that captures incoming rounds. Added optional damage numbers, streak feedback and a last-hit recap.
+- Added the side-by-side armory, 37 achievement criteria, active perk list, lifetime weapon totals, mastery titles, discovery XP and full-run timing. Legacy bests remain. Historical damage and accuracy are not inferred.
+- All five locations are Survival arenas. Every fifth wave offers an exit bonus. Added three later modifiers. Daily uses a shared arena and locks difficulty and inventory rules.
+
+### Controls, audio and maintenance
+
+- M or a minimap tap opens the tactical map. Players can track missions, cases, allies and defense jobs. Marker shapes distinguish acid, armor, bosses and ranged threats.
+- Added touch mirroring, control sizes, opacity, vertical scaling, assisted aim, optional auto fire, ammo pickup and reload options. Added camera kick, crosshair scale, hints replay and fullscreen where supported.
+- Split sound controls, varied footsteps by district, added stereo direction to selected boss warnings and adapted the existing music mix for hordes and extraction.
+- Reduced minimap refresh work, reused the particle mesh for weather and replaced missing production install icons. Added checkpoint defaults, inventory checks, migration tests and a 192-run balance harness.
