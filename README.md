@@ -42,7 +42,7 @@ Flying clears melee range, but infected can throw at your altitude. When **AIR S
 - After Meghan is free, reach Aiden in 120 seconds or 75 on Nightmare. A retry restores the escape checkpoint. Open the credits after extraction for Sam’s final message.
 - Watch low blue Crawlers and violet Stalkers on your flanks. Use Shove or jump to remove a Leech before it bites. Expect a second Warden slam at half health. With the blade equipped, shove incoming projectiles to catch shock ammo. Chain three swings within 0.8s of each other to spend 0.6 stamina for +2 damage.
 - Open **Settings & records** for the weapon comparison, 37 achievements, mastery titles, lifetime totals and sound mixer. Touch layout includes left-handed controls, vertical sensitivity, control sizes, opacity and optional horizontal aim assist and auto fire. Both assists are disabled for Daily. Toggle ammo collection, reload, hit numbers, crosshair size and camera kick separately.
-- **Epstein’s Island** is a fictional bonus mission on the main menu. Paul and the island PA reveal the trap in a skippable scene with two original synthetic voices. Survive endless waves with the Blood Shop and perks. There is no evacuation and your campaign save stays separate.
+- **Epstein’s Island** is a fictional bonus mission on the main menu. Paul Kaiser and Jeffrey Epstein reveal the trap in a skippable scene with two original synthetic voices. Survive endless waves with the Blood Shop and perks. There is no evacuation and your campaign save stays separate.
 - Survival offers all five arenas. After every fifth wave you can take 20 points per completed wave and evacuate or keep fighting. From wave 10 the modifier pool includes runner swarms, armored groups and reduced healing. Daily picks the arena and rules from the UTC seed.
 - Shop ammo and shock packs refill supplies. Buy a loader and barrel independently. Choose one permanent mod per gun for the run. Compatible guns can fit a suppressor instead of armor piercing. The laser has a heat sink. Shop purchases and storage persist through Continue.
 
@@ -252,3 +252,5 @@ The original pistol, SMG, rifle and shotgun still use recorded gun sounds.
 Agent build notes are in [AGENTS.md](AGENTS.md). After finishing a change,
 agents commit on `main` and push straight to `origin/main`. Vercel serves the
 static build from `frontend/dist`.
+
+The bonus intro uses an original static illustration based on the [2006 Florida public record photograph](https://commons.wikimedia.org/wiki/File:Jeffrey_Epstein_2006_mug_shot_(3x4_close_cropped).jpg). Paul is a fictional character.

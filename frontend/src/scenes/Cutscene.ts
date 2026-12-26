@@ -44,6 +44,7 @@ export class Cutscene {
       scene.chapter === 0 ? "BONUS · FICTION" : "0" + scene.chapter + " / 05";
     element("film-title").textContent = scene.title;
     element("game-shell").classList.add("screening");
+    this.overlay.classList.toggle("island-still", scene.chapter === 0);
     this.overlay.hidden = false;
     this.update();
   }

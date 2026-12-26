@@ -257,22 +257,6 @@ export async function buildCity(app: AppBase) {
       box(scene, "deck", [24, 0.55, -9], [5, 0.14, 9], foam);
       box(scene, "cabin", [24, 1.6, -11], [4, 2, 3], foam);
       box(scene, "windshield", [24, 2, -9.48], [3.8, 0.95, 0.08], navy);
-      const paul = { ...scene, root: new Entity("Paul") };
-      root.addChild(paul.root);
-      paul.root.setLocalPosition(24, 0.62, -8);
-      const suit = paint("#a52b49"),
-        mask = paint("#191d31");
-      box(paul, "jacket", [0, 1.13, 0], [0.55, 0.68, 0.32], suit);
-      box(paul, "hood", [0, 1.69, 0], [0.44, 0.48, 0.42], mask);
-      box(paul, "visor", [0, 1.73, 0.21], [0.46, 0.13, 0.04], gold);
-      box(paul, "headband", [0, 1.88, 0], [0.47, 0.08, 0.44], suit);
-      for (const d of [-1, 1]) {
-        box(paul, "boot", [d * 0.15, 0.43, 0], [0.23, 0.85, 0.28], mask);
-        box(paul, "sleeve", [d * 0.36, 1.23, 0], [0.18, 0.46, 0.28], suit);
-        box(paul, "glove", [d * 0.36, 1.08, 0.2], [0.16, 0.18, 0.42], mask);
-      }
-      box(paul, "radio", [0.35, 1.26, 0.39], [0.17, 0.37, 0.1], mask);
-      box(paul, "antenna", [0.39, 1.55, 0.39], [0.025, 0.25, 0.03], mask);
     }
     if (index === 2) {
       for (const x of [13, 38, 56]) {
