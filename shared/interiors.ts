@@ -1,7 +1,5 @@
 // Ground floors share their exact wall rectangles with the renderer.
 export const rewards = {
-  smg: "SMG",
-  rifle: "Rifle",
   armor: "Armor +30",
   med: "Trauma kit +50 HP",
   ammo: "Ammo · 2 magazines",
@@ -33,12 +31,12 @@ function venue(name: string, x: number, y: number, color: string, first: Loot, s
   return { name, x, y, right, bottom, color, walls, boxes };
 }
 export const venues = [
-  venue("POLICE", 10, 10, "#63bcff", "smg", "armor"),
+  venue("POLICE", 10, 10, "#63bcff", "shock", "armor"),
   venue("HOSPITAL", 19, 2, "#73ffb5", "med", "stim"),
   venue("METRO N", 28, 2, "#ffe677", "ammo", "pass"),
   venue("SAFEHOUSE", 10, 27, "#73ffb5", "med", "armor"),
   venue("MARKET", 19, 27, "#ffaa52", "stim", "ammo"),
-  venue("CHECKPOINT", 37, 18, "#63bcff", "rifle", "cache"),
+  venue("CHECKPOINT", 37, 18, "#63bcff", "ammo", "cache"),
   venue("FUEL STOP", 46, 27, "#ffaa52", "ammo", "shock"),
   venue("RADIO", 28, 36, "#ffa5dd", "shock", "stim"),
   venue("METRO S", 46, 36, "#ffe677", "med", "pass"),

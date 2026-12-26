@@ -1,11 +1,7 @@
-export const ammo: Record<string, number[]> = {
-  pistol: [12, Infinity, 1.2],
-  shotgun: [6, 18, 0.55],
-  smg: [30, 90, 1.7],
-  rifle: [15, 45, 1.8],
-  lightsaber: [Infinity, Infinity, 0],
-  laser: [Infinity, Infinity, 0],
-};
+import { WEAPONS } from "../../shared/weapons.js";
+export const ammo: Record<string, number[]> = Object.fromEntries(
+  Object.entries(WEAPONS).map(([name, w]) => [name, [w.mag, w.reserve, w.reload]]),
+);
 export const perks = {
   loader: "Fast hands · reload 30% faster",
   wind: "Second wind · double stamina recovery",

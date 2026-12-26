@@ -1,15 +1,24 @@
 import { CITY_MAP, tileAt } from "../../shared/cityMap.js";
 
+import { roomAt } from "../../shared/interiors.js";
+export const enemyMap = CITY_MAP.map((row, y) =>
+  Array.from(row, (cell, x) => (roomAt(x, y)?.name === "SAFEHOUSE" ? "1" : cell)).join(""),
+);
 type Point = { x: number; y: number };
 const WIDTH = CITY_MAP[0].length;
 const HEIGHT = CITY_MAP.length;
-const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+const DIRECTIONS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
 
 export function cityCell(point: Point) {
   return Math.floor(point.y) * WIDTH + Math.floor(point.x);
 }
 
-export function distancesFrom(target: Point) {
+export function distancesFrom(target: Point, map = CITY_MAP) {
   const distances = new Int16Array(WIDTH * HEIGHT).fill(-1);
   const start = cityCell(target);
   const queue = [start];
@@ -20,7 +29,7 @@ export function distancesFrom(target: Point) {
     const y = Math.floor(cell / WIDTH);
     for (const [dx, dy] of DIRECTIONS) {
       const next = cell + dx + dy * WIDTH;
-      if (tileAt(x + dx, y + dy) === "0" && distances[next] === -1) {
+      if (tileAt(x + dx, y + dy, map) === "0" && distances[next] === -1) {
         distances[next] = distances[cell] + 1;
         queue.push(next);
       }

@@ -5,8 +5,8 @@ import { HORDE_SIZE, MEGHAN } from "../../shared/campaign.js";
 import { hasLineOfSight, moveInCity, tileAt, ZOMBIE_GATES } from "../../shared/cityMap.js";
 import { EPSTEIN, ZOMBIE_POINTS } from "../../shared/enemies.js";
 import { applyFlight, applyMovement, eyeHeight, MOVEMENT_STEP, type PlayerInput } from "../../shared/movement.js";
-import { PICKUP_RADIUS, weaponStats } from "../../shared/weapons.js";
-import { chaseWaypoint, cityCell, distancesFrom } from "./zombieRoutes.js";
+import { WEAPONS, weaponStats } from "../../shared/weapons.js";
+import { chaseWaypoint, cityCell, distancesFrom, enemyMap } from "./zombieRoutes.js";
 import { shortestAngle } from "./scenes/smoothPose.js";
 
 const NPC_RADIUS = 1.35;
@@ -29,7 +29,6 @@ type Zombie = Point & {
   action?: { swipe?: boolean; duration: number; at: number; dx: number; dy: number; distance: number };
   nextAttackAt: number;
 };
-type Pickup = Point & { weaponType: string };
 type Projectile = Point & { acid?: boolean; left?: number; dx: number; dy: number };
 
 export class Campaign {
@@ -50,15 +49,10 @@ export class Campaign {
   };
   readonly zombies = new Map<string, Zombie>();
   readonly projectiles: Projectile[] = [];
-  readonly weaponPickups = new Map<string, Pickup>([
-    ["rifle", { weaponType: "rifle", x: 34.5, y: 25.5 }],
-    ["smg", { weaponType: "smg", x: 16.5, y: 12.5 }],
-    ["lightsaber", { weaponType: "lightsaber", x: 25.5, y: 25.5 }],
-  ]);
   stage: "horde" | "boss" | "rescue" | "extract" | "cleared" | "overrun" = "horde";
   undeadRemaining = HORDE_SIZE;
   meghanLocated = false;
-  dispatch = "Sam Elstad: Ben’s up ahead with a shotgun. Clear the streets.";
+  dispatch = "Sam Elstad: Bank blood points and visit $ for weapons.";
   private elapsed = 0;
   private nextSpawnAt = 2;
   private spawned = 0;
@@ -108,11 +102,11 @@ export class Campaign {
     readonly mode: Mode = "Campaign",
     readonly difficulty: Difficulty = "Story",
     readonly seed = seedFor(mode),
-    readonly twoSlots = difficulty === "Story" && mode === "Campaign",
+    readonly twoSlots = false,
   ) {
     this.randomState = seed;
     this.undeadRemaining = this.endless ? this.quota : this.rules.groups.reduce((a, b) => a + b, 0);
-    if (this.endless) this.dispatch = "Hold the streets. Find the gold caches and survive each wave.";
+    if (this.endless) this.dispatch = "Hold the streets. Spend blood points at $.";
   }
   private roll() {
     this.randomState = (Math.imul(this.randomState, 1664525) + 1013904223) >>> 0;
@@ -185,6 +179,7 @@ export class Campaign {
     );
   }
   get threat() {
+    if (this.sheltered) return;
     let first: Zombie | undefined;
     for (const z of this.zombies.values()) {
       if (z.action && (!first || z.action.at < first.action!.at)) first = z;
@@ -216,7 +211,7 @@ export class Campaign {
     z.nextAttackAt = z.rest + 0.12;
   }
   shove() {
-    if (this.frozen || this.pushWait) return false;
+    if (this.sheltered || this.frozen || this.pushWait) return false;
     let count = 0,
       perfect = false;
     for (const [id, z] of this.zombies) {
@@ -228,7 +223,7 @@ export class Campaign {
       this.interrupt(z, counter ? 1.7 : 0.72);
       const force = z.kind === "brute" ? 0.045 : 0.105;
       for (let i = 0; i < (counter ? 16 : 10); i++)
-        moveInCity(z, Math.cos(angle) * force, Math.sin(angle) * force);
+        moveInCity(z, Math.cos(angle) * force, Math.sin(angle) * force, enemyMap);
       count++;
     }
     this.pushAt = this.elapsed + (perfect ? 0.65 : 1.8);
@@ -238,7 +233,7 @@ export class Campaign {
     return true;
   }
   private hurt(n: number, source: Point) {
-    if (this.elapsed < this.immune || this.finished) return;
+    if (this.sheltered || this.elapsed < this.immune || this.finished) return;
     this.immune = this.elapsed + 0.72;
     const raw = Math.max(5, Math.ceil(n * this.rules.hurt)),
       absorbed = Math.min(this.kit.armor, raw);
@@ -340,7 +335,7 @@ export class Campaign {
       } else if (t < a.at + 0.55) {
         const x = z.x,
           y = z.y;
-        moveInCity(z, a.dx * 0.14, a.dy * 0.14);
+        moveInCity(z, a.dx * 0.14, a.dy * 0.14, enemyMap);
         if (visible && !this.airborne() && d < 0.95) {
           this.hurt(charge ? 14 : 9, z);
         } else if (Math.hypot(x - z.x, y - z.y) > 0.12) return true;
@@ -390,9 +385,14 @@ export class Campaign {
     applyFlight(player, input, MOVEMENT_STEP);
     applyMovement(
       player,
-      { ...input, jump: player.suited ? false : input.jump, speed: this.kit.aim ? 0.72 : this.kit.sprint ? 1.35 : 1 },
+      {
+        ...input,
+        jump: player.suited ? false : input.jump,
+        speed: this.kit.aim ? 0.72 : this.kit.sprint ? 1.35 : 1,
+      },
       MOVEMENT_STEP,
     );
+    if (this.room) player.altitude = Math.min(player.altitude, 1);
     if (airTime && !player.airTime) this.events.push("land");
     if (!player.airTime) this.steps += Math.hypot(player.x - x, player.y - y);
     if (this.steps > 2.3) {
@@ -413,7 +413,7 @@ export class Campaign {
     const cell = cityCell(player);
     for (const [id, zombie] of this.zombies) {
       const boss = id === EPSTEIN.id;
-      const visible = hasLineOfSight(zombie, player);
+      const visible = !this.sheltered && hasLineOfSight(zombie, player, enemyMap);
       const kind = zombie.kind ?? (boss ? "boss" : "walker");
       if (this.special(zombie, kind, visible)) continue;
       const d = this.distanceTo(zombie);
@@ -434,13 +434,13 @@ export class Campaign {
         continue;
       }
       if (!visible && this.route?.cell !== cell) {
-        this.route = { cell, distances: distancesFrom(player) };
+        this.route = { cell, distances: distancesFrom(player, enemyMap) };
       }
       const waypoint = visible ? player : chaseWaypoint(zombie, player, this.route!.distances);
       const dx = waypoint.x - zombie.x;
       const dy = waypoint.y - zombie.y;
       const step = Math.min(1, (monsters[kind].speed * MOVEMENT_STEP) / (Math.hypot(dx, dy) || 1));
-      moveInCity(zombie, dx * step, dy * step);
+      moveInCity(zombie, dx * step, dy * step, enemyMap);
       if (visible)
         for (const other of this.zombies.values()) {
           const dist = Math.hypot(zombie.x - other.x, zombie.y - other.y);
@@ -449,6 +449,7 @@ export class Campaign {
               zombie,
               ((zombie.x - other.x || 0.1) * 0.013) / (dist || 0.1),
               ((zombie.y - other.y) * 0.013) / (dist || 0.1),
+              enemyMap,
             );
         }
     }
@@ -458,7 +459,8 @@ export class Campaign {
       boss &&
       !boss.action &&
       !(boss.rest && boss.rest > this.elapsed) &&
-      hasLineOfSight(boss, player) &&
+      !this.sheltered &&
+      hasLineOfSight(boss, player, enemyMap) &&
       this.elapsed >= this.nextBossShotAt
     ) {
       const dx = player.x - boss.x;
@@ -480,7 +482,7 @@ export class Campaign {
       const shot = this.projectiles[i];
       shot.x += shot.dx * EPSTEIN.shotSpeed * MOVEMENT_STEP;
       shot.y += shot.dy * EPSTEIN.shotSpeed * MOVEMENT_STEP;
-      if (tileAt(shot.x, shot.y) !== "0") {
+      if (tileAt(shot.x, shot.y, enemyMap) !== "0") {
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -499,11 +501,11 @@ export class Campaign {
   }
 
   fire() {
+    if (this.sheltered) return;
     if (!this.frozen && !this.kit.current.mag && !this.kit.current.reserve) {
       if (this.kit.weapons.has("pistol")) this.kit.select("pistol");
       else if ([...this.kit.weapons.values()].some((g) => g.mag || g.reserve)) this.switchWeapon();
       else {
-        this.weaponPickups.delete("dropped-pistol");
         this.takeWeapon("pistol");
         this.dispatch = "Both weapons empty. Emergency pistol recovered.";
       }
@@ -513,8 +515,8 @@ export class Campaign {
       name = p.weaponType,
       w = weaponStats(name),
       blade = name === "lightsaber",
-      buck = name === "shotgun";
-    const laser = name === "laser";
+      buck = w.pellets > 1,
+      laser = name === "laser";
     const charged = !blade && this.shock > 0;
     if (charged && (!laser || this.elapsed >= this.shockAt)) {
       this.shock--;
@@ -524,7 +526,9 @@ export class Campaign {
     this.nextShotAt = this.elapsed + w.cooldown;
     const targets = new Map<string, { z: Zombie; damage: number; head: boolean }>();
     const eye = eyeHeight(p);
-    for (const offset of buck ? [-3, -2, -1, 0, 1, 2, 3].map((i) => (i * w.spread) / 3) : [0]) {
+    for (const offset of buck
+      ? Array.from({ length: w.pellets }, (_, i) => ((2 * i) / (w.pellets - 1) - 1) * w.spread)
+      : [0]) {
       let nearest = w.range as number;
       let selected = "";
       const hits = [];
@@ -544,14 +548,14 @@ export class Campaign {
           !hasLineOfSight(p, z)
         )
           continue;
-        if (!blade) {
+        if (!w.pierce) {
           nearest = d;
           selected = id;
         }
         hits.push({ id, z, boss, head: !blade && h >= 1.72 * shape.height });
       }
       for (const { id, z, boss, head } of hits) {
-        if (!blade && id !== selected) continue;
+        if (!w.pierce && id !== selected) continue;
         const base =
           w.damage * (1 + 0.5 * (this.ranks.get(name) ?? 0)) +
           (charged ? (buck ? 0.25 : 1) : 0) +
@@ -624,7 +628,7 @@ export class Campaign {
     }
     return { hit: !!targets.size, kill, critical, weaponType: name };
   }
-  private droppedAmmo = new Map<string, { mag: number; reserve: number }>();
+  private lockerAmmo = new Map<string, { mag: number; reserve: number }>();
   switchWeapon(direction = 1) {
     if (this.frozen) return;
     const { weapons, equippedSlot } = this.graham;
@@ -634,25 +638,14 @@ export class Campaign {
     const p = this.graham;
     if (this.twoSlots && !this.kit.weapons.has(name) && p.weapons.length === 2) {
       const old = p.weaponType;
-      this.droppedAmmo.set(old, this.kit.current);
+      this.lockerAmmo.set(old, this.kit.current);
       this.kit.weapons.delete(old);
-      this.weaponPickups.set("dropped-" + old, { ...this.dropPoint(), weaponType: old });
+
       p.weapons[p.equippedSlot] = name;
     }
-    this.weaponPickups.delete("dropped-" + name);
-    this.kit.give(name, this.droppedAmmo.get(name));
-    this.droppedAmmo.delete(name);
-  }
-  private dropPoint() {
-    const player = this.graham;
-    for (const distance of [0.9, -0.9, 0.55, -0.55]) {
-      const point = {
-        x: player.x + Math.cos(player.angle) * distance,
-        y: player.y + Math.sin(player.angle) * distance,
-      };
-      if (tileAt(point.x, point.y) === "0") return point;
-    }
-    return { x: player.x, y: player.y };
+
+    this.kit.give(name, this.lockerAmmo.get(name));
+    this.lockerAmmo.delete(name);
   }
   readonly searched = new Set<string>();
   shock = 0;
@@ -669,6 +662,9 @@ export class Campaign {
   readonly bloodDrops: (Point & { value: number; born: number })[] = [];
   readonly ranks = new Map<string, number>();
   shopping = false;
+  get sheltered() {
+    return this.room?.name === "SAFEHOUSE";
+  }
   get atShop() {
     return (
       this.room?.name === "SAFEHOUSE" &&
@@ -687,18 +683,15 @@ export class Campaign {
         locked: level === 3 ? "Maxed" : "",
       },
     ];
-    for (const [id, cost, detail] of [
-      ["smg", 35, "Rapid fire"],
-      ["shotgun", 45, "Seven pellets"],
-      ["rifle", 55, "Long range"],
-      ["lightsaber", 80, "Melee · unlimited"],
-    ] as const) {
+    for (const [id, w] of Object.entries(WEAPONS).sort(([, a], [, b]) => a.cost - b.cost)) {
+      const stored = this.lockerAmmo.has(id);
+      if (id === "pistol" && !stored) continue;
       items.push({
         id,
-        title: id.toUpperCase(),
-        detail,
-        cost,
-        locked: this.kit.weapons.has(id) ? "Owned" : this.droppedAmmo.has(id) ? "Dropped" : "",
+        title: id === "machinepistol" ? "MACHINE PISTOL" : id === "sawedoff" ? "SAWED-OFF" : id.toUpperCase(),
+        detail: stored ? "Stored · retrieve free" : w.detail,
+        cost: stored ? 0 : w.cost,
+        locked: this.kit.weapons.has(id) ? "Owned" : "",
       });
     }
     return items;
@@ -742,18 +735,9 @@ export class Campaign {
       .sort((a, b) => this.distanceTo(a) - this.distanceTo(b))[0];
     if (!box) return;
     const { item } = box;
-    const weapon = item === "rifle" || item === "smg";
-    const trade = weapon && !this.kit.weapons.has(item) && this.twoSlots && this.graham.weapons.length === 2;
     const label =
-      item === "pass"
-        ? "Ride to " + (room.name === "METRO N" ? "South" : "North") + " station"
-        : weapon && this.kit.weapons.has(item)
-          ? rewards[item] + " ammo"
-          : rewards[item];
-    return {
-      label: label + (trade ? " · Drop " + this.graham.weaponType : ""),
-      perform: () => this.collect(box, label),
-    };
+      item === "pass" ? "Ride to " + (room.name === "METRO N" ? "South" : "North") + " station" : rewards[item];
+    return { label, perform: () => this.collect(box, label) };
   }
   private collect(box: Supply, label: string) {
     if (this.frozen || this.searched.has(box.id) || !this.canReach(box, 1.32)) return;
@@ -788,10 +772,6 @@ export class Campaign {
       case "shock":
         this.shock += 12;
         break;
-      case "smg":
-      case "rifle":
-        this.takeWeapon(box.item);
-        break;
       case "cache":
         k.armor = Math.min(75, k.armor + 40);
         this.patrol += 2;
@@ -805,7 +785,7 @@ export class Campaign {
             loaded = true;
           }
         if (!loaded) {
-          this.feedback("Bring a rifle, shotgun or SMG");
+          this.feedback("Bring a gun with limited ammo");
           return;
         }
         break;
@@ -821,27 +801,6 @@ export class Campaign {
   private feedback(text: string) {
     this.feedbackText = text;
     this.feedbackUntil = this.elapsed + 1.5;
-  }
-  private nearWeapon(radius: number) {
-    let nearest: [string, Pickup] | undefined;
-    let distance = radius;
-    for (const pickup of this.weaponPickups) {
-      if (this.canReach(pickup[1], distance)) {
-        nearest = pickup;
-        distance = this.distanceTo(pickup[1]);
-      }
-    }
-    if (nearest) {
-      const [id, pickup] = nearest;
-      return {
-        label: `Pick up ${pickup.weaponType}`,
-        perform: () => {
-          if (!this.weaponPickups.has(id)) return;
-          this.takeWeapon(pickup.weaponType);
-          this.weaponPickups.delete(id);
-        },
-      };
-    }
   }
   get interaction() {
     if (this.frozen) return;
@@ -866,10 +825,6 @@ export class Campaign {
       };
     }
 
-    if (this.room?.name === "SAFEHOUSE") {
-      const nearby = this.nearWeapon(0.55);
-      if (nearby) return nearby;
-    }
     if (this.atShop)
       return {
         label: "Shop · " + this.bloodPoints + " BP",
@@ -900,13 +855,11 @@ export class Campaign {
         },
       };
     for (const [id, ally] of Object.entries(ALLIES) as [Ally, (typeof ALLIES)[Ally]][]) {
-      if (this.endless && (id === "aiden" || id === "louis")) continue;
+      if (this.endless && id === "aiden") continue;
       if (this.receivedAid.has(id) || !this.canReach(ally, NPC_RADIUS)) continue;
       return { label: `Talk to ${ally.name}`, perform: () => this.talkTo(id) };
     }
 
-    const pickup = this.nearWeapon(PICKUP_RADIUS);
-    if (pickup) return pickup;
     if (this.wave > 1 && !this.spawned && this.stage === "horde")
       return {
         label: "Start wave",
@@ -924,19 +877,19 @@ export class Campaign {
     this.receivedAid.add(id);
     switch (id) {
       case "ben":
-        this.takeWeapon("shotgun");
-        this.dispatch = "Ben: Take my shotgun. Keep moving when they close in.";
+        this.kit.armor = Math.min(75, this.kit.armor + 15);
+        this.dispatch = "Ben: Armor for the road. Buy weapons at the green $ south of the park.";
         break;
       case "doug":
         this.graham.health = Math.min(100, this.graham.health + 50);
         this.dispatch = "Doug: That should hold. Go find Meghan.";
         break;
       case "louis":
-        this.meghanLocated = true;
+        this.meghanLocated = !this.endless;
         this.graham.suited = true;
-        this.takeWeapon("laser");
         this.dispatch =
-          "Louis: Take this Iron Man suit. Hold jump to fly, fire the palm lasers, and I marked Meghan on your map.";
+          "Louis: Hold jump to fly. The Blood Shop sells the palm beam." +
+          (this.endless ? "" : " Meghan is marked.");
         break;
       case "aiden":
         this.dispatch = "Aiden: I’ve got the van running. Bring Meghan here when she’s free.";

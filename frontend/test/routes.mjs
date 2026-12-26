@@ -6,20 +6,18 @@ import { sites } from "../src/rules.ts";
 export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
   const c = new Campaign(mode, difficulty, seed),
     p = c.graham;
-  const goals =
-    route === "detour"
-      ? [ALLIES.ben, sites.locker, sites.relay]
-      : route === "rifle"
-        ? [c.weaponPickups.get("rifle")]
-        : route === "shotgun"
-          ? [ALLIES.ben]
-          : [];
+  const goals = route === "detour" ? [ALLIES.ben, sites.locker, sites.relay] : [];
+  let shopped = false;
   let map,
     goal,
     peak = 0;
   const weapons = new Set();
   for (let frame = 0; frame < 60 * limit && !c.finished; frame++) {
     if (c.offers.length) c.choose(c.offers.includes("armor") ? "armor" : c.offers[0]);
+    if (!shopped && ["rifle", "shotgun"].includes(route) && c.bloodPoints >= (route === "rifle" ? 55 : 45)) {
+      shopped = true;
+      goals.push({ x: 12.5, y: 29.5, shop: true }, { x: 8.5, y: 29.5 });
+    }
     const target = goals[0] ?? (c.stage === "rescue" ? MEGHAN : c.stage === "extract" ? ALLIES.aiden : null);
     let forward = 0;
     if (target) {
@@ -27,8 +25,13 @@ export function play(mode, difficulty, seed, route = "pistol", limit = 300) {
         goal = target;
         map = distancesFrom(target);
       }
-      if (Math.hypot(p.x - target.x, p.y - target.y) < 0.95 && hasLineOfSight(p, target)) {
+      if (Math.hypot(p.x - target.x, p.y - target.y) < (target.shop ? 0.25 : 0.95) && hasLineOfSight(p, target)) {
         c.interaction?.perform();
+        if (c.shopping) {
+          c.buy(route);
+          c.shopping = false;
+        }
+
         if (!c.defending) goals.shift();
       } else {
         const next =

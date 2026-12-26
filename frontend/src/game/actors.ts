@@ -114,52 +114,6 @@ function groundOffset(entity: Entity) {
   return height > 0.4 && height < 4 ? -bounds.getMin().y : 0;
 }
 
-export function createSaberPickup(app: AppBase) {
-  const root = new Entity("lightsaber-pickup");
-  const hiltMat = new StandardMaterial();
-  hiltMat.diffuse = new Color(0.2, 0.22, 0.24);
-  hiltMat.metalness = 0.65;
-  hiltMat.update();
-  const bladeMat = new StandardMaterial();
-  bladeMat.diffuse = new Color(0.35, 0.9, 1);
-  bladeMat.emissive = new Color(0.25, 0.85, 1);
-  bladeMat.emissiveIntensity = 2.6;
-  bladeMat.update();
-  const hilt = new Entity("hilt");
-  hilt.addComponent("render", { type: "cylinder", material: hiltMat, castShadows: true });
-  hilt.setLocalPosition(0, 0.12, 0);
-  hilt.setLocalScale(0.05, 0.18, 0.05);
-  root.addChild(hilt);
-  const blade = new Entity("blade");
-  blade.addComponent("render", { type: "cylinder", material: bladeMat, castShadows: false });
-  blade.setLocalPosition(0, 0.62, 0);
-  blade.setLocalScale(0.04, 0.82, 0.04);
-  root.addChild(blade);
-  app.root.addChild(root);
-  return root;
-}
-
-export function createPickup(app: AppBase, color: Color) {
-  const root = new Entity("pickup");
-  const mat = new StandardMaterial();
-  mat.diffuse = color;
-  mat.emissive = color;
-  mat.gloss = 0.4;
-  mat.update();
-  const gun = new Entity("gun");
-  gun.addComponent("render", { type: "box", material: mat, castShadows: true });
-  gun.setLocalPosition(0, 0.18, 0);
-  gun.setLocalScale(0.55, 0.12, 0.12);
-  root.addChild(gun);
-  const grip = new Entity("grip");
-  grip.addComponent("render", { type: "box", material: mat, castShadows: true });
-  grip.setLocalPosition(-0.12, 0.06, 0);
-  grip.setLocalScale(0.1, 0.18, 0.08);
-  root.addChild(grip);
-  app.root.addChild(root);
-  return root;
-}
-
 export function createBossShot(app: AppBase, blood = false) {
   const mat = new StandardMaterial();
   mat.diffuse = new Color(1, 0.45, 0.08);

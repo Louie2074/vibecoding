@@ -11,26 +11,26 @@ discovery, distraction, kiting or the time spent choosing an upgrade.
 | Route | Initial result | Final result | Seconds | Damage received | Score |
 | --- | --- | --- | ---: | ---: | ---: |
 | Pistol | Down at 104s | Extracted | 115 | 61 | 560 |
-| Ben's shotgun | Down at 81s | Extracted | 118 | 122 | 526 |
-| Rifle | Extracted with 28 HP | Extracted with 70 HP | 104 | 65 | 555 |
-| Ben, locker, relay | Down at 44s | Down in wave three | 78 | 135 | 383 |
+| Blood Shop shotgun | Down at 81s | Extracted | 135 | 105 | 541 |
+| Rifle | Extracted with 28 HP | Extracted with 91 HP | 117 | 44 | 566 |
+| Ben, locker, relay | Down at 44s | Extracted | 97 | 98 | 709 |
 
 The first pass exhausted shotgun shells and punished staying still during
 simultaneous attacks. We increased per-pellet damage from 0.62 to 0.82, gave
 the player 0.72 s between damage events, added wave supplies and boss armor,
 and slowed aimed boss shots from 1.35 to 1.85 s apart. Empty guns with no
-reserve fall back to the pistol. Stationary play on the detour remains risky.
-The same seed in endless Standard reached wave seven with 85 HP and 1,115 points.
+reserve fall back to the pistol. The shotgun and rifle routes use earned BP to buy their weapons.
+The same seed in endless Standard reached wave seven with 100 HP and 1,115 points.
 The test stops there. Repeat on other seeds before drawing balance conclusions.
 
 ## Tuning map
 
 - `frontend/src/rules.ts` defines groups, simultaneous enemy caps, damage multipliers,
   monster sizes and speeds, sites and seeds. Campaign totals are 14, 18 and 24.
-- `frontend/src/kit.ts` defines magazine, initial reserve, reload seconds, stamina
+- `frontend/src/kit.ts` handles reloads, stamina
   and perks. Only reserve pistol ammo is unlimited among guns. A shell enters
   the shotgun only when its individual reload completes.
-- `shared/weapons.ts` defines damage, cooldown, range and spread. Shotgun damage
+- `shared/weapons.ts` defines shop prices, ammo, damage, cooldown, range and spread. Shotgun damage
   is per pellet. Seven rays can hit separate visible targets. Headshots give
   2× damage, or 1.3× against the boss. Shots fired, including melee swings,
   count once toward accuracy even if multiple enemies are hit.

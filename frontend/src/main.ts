@@ -38,8 +38,6 @@ import {
   ZOMBIE_SCALE,
   createBossShot,
   createPerson,
-  createPickup,
-  createSaberPickup,
   groundedY,
   loadCharacters,
   zombieId,
@@ -165,10 +163,10 @@ class Game {
     el("exit-shop").onclick = close;
     const draw = (message = "") => {
       el("balance").textContent = c.bloodPoints + " BP";
-      el("receipt").textContent = message || "Blood points and upgrades last this run.";
+      el("receipt").textContent = message || "15 weapons · Scroll for more ↓";
       el("trade").textContent =
         c.twoSlots && c.graham.weapons.length === 2
-          ? "Buying replaces " + c.graham.weaponType.toUpperCase() + " and leaves it here."
+          ? "Stores " + c.graham.weaponType.toUpperCase() + " here for free retrieval."
           : "Purchases equip immediately.";
       const list = el("catalog");
       list.replaceChildren();
@@ -178,12 +176,17 @@ class Game {
           detail = document.createElement("small"),
           price = document.createElement("span");
         title.textContent = item.title;
+        if (item.id !== "upgrade")
+          button.style.borderLeft = "3px solid #" + weaponStats(item.id).color.toString(16).padStart(6, "0");
         detail.textContent = item.detail;
-        price.textContent = item.locked || item.cost + " BP";
+        price.textContent = item.locked || (item.cost ? item.cost + " BP" : "Equip");
         button.append(title, detail, price);
         button.disabled = !!item.locked || c.bloodPoints < item.cost;
         button.onclick = () => {
-          if (c.buy(item.id)) draw(item.title + " · −" + item.cost + " BP");
+          if (c.buy(item.id)) {
+            draw(item.title + (item.cost ? " · −" + item.cost + " BP" : " equipped"));
+            list.scrollTop = 0;
+          }
         };
         list.append(button);
       }
@@ -191,6 +194,7 @@ class Game {
     draw();
     dialog.showModal();
     dialog.scrollTop = 0;
+    el("catalog").scrollTop = 0;
   }
   private upgrade() {
     this.freeze();
@@ -382,7 +386,8 @@ class Game {
     this.shotFlash = blade || laser ? 0 : 0.09;
     if (shot.hit) {
       this.hitFlash = 0.16;
-      if (!laser || shot.kill) this.audio.effect(blade ? "strike" : "impact", shot.kill ? 0.8 : shot.critical ? 1.45 : 1);
+      if (!laser || shot.kill)
+        this.audio.effect(blade ? "strike" : "impact", shot.kill ? 0.8 : shot.critical ? 1.45 : 1);
     }
     if (stage !== this.campaign.stage) {
       const boss = this.campaign.stage === "boss";
@@ -457,7 +462,7 @@ class Game {
           }
           if (key === "Aim") this.aim = cfg.toggleAim ? !this.aim : true;
         }
-        if (/^Digit[1-5]$/.test(e.code)) {
+        if (/^Digit[1-9]$/.test(e.code)) {
           const name = this.campaign.graham.weapons[Number(e.code.slice(-1)) - 1];
           if (name) this.campaign.kit.select(name);
         }
@@ -740,7 +745,7 @@ class Game {
     for (const [id, lid] of stock) lid.enabled = !this.campaign.searched.has(id);
     for (const [id, e] of this.people) if (!id.startsWith("zombie-")) e.enabled = false;
     for (const [id, ally] of Object.entries(ALLIES) as [CharacterId, (typeof ALLIES)[keyof typeof ALLIES]][]) {
-      if (this.campaign.mode !== "Campaign" && (id === "aiden" || id === "louis")) continue;
+      if (this.campaign.mode !== "Campaign" && id === "aiden") continue;
       const entity = this.person(id, id);
       this.placePerson(entity, ally.x, ally.y);
     }
@@ -822,27 +827,6 @@ class Game {
       }
       if (!boss) entity.setPosition(pose.x, groundedY(entity) * height, pose.y);
     }
-    for (const [id, pickup] of this.campaign.weaponPickups) {
-      let entity = this.pickups.get(id);
-      if (!entity) {
-        if (pickup.weaponType === "lightsaber") {
-          entity = createSaberPickup(this.app);
-        } else {
-          const color = weaponStats(pickup.weaponType).color;
-          entity = createPickup(
-            this.app,
-            new Color(((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255),
-          );
-        }
-        this.pickups.set(id, entity);
-      }
-      entity.enabled = true;
-      entity.setPosition(pickup.x, 0.05, pickup.y);
-      entity.rotate(0, 40 * delta, 0);
-    }
-    for (const [id, entity] of this.pickups) {
-      if (!(id in sites) && !this.campaign.weaponPickups.has(id)) entity.enabled = false;
-    }
     this.orbs.forEach((e) => (e.enabled = false));
     this.campaign.bloodDrops.forEach((d, i) => {
       const e = (this.orbs[i] ??= createBossShot(this.app, true));
@@ -887,7 +871,7 @@ class Game {
     }
     this.viewmodel.show(this.campaign.graham.weaponType);
     const holding = (this.pointerFiring || this.touch.firing) && this.campaign.graham.health > 0;
-    const beaming = holding && this.campaign.graham.weaponType === "laser";
+    const beaming = !this.campaign.sheltered && holding && this.campaign.graham.weaponType === "laser";
     this.viewmodel.setBeam(beaming);
     this.audio.beam(beaming);
     const kick = this.campaign.graham.health > 0 ? this.shotFlash / 0.09 : 0;
@@ -908,15 +892,14 @@ class Game {
     const { graham, stage, dispatch, zombies, undeadRemaining } = this.campaign;
     const boss = zombies.get(EPSTEIN.id);
     const label = this.campaign.interaction?.label;
-    const pickup =
-      label === "Talk to Ben" ? "Get shotgun from Ben" : label?.startsWith("Pick up ") ? label : undefined;
-    const action = pickup
-      ? pickup + (this.campaign.twoSlots && graham.weapons.length === 2 ? " · Drop " + graham.weaponType : "")
-      : label === "Talk to Doug" && graham.health < 100
-        ? "Heal with Doug"
-        : label === "Talk to Louis"
-          ? "Get the Iron Man suit from Louis"
-          : label;
+    const action =
+      label === "Talk to Ben"
+        ? "Get armor from Ben"
+        : label === "Talk to Doug" && graham.health < 100
+          ? "Heal with Doug"
+          : label === "Talk to Louis"
+            ? "Get flight suit from Louis"
+            : label;
     const unlimited = graham.weaponType === "lightsaber" || graham.weaponType === "laser";
     el("reload-help").hidden = unlimited;
     el("swap-help").hidden = graham.weapons.length < 2;
@@ -924,11 +907,12 @@ class Game {
     const c = this.campaign,
       k = c.kit,
       gun = k.current;
-    const ammo = graham.weaponType === "laser"
-      ? "LASER"
-      : Number.isFinite(gun.mag)
-        ? gun.mag + "/" + (Number.isFinite(gun.reserve) ? gun.reserve : "∞")
-        : "MELEE";
+    const ammo =
+      graham.weaponType === "laser"
+        ? "LASER"
+        : Number.isFinite(gun.mag)
+          ? gun.mag + "/" + (Number.isFinite(gun.reserve) ? gun.reserve : "∞")
+          : "MELEE";
     const info = k.reloadTime ? "RELOAD " + Math.floor((1 - k.reloadTime / k.duration) * 100) + "%" : ammo;
     const status =
       info +
@@ -968,28 +952,26 @@ class Game {
     const pushLabel = c.pushWait ? c.pushWait.toFixed(1) + "s" : threat?.counter ? "Parry" : "Shove";
     if (shove.textContent !== pushLabel) shove.textContent = pushLabel;
     if (el("push-label").textContent !== pushLabel) el("push-label").textContent = pushLabel;
-    const notice = threat
-      ? threat.hint === "SHOVE"
-        ? (this.touchLayout ? "TAP " : document.querySelector('[data-bind="Shove"]')!.textContent + " ") +
-          (threat.counter ? "PARRY!" : "SHOVE")
-        : threat.hint
-      : hit?.label ||
-        c.warning ||
-        c.feedbackText ||
-        waypoint ||
-        c.room?.name ||
-        (c.defending
-          ? "RELAY · Stay close " + Math.ceil(6 - c.relay) + "s"
-          : !profile.tutorial && c.time < 7 && !k.weapons.has("shotgun")
-            ? action
-              ? ""
-              : this.touchLayout
-                ? "Approach Ben · Tap the gold action"
-                : "Approach Ben · Press " + el("action-key").textContent + " for shotgun"
-            : this.freeAim && !this.touchLayout
-              ? "Free aim · Click to capture"
-              : "");
-    if ((c.time >= 7 || k.weapons.has("shotgun")) && !profile.tutorial) {
+    const notice = c.sheltered
+      ? "SAFE ZONE · WEAPONS OFF"
+      : threat
+        ? threat.hint === "SHOVE"
+          ? (this.touchLayout ? "TAP " : document.querySelector('[data-bind="Shove"]')!.textContent + " ") +
+            (threat.counter ? "PARRY!" : "SHOVE")
+          : threat.hint
+        : hit?.label ||
+          c.warning ||
+          c.feedbackText ||
+          waypoint ||
+          c.room?.name ||
+          (c.defending
+            ? "RELAY · Stay close " + Math.ceil(6 - c.relay) + "s"
+            : !profile.tutorial && c.time < 7 && !action
+              ? "Earn BP · Shop at the green $"
+              : this.freeAim && !this.touchLayout
+                ? "Free aim · Click to capture"
+                : "");
+    if (c.time >= 7 && !profile.tutorial) {
       profile.tutorial = true;
       save();
     }

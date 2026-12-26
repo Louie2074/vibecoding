@@ -1,3 +1,4 @@
+import { weaponStats } from "../../../shared/weapons";
 import {
   BLEND_ADDITIVEALPHA,
   Mesh,
@@ -348,10 +349,29 @@ export class Viewmodel {
     this.root.enabled = visible;
   }
 
+  private shown = "";
   show(weaponType: string) {
+    if (this.shown === weaponType) return;
+    this.shown = weaponType;
     if (weaponType !== "lightsaber") this.trail.enabled = false;
     if (weaponType !== "laser") this.beamFx.enabled = false;
-    const next = this.guns.has(weaponType as WeaponId) ? (weaponType as WeaponId) : "pistol";
+    const stats = weaponStats(weaponType),
+      next = stats.model;
+    if (next !== "lightsaber" && next !== "laser") {
+      const holder = this.guns.get(next)!;
+      const tint = stats.color;
+      const length = weaponType === next ? 1 : Math.min(1.32, 0.66 + stats.range * 0.035);
+      holder.setLocalScale(next === "shotgun" || next === "smg" ? length : 1, 1, next === "rifle" ? length : 1);
+      for (const render of holder.findComponents("render"))
+        for (const mesh of render.meshInstances) {
+          const mat = mesh.material;
+          if (mat instanceof StandardMaterial) {
+            mat.emissive = new Color((tint >> 16) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255);
+            mat.emissiveIntensity = next === weaponType ? 0 : 0.22;
+            mat.update();
+          }
+        }
+    }
     for (const [id, gun] of this.guns) gun.enabled = id === next;
     for (const [id, hands] of this.hands) hands.enabled = id === next;
   }

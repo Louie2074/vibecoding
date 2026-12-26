@@ -34,8 +34,8 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
   approach(run, ALLIES.ben);
   assert.equal(run.interaction.label, "Talk to Ben");
   run.interaction.perform();
-  assert.equal(run.graham.weaponType, "shotgun");
-  assert.deepEqual(run.graham.weapons, ["pistol", "shotgun"]);
+  assert.deepEqual(run.graham.weapons, ["pistol"]);
+  assert.equal(run.kit.armor,15);
   assert.equal(run.interaction, undefined);
 
   approach(run, ALLIES.doug);
@@ -49,7 +49,7 @@ test("Graham uses ally support, clears the streets, rescues Meghan, and extracts
   run.interaction.perform();
   assert.equal(run.meghanLocated, true);
   assert.equal(run.graham.suited, true);
-  assert.equal(run.graham.weaponType, "laser");
+  assert.equal(run.graham.weaponType, "pistol");
   approach(run, ALLIES.aiden);
   run.interaction.perform();
   assert.equal(run.stage, "horde");
@@ -178,7 +178,7 @@ test("Epstein projectiles stop on walls and miss Graham if he steps aside", () =
   assert.equal(dodged.graham.health, 100);
 });
 
-test("Louis gives an Iron Man suit that flies and fires lasers", () => {
+test("Louis grants flight and the Blood Shop sells the palm beam", () => {
   const run = new Campaign("Campaign", "Story", 42);
   for (let i = 0; i < 30; i++) run.advance({ ...idle, thrust: true });
   assert.equal(run.graham.suited, false);
@@ -187,6 +187,13 @@ test("Louis gives an Iron Man suit that flies and fires lasers", () => {
   approach(run, ALLIES.louis);
   run.interaction.perform();
   assert.equal(run.graham.suited, true);
+  assert.equal(run.graham.weaponType,"pistol")
+  Object.assign(run.graham,{x:12.5,y:29.5})
+  run.bloodPoints=100
+  run.interaction.perform()
+  assert.ok(run.buy("laser"))
+  run.shopping=false
+  approach(run,ALLIES.louis)
   assert.equal(run.graham.weaponType, "laser");
   assert.equal(run.meghanLocated, true);
   tick(run, 13);
@@ -237,17 +244,15 @@ test("flying keeps Graham out of reach of zombies on the ground", () => {
   assert.ok(run.graham.health < 100);
 });
 
-test("Graham can pick up a lightsaber and melee nearby enemies", () => {
+test("Graham can buy a lightsaber and melee nearby enemies", () => {
   const run = new Campaign("Campaign","Story",42);
-  const pickup = run.weaponPickups.get("lightsaber");
-  assert.ok(pickup);
-  assert.equal(tileAt(pickup.x, pickup.y), "0");
-  Object.assign(run.graham, { x: pickup.x - 0.6, y: pickup.y });
-  assert.equal(run.interaction.label, "Pick up lightsaber");
-  run.interaction.perform();
-  assert.equal(run.graham.weaponType, "lightsaber");
+  Object.assign(run.graham,{x:12.5,y:29.5})
+  run.bloodPoints=80
+  run.interaction.perform()
+  assert.ok(run.buy("lightsaber"))
+  run.shopping=false
+  Object.assign(run.graham,{x:2.5,y:7.5})
   assert.deepEqual(run.graham.weapons, ["pistol", "lightsaber"]);
-  assert.equal(run.weaponPickups.has("lightsaber"), false);
   tick(run, 13); // Draw the newly equipped weapon.
 
   const near = { x: run.graham.x + 1.6, y: run.graham.y, health: 2, nextAttackAt: 0 };
@@ -264,45 +269,19 @@ test("Graham can pick up a lightsaber and melee nearby enemies", () => {
   assert.equal(far.health, 2);
 });
 
-test("Graham can carry two weapons, switch with Shift, and drop the equipped gun", () => {
-  const run = new Campaign();
-  const smg = run.weaponPickups.get("smg");
-  const rifle = run.weaponPickups.get("rifle");
-  assert.ok(smg && rifle);
-
-  Object.assign(run.graham, { x: smg.x - 0.6, y: smg.y });
-  assert.equal(run.interaction.label, "Pick up smg");
-  run.interaction.perform();
-  assert.deepEqual(run.graham.weapons, ["pistol", "smg"]);
-  assert.equal(run.graham.weaponType, "smg");
-  assert.equal(run.weaponPickups.has("smg"), false);
-
-  run.switchWeapon();
-  assert.equal(run.graham.weaponType, "pistol");
-  run.switchWeapon();
-  assert.equal(run.graham.weaponType, "smg");
-
-  Object.assign(run.graham, { x: rifle.x - 0.6, y: rifle.y });
-  assert.equal(run.interaction.label, "Pick up rifle");
-  run.interaction.perform();
-  assert.deepEqual(run.graham.weapons, ["pistol", "rifle"]);
-  assert.equal(run.graham.weaponType, "rifle");
-  assert.equal(run.weaponPickups.has("rifle"), false);
-
-  const dropped = [...run.weaponPickups.values()].find((pickup) => pickup.weaponType === "smg");
-  assert.ok(dropped);
-  assert.ok(Math.hypot(dropped.x - run.graham.x, dropped.y - run.graham.y) > 0.4);
-  assert.equal(tileAt(dropped.x, dropped.y), "0");
-
-  Object.assign(run.graham, { x: dropped.x, y: dropped.y });
-  assert.equal(run.interaction.label, "Pick up smg");
-  run.interaction.perform();
-  assert.deepEqual(run.graham.weapons, ["pistol", "smg"]);
-  assert.equal(run.graham.weaponType, "smg");
-  const droppedRifle = [...run.weaponPickups.values()].find((pickup) => pickup.weaponType === "rifle");
-  assert.ok(droppedRifle);
-  assert.ok(Math.hypot(droppedRifle.x - run.graham.x, droppedRifle.y - run.graham.y) > 0.4);
-});
+test("Graham switches carried weapons without creating pickups",()=>{
+ const run=new Campaign("Campaign","Standard",42,true)
+ Object.assign(run.graham,{x:12.5,y:29.5})
+ run.bloodPoints=100
+ run.interaction.perform()
+ assert.ok(run.buy("smg"))
+ run.shopping=false
+ run.switchWeapon()
+ assert.equal(run.graham.weaponType,"pistol")
+ run.switchWeapon(-1)
+ assert.equal(run.graham.weaponType,"smg")
+ assert.ok(!("weaponPickups" in run))
+})
 
 test("shots hit the head and miss well beside the body", () => {
   const run = new Campaign("Campaign","Story",42);

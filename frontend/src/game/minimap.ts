@@ -3,7 +3,6 @@ import { sites } from "../rules";
 import { CITY_MAP, ZOMBIE_GATES, streetKind } from "../../../shared/cityMap";
 import { MEGHAN } from "../../../shared/campaign";
 import { EPSTEIN } from "../../../shared/enemies";
-import { weaponStats } from "../../../shared/weapons";
 import { ALLIES, type Campaign } from "../Campaign";
 
 const SCALE = 4;
@@ -59,14 +58,10 @@ export class Minimap {
     }
     ctx.fillStyle = "#68d8db";
     for (const ally of Object.values(ALLIES)) {
-      if (campaign.mode !== "Campaign" && (ally === ALLIES.louis || ally === ALLIES.aiden)) continue;
+      if (campaign.mode !== "Campaign" && ally === ALLIES.aiden) continue;
       ctx.beginPath();
       ctx.arc(ally.x * SCALE, ally.y * SCALE, 2.5, 0, Math.PI * 2);
       ctx.fill();
-    }
-    for (const pickup of campaign.weaponPickups.values()) {
-      ctx.fillStyle = `#${weaponStats(pickup.weaponType).color.toString(16).padStart(6, "0")}`;
-      ctx.fillRect(pickup.x * SCALE - 2, pickup.y * SCALE - 2, 4, 4);
     }
     const boss = campaign.zombies.get(EPSTEIN.id);
     if (boss) {

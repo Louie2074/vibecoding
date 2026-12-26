@@ -1,3 +1,4 @@
+import { weaponStats } from "../../../shared/weapons";
 import { Entity, type AppBase, type Asset } from "playcanvas";
 import { shouldResumeAudio } from "../audioUnlock";
 import { loadAsset } from "../game/assets";
@@ -197,6 +198,8 @@ export class WeaponAudio {
   }
 
   playShot(type?: string) {
+    const stats = weaponStats(type);
+    type = stats.model;
     const weapon = type && Object.hasOwn(GAIN, type) ? (type as keyof typeof GAIN) : "pistol";
     const asset = this.assets.get(weapon);
     if (this.muted || !asset || !this.source.sound) return;
@@ -204,6 +207,7 @@ export class WeaponAudio {
       this.source.sound.addSlot(weapon, { asset: asset.id, volume: GAIN[weapon], overlap: true });
     }
     this.source.sound.slot(weapon)!.volume = GAIN[weapon] * this.effectsGain;
+    this.source.sound.slot(weapon)!.pitch = stats.pitch;
     this.source.sound.play(weapon);
   }
 
